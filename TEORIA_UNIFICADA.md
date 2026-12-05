@@ -1,0 +1,296 @@
+# Teoría Unificada de la Obstrucción de Frontera
+
+Desarrollo matemático del puente. Todo lo que sigue es exacto y se calcula en
+`src/puente_unificado/`; ninguna afirmación depende de aritmética flotante.
+
+---
+
+## 0. Notación
+
+- `G = (V,E)`, `|V| = n`, `|E| = m`.
+- `A ∈ M_{m×n}(Z)` matriz de incidencia no orientada (dos unos por fila).
+- `b ∈ F_2^m`, `b = (1,…,1)`.
+- `H^*(C; F_2)` cohomología del complejo simplicial de `G`.
+- `ε*` valor del least core; `δ_t` residual de Bellman.
+
+---
+
+## 1. El complejo y por qué la obstrucción es primaria
+
+El grafo como complejo simplicial tiene cadenas
+
+```
+0 → C_1 → C_0 → 0,      ∂_1 = A^T.
+```
+
+Como no hay 2-celdas, `C_2 = 0` y por tanto `H_2 = 0`. La cohomología dual da
+`H^2 = 0` idénticamente. En consecuencia:
+
+- `⌣ : H^1 × H^1 → H^2 = 0`;
+- el producto de Massey de tres clases de grado 1 está definido solo si las copas
+  se anulan, pero aterriza en `H^2 = 0`.
+
+Esto no es una limitación del cálculo: es la **prueba** de que la obstrucción de
+holonomía es una clase primaria de `H^1`, no una corrección secundaria. Una
+obstrucción secundaria requeriría un `H^2` no nulo que la absorbiera.
+
+Para validar el motor de Massey fuera de este caso degenerado se usa el nilmanifold
+de Heisenberg `N`, con CDGA de dimensiones `[1,2,2,1]`, donde `a·b = d(c)` es
+exacto pero
+
+```
+⟨a,a,b⟩ = [a·c] ≠ 0 en H^2,
+```
+
+sin indeterminación. El motor detecta correctamente el producto secundario no nulo.
+
+### Lema 1.1 (holonomía = clase de cohomología)
+La asignación local `x_i + x_{i+1} = 1` es consistente en cada arista. El fallo
+global es la clase `[b] ∈ H^1(G; F_2)`. Es nula si y solo si existe `x ∈ F_2^n` con
+`A x = b`.
+
+*Demostración.* `H^1 = ker ∂_1^* / im ∂_0^*`; la ecuación `Ax = b` dice
+exactamente `b ∈ im A^T = im ∂_1`, es decir `[b] = 0`. ∎
+
+---
+
+## 2. Lente entera: torsión y el invariante `Δ`
+
+Sobre `Z`, la ecuación `A x = b` puede fallar aunque tenga solución racional. La
+forma normal de Smith `D = U A V` (con `U,V` unimodulares) reduce el problema a
+`D y = U b`, `x = V y`. Los divisores determinantes `Δ_k` (mcd de menores de orden
+`k`) dan los factores invariantes `d_k = Δ_k/Δ_{k−1}`.
+
+### Cálculo para `C_3`
+
+```
+A = [[1,1,0],
+     [0,1,1],
+     [1,0,1]],        det A = 2.
+```
+
+`Δ_1 = 1`, `Δ_2 = 1`, `Δ_3 = 2`, luego `(d_1,d_2,d_3) = (1,1,2)` y
+
+```
+coker(A) ≅ Z ⊕ Z ⊕ Z/2,        L_Z = |torsión| = 2.
+```
+
+Sobre `Q`, `rango A = 3` y `L_Q = 1`. Definimos
+
+```
+Δ = L_Z − L_Q = 1.
+```
+
+### Certificado de paridad
+
+Si existiera `x ∈ Z^3` con `A x = b`, reduciendo mód 2 existiría `x` con
+`A x ≡ b`. Pero `y = (1,1,1)` cumple
+
+```
+y A ≡ (0,0,0) (mod 2),      y · b ≡ 1 (mod 2),
+```
+
+contradicción. Además `2b ∈ im A` (pues `A(1,1,1) = (2,2,2)`), así que el múltiplo
+mínimo de `b` en la imagen es exactamente `2`.
+
+### `C_4` y el árbol
+
+- `C_4`: `rango A = 3`, `ker A = ⟨(1,-1,1,-1)⟩`, SNF `(1,1,1,0)`, sin torsión,
+  `Δ = 0`. Soluciones booleanas: `0101`, `1010`.
+- Árbol `P_3`: `rango A = 2`, SNF `(1,1)`, `Δ = 0`, `H^1 = 0`.
+
+---
+
+## 3. Lente sobre `F_p`: Nullstellensatz booleano
+
+El sistema booleano es
+
+```
+f_i(x) = x_i + x_{i+1} − 1 = 0,     x_j^2 − x_j = 0.
+```
+
+Para `C_3` es insatisfacible. El **Nullstellensatz débil** garantiza que `1` está
+en el ideal generado por `{f_i}` y `{x_j^2 − x_j}`. El recibo construye y verifica
+una identidad explícita
+
+```
+1 = Σ_i g_i(x) f_i(x) + Σ_j h_j(x)(x_j^2 − x_j)
+```
+
+sobre `F_p`, con `p = 101` y con el primo de BN254. La verificación es una
+evaluación exacta de polinomios: no se invoca un solver externo.
+
+Para `C_4` y el árbol la variedad booleana es no vacía y el certificado incluye un
+testigo (`máscara`), de modo que el mismo motor distingue ambos casos.
+
+### Relajación lineal
+
+Sobre `Q`, `C_3` tiene solución única `x = (1/2,1/2,1/2)`: el sistema cuadrado con
+`det A = 2` es invertible. El punto fraccionario es la sombra de la obstrucción
+discreta; para `C_4` la solución racional tiene un grado de libertad que sí
+contiene puntos enteros.
+
+---
+
+## 4. Lente de juegos: del ciclo al least core
+
+Se induce un juego de capacidad con pesos `w_i` (grados de las aristas) y cuota
+`q`; la función característica es
+
+```
+v(S) = min(q, Σ_{i∈S} w_i).
+```
+
+### Shapley
+
+```
+φ_i = Σ_{S ⊆ N∖{i}} |S|!(n−|S|−1)!/n! · [v(S∪{i}) − v(S)].
+```
+
+Resultados exactos:
+
+| Instancia | `φ` |
+|---|---|
+| `C_3` | `(1/3,1/3,1/3)` |
+| `C_4` | `(3/4,1/12,1/12,1/12)` |
+| árbol | `(1/6,1/6,2/3)` |
+
+### Banzhaf
+
+```
+β_i = (1/2^{n−1}) Σ_{S ⊆ N∖{i}} [v(S∪{i}) − v(S)].
+```
+
+Normalizado da `(1/2,1/2,1/2)` para `C_3`.
+
+### Núcleo, least core y nucleolo
+
+El núcleo exige `x(S) ≥ v(S)` para toda coalición y `x(N) = v(N)`. Para `C_3` es
+**vacío**. El least core relaja a
+
+```
+min ε   s.a.   x(S) + ε ≥ v(S)  ∀S,    x(N) = v(N).
+```
+
+Resolviendo el LP exacto (símplex con regla de Bland, más enumeración de vértices
+como contraste), se obtiene `ε* = 1/3` con `x = (1/3,1/3,1/3)`. Para `C_4` y el
+árbol, `ε* = 0`.
+
+El **nucleolo** minimiza lexicográficamente el vector de excesos ordenados
+`e(S) = v(S) − x(S)`. Se calcula por una secuencia de LP exactos que fijan el
+máximo exceso y lo minimizan. Los tres resultados caen dentro del least core
+(`es_least_core = True`).
+
+### KKT exacto
+
+El certificado dual verifica
+
+```
+estacionariedad:  c + Σ μ_S a_S − λ 1 = 0,
+complementariedad: μ_S (v(S) − x(S) − ε) = 0,   μ_S ≥ 0.
+```
+
+Para `C_3`: `λ = 2/3` y `μ = 1/3` en las tres coaliciones de tamaño 1 (máscaras
+`3,5,6`).
+
+### Proyección de Shapley
+
+La distancia² de `φ` al least core mide cuánto se aleja el reparto justo del
+conjunto factible:
+
+```
+C_3: 0,     C_4: 1/12,     árbol: 1/6.
+```
+
+---
+
+## 5. Lente de Bellman: la brecha como residual telescópico
+
+Sea `V*_t` el valor óptimo con información completa y `V_rolling` el valor de la
+política rodante. Se define el residual
+
+```
+δ_t = V*_t(I_{t−1}) − r_t − V*_{t+1}(I_t) ≥ 0.
+```
+
+Sumando sobre el horizonte, los términos intermedios se cancelan y
+
+```
+Σ_t δ_t = V*_0 − V_rolling = brecha.
+```
+
+Para `C_3`: `V* = 2`, `V_rolling = 0`, `brecha = 2`, `δ = (2,0,0)`, y la ventana
+`W = 1` cierra la brecha con `W+1 = 2` pasos. Para `C_4` y el árbol, `brecha = 0`.
+
+La no negatividad de los residuales es la desigualdad de optimalidad de Bellman; la
+igualdad de la suma con la brecha es la telescopización exacta.
+
+---
+
+## 6. El puente: por qué las seis lentes son la misma
+
+Las seis lecturas dependen de los mismos dos objetos: la matriz `A` y el vector
+`b`. Cada una detecta `b ∉ im A` en su propio lenguaje:
+
+| Lente | Invariante de obstrucción | `C_3` | `C_4`/árbol |
+|---|---|---|---|
+| Cohomología | `[b] ∈ H^1` | no nula | nula |
+| Stokes | `∫ b mod 2` | `1` | `0` |
+| Entera | `Δ = L_Z − L_Q` | `1` | `0` |
+| `F_p` | `1 ∈ I` (Nullstellensatz) | sí | no |
+| Juegos | `ε*` | `1/3` | `0` |
+| Bellman | `Σδ_t` | `2` | `0` |
+
+El teorema operativo del puente es:
+
+> **Para la familia canónica, las seis proyecciones se anulan simultáneamente y
+> solo para las instancias donde `[b] = 0` en `H^1(G; F_2)`.**
+
+Esto se comprueba instancia por instancia en el recibo: las seis banderas de
+`obstruccion_por_lente` son idénticas, y las 15 afirmaciones de `consistencia`
+verifican las hipótesis `H_UNI_1`–`H_UNI_4`.
+
+### El papel de los grados de libertad
+
+La obstrucción no es "falta de solución local" sino "el grado de libertad racional
+no intersecta la red entera". `C_3` no tiene grados de libertad racionales y su
+punto racional es estrictamente fraccionario. `C_4` y el árbol tienen un grado de
+libertad que sí contiene puntos enteros. Esa es la dicotomía exacta que las seis
+lentes miden.
+
+---
+
+## 7. Determinismo y verificabilidad
+
+El recibo se serializa con JSON canónico (claves ordenadas, sin espacios, ASCII),
+se sella con SHA-256 sobre el cuerpo sin el campo `sha256`, y se verifica en dos
+niveles:
+
+1. **Estructura:** esquema, versión, presencia de las tres instancias y de las seis
+   lentes, coherencia de banderas y de las 15 afirmaciones.
+2. **Recomputo:** se reconstruye el recibo desde cero y se compara el SHA-256. Una
+   mutación resellada cambia el recomputo; una mutación sin resellar rompe el
+   sello.
+
+El verificador `verificar_unificacion_autonomo.py` implementa el mismo contrato sin
+importar la biblioteca, de modo que el recibo es verificable por un tercero con
+solo la biblioteca estándar.
+
+---
+
+## 8. Resumen de magnitudes exactas
+
+```
+C_3:  det A = 2,  SNF (1,1,2),  torsión Z/2,  Δ = 1,
+      racional (1/2,1/2,1/2),  booleano imposible,
+      Shapley (1/3,1/3,1/3),  ε* = 1/3,  brecha 2,  Stokes 1.
+
+C_4:  rango 3,  SNF (1,1,1,0),  Δ = 0,
+      booleanos 0101/1010,
+      Shapley (3/4,1/12,1/12,1/12),  ε* = 0,  brecha 0,  Stokes 0.
+
+P_3:  rango 2,  SNF (1,1),  H^1 = 0,  Δ = 0,
+      Shapley (1/6,1/6,2/3),  ε* = 0,  brecha 0,  Stokes 0.
+```
+
+Todas las cantidades son `int` o `Fraction`; ninguna es `float`.

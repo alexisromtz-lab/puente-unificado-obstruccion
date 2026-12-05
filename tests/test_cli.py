@@ -1,0 +1,96 @@
+"""Pruebas de extremo a extremo de la CLI y de los codigos de salida."""
+
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+
+RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PY = sys.executable
+
+
+def ejecutar(*args, cwd=RAIZ):
+    return subprocess.run(
+        [PY, "-B"] + list(args),
+        cwd=cwd,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+    )
+
+
+class PruebasCLI(unittest.TestCase):
+    def test_self_test_rc_cero(self):
+        r = ejecutar("puente.py", "--self-test")
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertIn("self-test: OK", r.stdout)
+
+    def test_ayuda_rc_cero(self):
+        r = ejecutar("puente.py", "--help")
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertIn("--generar", r.stdout)
+        self.assertIn("--verificar", r.stdout)
+
+    def test_generar_verificar_y_autonomo(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ruta = os.path.join(tmp, "recibo.json")
+            r = ejecutar("puente.py", "--generar", ruta)
+            self.assertEqual(r.returncode, 0, r.stdout)
+            self.assertTrue(os.path.exists(ruta))
+            self.assertGreater(os.path.getsize(ruta), 1000)
+
+            r = ejecutar("puente.py", "--verificar", ruta)
+            self.assertEqual(r.returncode, 0, r.stdout)
+            self.assertIn("verificacion: OK", r.stdout)
+
+            r = ejecutar("verificar_unificacion_autonomo.py", ruta)
+            self.assertEqual(r.returncode, 0, r.stdout)
+            self.assertIn("verificador autonomo: OK", r.stdout)
+
+    def test_mutacion_rc_uno(self):
+        r = ejecutar("puente.py", "--mutacion")
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn("mutacion: detectada", r.stdout)
+
+    def test_verificar_archivo_inexistente_rc_uno(self):
+        r = ejecutar("puente.py", "--verificar", os.path.join(
+            tempfile.gettempdir(), "no-existe-recibo-xyz.json"))
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("no existe el recibo", r.stdout)
+
+    def test_doble_emision_byte_a_byte(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            a = os.path.join(tmp, "a.json")
+            b = os.path.join(tmp, "b.json")
+            self.assertEqual(ejecutar("puente.py", "--generar", a).returncode, 0)
+            self.assertEqual(ejecutar("puente.py", "--generar", b).returncode, 0)
+            with open(a, "rb") as fa, open(b, "rb") as fb:
+                self.assertEqual(fa.read(), fb.read())
+
+    def test_recibo_generado_no_contiene_home(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ruta = os.path.join(tmp, "recibo.json")
+            self.assertEqual(ejecutar("puente.py", "--generar", ruta).returncode, 0)
+            with open(ruta, "r", encoding="utf-8") as fh:
+                texto = fh.read()
+            marcas = ("/" + "Users/", "$" + "HOME", "/" + "home/")
+            for marca in marcas:
+                self.assertNotIn(marca, texto)
+
+    def test_autonomo_rechaza_recibo_alterado(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ruta = os.path.join(tmp, "recibo.json")
+            self.assertEqual(ejecutar("puente.py", "--generar", ruta).returncode, 0)
+            with open(ruta, "r", encoding="utf-8") as fh:
+                texto = fh.read()
+            with open(ruta, "w", encoding="utf-8") as fh:
+                fh.write(texto.replace('"delta_global":1',
+                                       '"delta_global":0', 1))
+            r = ejecutar("verificar_unificacion_autonomo.py", ruta)
+            self.assertEqual(r.returncode, 1, r.stdout)
+            self.assertIn("FALLA", r.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()

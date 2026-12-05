@@ -1,0 +1,141 @@
+"""Interfaz de linea de comandos del Puente Unificado.
+
+Uso::
+
+    python3 -B puente.py --self-test
+    python3 -B puente.py --generar [ruta]
+    python3 -B puente.py --verificar [ruta]
+    python3 -B puente.py --mutacion
+
+Codigos de salida:
+
+* ``0`` exito (auto-prueba, generacion, verificacion).
+* ``1`` fallo de verificacion o mutacion no detectada; ``--mutacion``
+  devuelve ``1`` **por diseno** cuando el verificador rechaza la mutacion.
+* ``2`` error de uso.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+
+from .exacto import json_canonico, sellar
+from .recibo import construir_recibo
+from .verificador import self_test, verificar
+
+NOMBRE_POR_DEFECTO = "RECIBO_UNIFICADO_CORPUS.json"
+
+
+def _ruta(ruta):
+    return ruta if ruta else NOMBRE_POR_DEFECTO
+
+
+def generar(ruta=NOMBRE_POR_DEFECTO):
+    recibo = construir_recibo()
+    texto = json_canonico(recibo) + "\n"
+    with open(ruta, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(texto)
+    return recibo, ruta
+
+
+def leer(ruta=NOMBRE_POR_DEFECTO):
+    with open(ruta, "r", encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+def _resumen_verificacion(resultado):
+    lineas = []
+    lineas.append("verificacion: %s" % ("OK" if resultado["ok"] else "FALLO"))
+    estructura = resultado["estructura"]
+    fallidas = [c for c in estructura["comprobaciones"] if not c["se_cumple"]]
+    lineas.append("comprobaciones estructura: %d, fallidas: %d"
+                  % (len(estructura["comprobaciones"]), len(fallidas)))
+    for c in fallidas:
+        lineas.append("  FALLA: %s (%r)" % (c["comprobacion"], c["detalle"]))
+    if "recomputo" in resultado:
+        rec = resultado["recomputo"]
+        lineas.append("recomputo canonico: %s"
+                      % ("OK" if rec["ok"] else "FALLO"))
+        if not rec["ok"]:
+            lineas.append("  declarado:   %s" % (rec["sha256_declarado"],))
+            lineas.append("  recomputado: %s" % (rec["sha256_recomputado"],))
+    return "\n".join(lineas)
+
+
+def _mutar(recibo):
+    """Devuelve una copia alterada y **re-sellada**: el sello es valido para
+    el cuerpo falso, de modo que solo el recomputo matematico lo detecta.
+    """
+    copia = json.loads(json_canonico(recibo))
+    objetivo = copia["instancias"]["ciclo_3_frustrado"]["lentes"][
+        "frontera_entera"]
+    objetivo["delta_global"] = 0
+    return sellar(copia)
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(
+        prog="puente.py",
+        description="Puente unificado de obstrucciones de frontera (v0.1.0).",
+    )
+    parser.add_argument("--self-test", action="store_true",
+                        help="prueba las identidades matematicas de las seis lentes")
+    parser.add_argument("--generar", nargs="?", const=NOMBRE_POR_DEFECTO,
+                        default=None, metavar="RUTA",
+                        help="genera el recibo sellado (por defecto %s)"
+                             % NOMBRE_POR_DEFECTO)
+    parser.add_argument("--verificar", nargs="?", const=NOMBRE_POR_DEFECTO,
+                        default=None, metavar="RUTA",
+                        help="verifica sello, estructura y recomputo")
+    parser.add_argument("--mutacion", action="store_true",
+                        help="prueba que una mutacion del recibo se rechaza (RC 1)")
+    args = parser.parse_args(argv)
+
+    if args.self_test:
+        resultado = self_test()
+        print("self-test: %s (%d comprobaciones)"
+              % ("OK" if resultado["ok"] else "FALLO", resultado["total"]))
+        for c in resultado["comprobaciones"]:
+            if not c["se_cumple"]:
+                print("  FALLA: %s" % (c["comprobacion"],))
+        return 0 if resultado["ok"] else 1
+
+    if args.generar is not None and args.verificar is None:
+        recibo, ruta = generar(_ruta(args.generar))
+        print("recibo generado: %s" % (ruta,))
+        print("sha256: %s" % (recibo["sha256"],))
+        return 0
+
+    if args.verificar is not None:
+        ruta = _ruta(args.verificar)
+        if not os.path.exists(ruta):
+            print("no existe el recibo: %s" % (ruta,))
+            return 1
+        recibo = leer(ruta)
+        resultado = verificar(recibo, recalcular=True)
+        print(_resumen_verificacion(resultado))
+        return 0 if resultado["ok"] else 1
+
+    if args.mutacion:
+        recibo = construir_recibo()
+        mutado = _mutar(recibo)
+        resultado = verificar(mutado, recalcular=True)
+        detectada = not resultado["ok"]
+        print("mutacion: %s" % ("detectada" if detectada else "NO detectada"))
+        if not resultado["estructura"]["ok"]:
+            print("  fallo adicional de estructura")
+        if "recomputo" in resultado and not resultado["recomputo"]["ok"]:
+            print("  recomputo: %s != %s"
+                  % (resultado["recomputo"]["sha256_recomputado"],
+                     resultado["recomputo"]["sha256_declarado"]))
+        return 1 if detectada else 0
+
+    parser.print_help()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

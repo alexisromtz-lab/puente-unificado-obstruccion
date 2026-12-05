@@ -1,0 +1,162 @@
+"""Pruebas del recibo unificado y del verificador de dos niveles."""
+
+import copy
+import json
+import os
+import sys
+import unittest
+
+RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(RAIZ, "src"))
+
+from puente_unificado import __version__  # noqa: E402
+from puente_unificado.exacto import (  # noqa: E402
+    contiene_float,
+    contiene_ruta_absoluta,
+    json_canonico,
+    sellar,
+    verificar_sello,
+)
+from puente_unificado.recibo import ESQUEMA, construir_recibo  # noqa: E402
+from puente_unificado.verificador import (  # noqa: E402
+    self_test,
+    verificar,
+    verificar_estructura,
+    verificar_por_recomputo,
+)
+
+LENTES = {"cohomologia", "frontera_entera", "algebra_fp", "juegos",
+          "stokes", "bellman"}
+
+
+class PruebasRecibo(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.recibo = construir_recibo()
+
+    def test_esquema_y_version(self):
+        self.assertEqual(self.recibo["esquema"], ESQUEMA)
+        self.assertEqual(self.recibo["version"], __version__)
+
+    def test_sello_autorreferente(self):
+        self.assertTrue(verificar_sello(self.recibo))
+        self.assertEqual(len(self.recibo["sha256"]), 64)
+
+    def test_emision_determinista(self):
+        otro = construir_recibo()
+        self.assertEqual(json_canonico(otro), json_canonico(self.recibo))
+
+    def test_tres_instancias(self):
+        self.assertEqual(
+            sorted(self.recibo["instancias"]),
+            ["arbol_abierto", "ciclo_3_frustrado", "ciclo_4_consistente"],
+        )
+
+    def test_seis_lentes_por_instancia(self):
+        for datos in self.recibo["instancias"].values():
+            self.assertEqual(set(datos["lentes"]), LENTES)
+            self.assertEqual(set(datos["obstruccion_por_lente"]), LENTES)
+
+    def test_banderas_coherentes(self):
+        for clave, datos in self.recibo["instancias"].items():
+            banderas = datos["obstruccion_por_lente"]
+            self.assertEqual(len(set(banderas.values())), 1, clave)
+            self.assertEqual(banderas["cohomologia"], datos["frustrada"])
+
+    def test_obstruccion_c3_en_todas_las_lentes(self):
+        banderas = self.recibo["instancias"]["ciclo_3_frustrado"][
+            "obstruccion_por_lente"]
+        self.assertTrue(all(banderas.values()))
+        self.assertTrue(self.recibo["instancias"]["ciclo_3_frustrado"]["frustrada"])
+
+    def test_sin_obstruccion_c4_y_arbol(self):
+        for clave in ("ciclo_4_consistente", "arbol_abierto"):
+            banderas = self.recibo["instancias"][clave]["obstruccion_por_lente"]
+            self.assertFalse(any(banderas.values()), clave)
+
+    def test_consistencia_todas_ciertas(self):
+        consistencia = self.recibo["consistencia"]
+        self.assertTrue(consistencia["todas"])
+        self.assertGreaterEqual(len(consistencia["afirmaciones"]), 15)
+        for afirmacion in consistencia["afirmaciones"]:
+            self.assertTrue(afirmacion["se_cumple"], afirmacion["afirmacion"])
+
+    def test_sin_float_ni_rutas(self):
+        self.assertFalse(contiene_float(self.recibo))
+        self.assertFalse(contiene_ruta_absoluta(self.recibo))
+
+    def test_validacion_secundaria_massey(self):
+        val = self.recibo["validacion_secundaria"]
+        self.assertEqual(val["massey_heisenberg"]["dim_H"], [1, 2, 2, 1])
+        self.assertTrue(val["massey_heisenberg"]["massey_no_nulo"])
+        self.assertFalse(val["massey_heisenberg"]["massey_definido"] is False)
+
+    def test_validacion_secundaria_ciclos(self):
+        val = self.recibo["validacion_secundaria"]
+        self.assertEqual(val["ciclo_frustrado"]["dim_H"], [1, 0, 1, 2])
+        self.assertEqual(val["ciclo_consistente"]["dim_H"], [1, 1, 2, 2])
+        self.assertFalse(val["ciclo_frustrado"]["massey_w_w_w"])
+
+    def test_estructura_verificada(self):
+        r = verificar_estructura(self.recibo)
+        self.assertTrue(r["ok"])
+        self.assertTrue(all(c["se_cumple"] for c in r["comprobaciones"]))
+
+    def test_recomputo_coincide(self):
+        r = verificar_por_recomputo(self.recibo)
+        self.assertTrue(r["ok"])
+        self.assertEqual(r["sha256_declarado"], r["sha256_recomputado"])
+
+    def test_verificacion_completa(self):
+        r = verificar(self.recibo)
+        self.assertTrue(r["ok"])
+        self.assertTrue(r["recomputo"]["ok"])
+
+
+class PruebasMutacion(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.original = construir_recibo()
+
+    def test_mutacion_resellada_falla_por_recomputo(self):
+        mutado = json.loads(json_canonico(self.original))
+        mutado["instancias"]["ciclo_3_frustrado"]["lentes"][
+            "frontera_entera"]["delta_global"] = 0
+        mutado = sellar(mutado)
+        self.assertTrue(verificar_sello(mutado))
+        r = verificar(mutado)
+        self.assertFalse(r["ok"])
+        self.assertFalse(r["recomputo"]["ok"])
+
+    def test_mutacion_sin_resellar_falla_por_sello(self):
+        mutado = copy.deepcopy(self.original)
+        mutado["version"] = "9.9.9"
+        self.assertFalse(verificar_sello(mutado))
+        r = verificar(mutado)
+        self.assertFalse(r["ok"])
+        self.assertFalse(r["estructura"]["ok"])
+
+    def test_mutacion_de_bandera_falla_estructura(self):
+        mutado = copy.deepcopy(self.original)
+        mutado["instancias"]["arbol_abierto"]["obstruccion_por_lente"][
+            "bellman"] = True
+        mutado = sellar(mutado)
+        r = verificar(mutado)
+        self.assertFalse(r["estructura"]["ok"])
+
+    def test_eliminar_lente_falla_estructura(self):
+        mutado = copy.deepcopy(self.original)
+        del mutado["instancias"]["ciclo_4_consistente"]["lentes"]["stokes"]
+        mutado = sellar(mutado)
+        self.assertFalse(verificar_estructura(mutado)["ok"])
+
+
+class PruebasAutoTest(unittest.TestCase):
+    def test_self_test_matematico(self):
+        r = self_test()
+        self.assertTrue(r["ok"])
+        self.assertGreaterEqual(r["total"], 50)
+
+
+if __name__ == "__main__":
+    unittest.main()

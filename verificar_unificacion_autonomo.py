@@ -1,0 +1,137 @@
+#!/usr/bin/env python3
+"""Verificador autonomo del recibo unificado (solo biblioteca estandar).
+
+Uso::
+
+    python3 -B verificar_unificacion_autonomo.py [ruta]
+
+Comprueba, sin importar el paquete:
+
+1. Que el JSON sea canonico y que el sello SHA-256 se recomponga.
+2. El esquema, la version y las tres instancias canonicas.
+3. Que cada instancia tenga las seis lentes y que sus banderas de
+   obstruccion coincidan entre si y con ``frustrada``.
+4. Que las afirmaciones de consistencia esten todas marcadas como ciertas.
+5. Ausencia de ``float`` y de rutas locales en el texto del recibo.
+
+No re-deriva las matematicas: eso lo hace ``puente.py --verificar``.  Este
+script prueba integridad, forma y coherencia interna con un unico archivo.
+"""
+
+import hashlib
+import json
+import os
+import sys
+
+ESQUEMA = "RECIBO_UNIFICADO_CORPUS"
+VERSION = "0.1.0"
+INSTANCIAS = ["arbol_abierto", "ciclo_3_frustrado", "ciclo_4_consistente"]
+LENTES = [
+    "algebra_fp",
+    "bellman",
+    "cohomologia",
+    "frontera_entera",
+    "juegos",
+    "stokes",
+]
+
+
+def canonico(obj):
+    return json.dumps(obj, sort_keys=True, separators=(",", ":"),
+                      ensure_ascii=True)
+
+
+def sello_valido(recibo):
+    if not isinstance(recibo, dict) or "sha256" not in recibo:
+        return False
+    cuerpo = {k: v for k, v in recibo.items() if k != "sha256"}
+    return hashlib.sha256(canonico(cuerpo).encode("utf-8")).hexdigest() == \
+        recibo["sha256"]
+
+
+def _tiene_float(obj):
+    if isinstance(obj, bool):
+        return False
+    if isinstance(obj, float):
+        return True
+    if isinstance(obj, dict):
+        return any(_tiene_float(v) for v in obj.values())
+    if isinstance(obj, (list, tuple)):
+        return any(_tiene_float(v) for v in obj)
+    return False
+
+
+def _tiene_ruta(obj):
+    if isinstance(obj, str):
+        marcas = ("/" + "Users/", "/" + "home/", "$" + "HOME")
+        return any(m in obj for m in marcas)
+    if isinstance(obj, dict):
+        return any(_tiene_ruta(v) for v in obj.values())
+    if isinstance(obj, (list, tuple)):
+        return any(_tiene_ruta(v) for v in obj)
+    return False
+
+
+def verificar(recibo):
+    comprobaciones = []
+
+    def check(nombre, ok, detalle=None):
+        comprobaciones.append((nombre, bool(ok), detalle))
+
+    check("esquema", recibo.get("esquema") == ESQUEMA, recibo.get("esquema"))
+    check("version", recibo.get("version") == VERSION, recibo.get("version"))
+    check("sello_sha256", sello_valido(recibo), recibo.get("sha256"))
+    check("sin_float", not _tiene_float(recibo))
+    check("sin_rutas_locales", not _tiene_ruta(recibo))
+
+    instancias = recibo.get("instancias", {})
+    check("instancias", sorted(instancias) == INSTANCIAS, sorted(instancias))
+
+    for clave in INSTANCIAS:
+        datos = instancias.get(clave, {})
+        lentes = datos.get("lentes", {})
+        check("%s: seis_lentes" % clave, sorted(lentes) == LENTES,
+              sorted(lentes))
+        banderas = datos.get("obstruccion_por_lente", {})
+        check("%s: banderas" % clave, sorted(banderas) == LENTES,
+              sorted(banderas))
+        coherentes = len(set(banderas.values())) == 1
+        check("%s: lentes_coherentes" % clave, coherentes, banderas)
+        check("%s: obstruccion_igual_a_frustrada" % clave,
+              banderas.get("cohomologia") == datos.get("frustrada"),
+              (banderas.get("cohomologia"), datos.get("frustrada")))
+
+    consistencia = recibo.get("consistencia", {})
+    afirmaciones = consistencia.get("afirmaciones", [])
+    check("consistencia_todas", consistencia.get("todas") is True)
+    for afirmacion in afirmaciones:
+        check("afirmacion: " + str(afirmacion.get("afirmacion")),
+              afirmacion.get("se_cumple") is True)
+    check("afirmaciones_no_vacias", len(afirmaciones) > 0, len(afirmaciones))
+
+    return comprobaciones
+
+
+def main(argv):
+    ruta = argv[1] if len(argv) > 1 else os.path.join(
+        os.path.dirname(os.path.abspath(__file__)),
+        "RECIBO_UNIFICADO_CORPUS.json",
+    )
+    if not os.path.exists(ruta):
+        print("no existe el recibo: %s" % (ruta,))
+        return 2
+    with open(ruta, "r", encoding="utf-8") as fh:
+        recibo = json.load(fh)
+    comprobaciones = verificar(recibo)
+    fallidas = [c for c in comprobaciones if not c[1]]
+    for nombre, ok, detalle in comprobaciones:
+        if not ok:
+            print("FALLA: %s (%r)" % (nombre, detalle))
+    print("verificador autonomo: %s (%d comprobaciones, %d fallidas)"
+          % ("OK" if not fallidas else "FALLO", len(comprobaciones),
+             len(fallidas)))
+    return 0 if not fallidas else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

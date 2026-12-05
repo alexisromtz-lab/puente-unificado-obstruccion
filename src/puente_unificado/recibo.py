@@ -1,0 +1,297 @@
+"""Recibo unificado: las seis lentes sobre el mismo sistema canonico.
+
+El recibo no es una narracion: es una proyeccion compacta y determinista
+de los seis analisis.  Se sella con SHA-256 sobre JSON canonico, de modo
+que cualquier cambio en cualquier entero o fraccion invalida el sello.
+
+Estructura::
+
+    {
+      "esquema": "RECIBO_UNIFICADO_CORPUS",
+      "version": "0.1.0",
+      "sistema": {...},
+      "instancias": {
+         "ciclo_3_frustrado": {"lentes": {...}, "obstruccion": true},
+         ...
+      },
+      "validacion_secundaria": {...},
+      "consistencia": {"afirmaciones": [...], "todas": true},
+      "sha256": "..."
+    }
+
+Cada lente expone solo invariantes exactos y banderas verificables; los
+detalles completos viven en los modulos y en el verificador.
+"""
+
+from . import __version__
+from . import algebra_fp, bellman_exacto, cohomologia_stokes, frontera_entera
+from . import juegos_kkt
+from .exacto import sellar
+from .sistema import familia, juego_capacidad
+
+
+ESQUEMA = "RECIBO_UNIFICADO_CORPUS"
+
+
+def _cohomologia(instancia):
+    r = cohomologia_stokes.analizar_simplicial(instancia)
+    return {
+        "betti": r["betti"],
+        "dim_H0": r["dim_H0"],
+        "dim_H1": r["dim_H1"],
+        "dim_H1_es_capacidad": r["dim_H1_es_capacidad"],
+        "dim_H2": r["dim_H2"],
+        "holonomia": r["holonomia"],
+        "clase_holonomia_no_nula": r["clase_holonomia_no_nula"],
+        "residuo_clase_mod2": r["residuo_clase_mod2"],
+        "emparejamiento_stokes_mod2": r["emparejamiento_stokes_mod2"],
+        "stokes_no_nulo": r["stokes_no_nulo"],
+        "curvatura_2_celda": r["curvatura_2_celda"],
+        "relleno_entero": r["relleno_entero"],
+        "orden_obstruccion": r["orden_obstruccion"],
+        "lectura": r["lectura"],
+    }
+
+
+def _entero(instancia):
+    r = frontera_entera.analizar(instancia)
+    return {
+        "rango_racional": r["rango_racional"],
+        "rango_mod2": r["rango_mod2"],
+        "invariantes_smith": r["invariantes_smith"],
+        "factores_torsion": r["factores_torsion"],
+        "L_Z": r["L_Z"],
+        "L_Q": r["L_Q"],
+        "delta_global": r["delta_global"],
+        "tiene_solucion_racional": r["tiene_solucion_racional"],
+        "solucion_racional": r["solucion_racional"],
+        "tiene_solucion_entera": r["tiene_solucion_entera"],
+        "multiplo_minimo_de_b": r["multiplo_minimo_de_b"],
+        "dos_b_en_imagen_entera": r["dos_b_en_imagen_entera"],
+        "certificado_paridad": r["certificado_paridad"],
+        "local_todo_consistente": r["local_todo_consistente"],
+        "defecto_por_pares": r["defecto_por_pares"],
+        "lectura": r["lectura"],
+    }
+
+
+def _algebra(instancia):
+    r = algebra_fp.analizar(instancia)
+    pequeno = r["P_PEQUENO"]
+    grande = r["P_BN254"]
+    cert = pequeno["booleano"]["certificado"]
+    return {
+        "p_pequeno": pequeno["p"],
+        "p_grande": grande["p"],
+        "rango_lineal": pequeno["rango_lineal"],
+        "dim_lineal": pequeno["dim_lineal"],
+        "solucion_racional": pequeno["solucion_racional"],
+        "booleano_satisfacible": pequeno["booleano"]["satisfacible"],
+        "dim_cociente": pequeno["booleano"]["dim_cociente"],
+        "relajacion_unica_no_booleana": r["relajacion_unica_no_booleana"],
+        "certificado": {
+            "existe": bool(cert and cert.get("existe")),
+            "identidad_completa": bool(cert and cert.get("identidad_completa")),
+            "verificado": bool(cert and cert.get("verificado")),
+            "testigo_mascara": None if not cert else cert.get("testigo_mascara"),
+            "testigo": None if not cert else cert.get("testigo"),
+        },
+        "identidad_sobre_grande": bool(
+            grande["booleano"]["certificado"]
+            and grande["booleano"]["certificado"].get("identidad_completa")
+        ),
+        "lectura": r["lectura"],
+    }
+
+
+def _juegos(instancia, juego):
+    r = juegos_kkt.analizar(instancia, juego)
+    return {
+        "pesos": r["juego"]["pesos"],
+        "cuota": r["juego"]["cuota"],
+        "shapley": r["shapley"],
+        "banzhaf_crudas": r["banzhaf"]["crudas"],
+        "banzhaf_normalizadas": r["banzhaf"]["normalizadas"],
+        "suma_banzhaf": r["banzhaf"]["suma_normalizada"],
+        "nucleo_vacio": r["nucleo"]["vacio"],
+        "nucleo_punto": r["nucleo"]["punto"],
+        "eps_least_core": r["least_core"]["eps"],
+        "least_core_punto": r["least_core"]["x"],
+        "nucleolo": r["nucleolo"]["x"],
+        "nucleolo_es_least_core": r["nucleolo"]["es_least_core"],
+        "kkt": {
+            "factible": r["kkt"].get("factible"),
+            "certificado_dual": r["kkt"].get("certificado_dual"),
+            "lambda": r["kkt"].get("lambda"),
+            "mu": r["kkt"].get("mu"),
+            "soporte": r["kkt"].get("soporte"),
+            "estacionariedad": r["kkt"].get("estacionariedad"),
+            "complementariedad": r["kkt"].get("complementariedad"),
+        },
+        "proyeccion_shapley": r["proyeccion_shapley"],
+        "obstruccion": r["obstruccion"],
+        "lectura": r["lectura"],
+    }
+
+
+def _stokes(instancia):
+    r = cohomologia_stokes.analizar_simplicial(instancia)
+    return {
+        "periodo_mod2": r["periodo_mod2"],
+        "periodo_entero": r["periodo_entero"],
+        "emparejamiento_stokes_mod2": r["emparejamiento_stokes_mod2"],
+        "stokes_no_nulo": r["stokes_no_nulo"],
+        "curvatura_2_celda": r["curvatura_2_celda"],
+        "relleno_entero": r["relleno_entero"],
+    }
+
+
+def _bellman(instancia):
+    r = bellman_exacto.analizar(instancia)
+    return {
+        "T": r["T"],
+        "capacidad": r["capacidad"],
+        "costo_mantenimiento": r["costo_mantenimiento"],
+        "precios": r["precios"],
+        "V_optimo": r["V_optimo"],
+        "W": r["W"],
+        "V_rodante": r["V_rodante"],
+        "brecha": r["brecha"],
+        "residuales": r["residuales"],
+        "suma_residuales": r["suma_residuales"],
+        "residuales_no_negativos": r["residuales_no_negativos"],
+        "coincide_brecha": r["coincide_brecha"],
+        "brecha_cerrada_con": r["brecha_cerrada_con"],
+        "trayectoria_optima": r["trayectoria_optima"],
+        "trayectoria_rodante": r["trayectoria_rodante"],
+        "lectura": r["lectura"],
+    }
+
+
+def _obstruccion_de_lentes(lentes):
+    """Las seis banderas booleanas de obstruccion, en orden fijo."""
+    return {
+        "cohomologia": lentes["cohomologia"]["clase_holonomia_no_nula"],
+        "frontera_entera": lentes["frontera_entera"]["delta_global"] > 0,
+        "algebra_fp": lentes["algebra_fp"]["relajacion_unica_no_booleana"],
+        "juegos": lentes["juegos"]["obstruccion"],
+        "stokes": lentes["stokes"]["stokes_no_nulo"],
+        "bellman": lentes["bellman"]["brecha"] > 0,
+    }
+
+
+def _consistencia(instancias):
+    afirmaciones = []
+
+    def afirmar(nombre, valor):
+        afirmaciones.append({"afirmacion": nombre, "se_cumple": bool(valor)})
+
+    for clave, datos in instancias.items():
+        lentes = datos["lentes"]
+        banderas = datos["obstruccion_por_lente"]
+        esperado = datos["frustrada"]
+        afirmar(
+            "%s: las seis lentes coinciden en la obstruccion" % clave,
+            len(set(banderas.values())) == 1 and banderas["cohomologia"] == esperado,
+        )
+        afirmar(
+            "%s: frontera entera delta = L_Z - L_Q = %d"
+            % (clave, lentes["frontera_entera"]["delta_global"]),
+            lentes["frontera_entera"]["delta_global"]
+            == (1 if esperado else 0),
+        )
+        afirmar(
+            "%s: Bellman residuales no negativos y suman la brecha" % clave,
+            lentes["bellman"]["residuales_no_negativos"]
+            and lentes["bellman"]["suma_residuales"] == lentes["bellman"]["brecha"],
+        )
+        afirmar(
+            "%s: KKT certifica el least core" % clave,
+            lentes["juegos"]["kkt"]["certificado_dual"] is True,
+        )
+        if esperado:
+            afirmar(
+                "%s: Nullstellensatz da 1 en el ideal booleano" % clave,
+                lentes["algebra_fp"]["certificado"]["identidad_completa"] is True,
+            )
+        else:
+            afirmar(
+                "%s: hay testigo booleano explicito" % clave,
+                lentes["algebra_fp"]["booleano_satisfacible"] is True,
+            )
+    return {
+        "afirmaciones": afirmaciones,
+        "todas": all(a["se_cumple"] for a in afirmaciones),
+    }
+
+
+def construir_recibo():
+    """Construye el recibo completo, determinista y sellado."""
+    claves = list(familia().keys())
+    instancias = {}
+    for clave in claves:
+        instancia = familia()[clave]
+        juego = juego_capacidad(clave)
+        lentes = {
+            "cohomologia": _cohomologia(instancia),
+            "frontera_entera": _entero(instancia),
+            "algebra_fp": _algebra(instancia),
+            "juegos": _juegos(instancia, juego),
+            "stokes": _stokes(instancia),
+            "bellman": _bellman(instancia),
+        }
+        instancias[clave] = {
+            "descripcion": instancia.descripcion,
+            "frustrada": instancia.frustrada,
+            "vertices": instancia.vertices,
+            "aristas": instancia.m,
+            "holonomia": instancia.holonomia,
+            "obstruccion_por_lente": _obstruccion_de_lentes(lentes),
+            "lentes": lentes,
+        }
+
+    massey = cohomologia_stokes.validar_massey()
+    ciclos = cohomologia_stokes.validar_ciclos()
+    validacion = {
+        "massey_heisenberg": {
+            "modelo": massey["modelo"],
+            "dim_H": massey["dim_H"],
+            "copa_a_b_exacta": massey["copa_a_b"] == [0, 0, 0],
+            "massey_definido": massey["massey_a_a_b"]["definido"],
+            "massey_no_nulo": massey["massey_a_a_b"]["no_nulo"],
+            "massey_clase": massey["massey_a_a_b"]["clase"],
+            "indeterminacion": massey["massey_a_a_b"]["en_indeterminacion"],
+        },
+        "ciclo_frustrado": {
+            "dim_H": ciclos["frustrado_h1"]["dim_H"],
+            "copa_w_w": ciclos["frustrado_h1"]["copa_w_w"],
+            "massey_w_w_w": ciclos["frustrado_h1"]["massey_w_w_w"]["no_nulo"],
+            "curvatura": ciclos["frustrado_h1"]["curvatura"],
+        },
+        "ciclo_consistente": {
+            "dim_H": ciclos["consistente_h0"]["dim_H"],
+            "copa_w_w": ciclos["consistente_h0"]["copa_w_w"],
+            "massey_w_w_w": ciclos["consistente_h0"]["massey_w_w_w"]["no_nulo"],
+            "curvatura": ciclos["consistente_h0"]["curvatura"],
+        },
+        "lectura": (
+            "En el 1-esqueleto la copa y Massey son nulos por dimension: la "
+            "obstruccion es primaria.  El motor secundario se valida en el "
+            "nilmanifold de Heisenberg, donde <a,a,b> = [a.c] != 0."
+        ),
+    }
+
+    cuerpo = {
+        "esquema": ESQUEMA,
+        "version": __version__,
+        "sistema": {
+            "familia": "ciclos C_k con paridad x_i+x_{i+1}=1 y arbol P_3",
+            "instancias": claves,
+            "aritmetica": "int y Fraction; cero float; cero red; cero reloj",
+            "primos": [algebra_fp.P_PEQUENO, algebra_fp.P_BN254],
+        },
+        "instancias": instancias,
+        "validacion_secundaria": validacion,
+    }
+    cuerpo["consistencia"] = _consistencia(instancias)
+    return sellar(cuerpo)
