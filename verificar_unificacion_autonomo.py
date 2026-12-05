@@ -17,6 +17,9 @@ Comprueba, sin importar el paquete:
    ternario, y las tres leyes cruzadas ``H_UNI_5``-``H_UNI_7``.
 7. El bloque ``torre_obstruccion`` (v0.3.0): complejo de consistencia,
    polinomio de Mobius y las leyes ``H_UNI_8``-``H_UNI_12``.
+8. El bloque ``persistencia_consistencia`` (v0.4.0): barras de la filtracion
+   por tamano de coalicion, igualdad esencial = Betti y las leyes
+   ``H_UNI_13``-``H_UNI_16``.
 
 No re-deriva las matematicas: eso lo hace ``puente.py --verificar``.  Este
 script prueba integridad, forma y coherencia interna con un unico archivo.
@@ -28,7 +31,7 @@ import os
 import sys
 
 ESQUEMA = "RECIBO_UNIFICADO_CORPUS"
-VERSION = "0.3.0"
+VERSION = "0.4.0"
 INSTANCIAS = ["arbol_abierto", "ciclo_3_frustrado", "ciclo_4_consistente"]
 LENTES = [
     "algebra_fp",
@@ -217,6 +220,94 @@ def verificar(recibo):
     check("torre_leyes_todas", leyes_torre.get("todas") is True)
     for nombre in ("H_UNI_8", "H_UNI_9", "H_UNI_10", "H_UNI_11", "H_UNI_12"):
         ley = leyes_torre.get(nombre, {})
+        check("%s: se_cumple" % nombre, ley.get("se_cumple") is True)
+        check("%s: etiqueta" % nombre, ley.get("nombre") == nombre)
+
+    persistencia = recibo.get("persistencia_consistencia")
+    check("persistencia_consistencia_presente", isinstance(persistencia, dict),
+          type(persistencia).__name__)
+    if not isinstance(persistencia, dict):
+        persistencia = {}
+    ptestigos = persistencia.get("testigos", {})
+    check("persistencia_cuatro_testigos", set(ptestigos) == esperados,
+          sorted(ptestigos))
+    for clave in sorted(esperados):
+        d = ptestigos.get(clave, {})
+        n = d.get("vertices")
+        betti = d.get("betti", [])
+        esenciales = d.get("esenciales_por_grado", [])
+        finitas = d.get("finitas_por_grado", [])
+        barras = d.get("barras", [])
+        estructura = (
+            isinstance(n, int)
+            and len(betti) == n
+            and len(esenciales) == n
+            and len(finitas) == n
+            and isinstance(barras, list)
+        )
+        check("%s: persistencia_estructura" % clave, estructura,
+              (n, len(betti), len(esenciales), len(finitas)))
+        if not estructura:
+            continue
+        check("%s: persistencia_esencial_betti" % clave,
+              all(esenciales[i] == betti[i] for i in range(n)),
+              (esenciales, betti))
+        check("%s: persistencia_dof" % clave,
+              d.get("dof_topologico") == sum(esenciales[1:]),
+              (d.get("dof_topologico"), esenciales))
+        check("%s: persistencia_barras" % clave,
+              len(barras) == sum(finitas) + sum(esenciales),
+              (len(barras), sum(finitas), sum(esenciales)))
+        muertes = [
+            b.get("muerte") for b in barras if b.get("tipo") == "finita"
+        ]
+        check("%s: persistencia_max_muerte" % clave,
+              d.get("max_muerte_finita")
+              == (max(muertes) if muertes else -1),
+              d.get("max_muerte_finita"))
+        if d.get("obstruido"):
+            check("%s: persistencia_obstruccion" % clave,
+                  d.get("dof_topologico") == 1
+                  and d.get("grado_obstruccion") == n - 2
+                  and d.get("nacimiento_obstruccion") == n - 1
+                  and d.get("orden_persistente") == n,
+                  (d.get("grado_obstruccion"),
+                   d.get("nacimiento_obstruccion"),
+                   d.get("orden_persistente")))
+        else:
+            check("%s: persistencia_sin_obstruccion" % clave,
+                  d.get("dof_topologico") == 0
+                  and d.get("orden_persistente") == 0,
+                  (d.get("dof_topologico"), d.get("orden_persistente")))
+
+    p3 = ptestigos.get("ciclo_3_frustrado", {})
+    check("persistencia_C3_finitas", p3.get("finitas_por_grado") == [2, 0, 0],
+          p3.get("finitas_por_grado"))
+    check("persistencia_C3_esenciales",
+          p3.get("esenciales_por_grado") == [1, 1, 0],
+          p3.get("esenciales_por_grado"))
+    check("persistencia_C3_orden", p3.get("orden_persistente") == 3)
+    p4 = ptestigos.get("ciclo_4_consistente", {})
+    check("persistencia_C4_finitas",
+          p4.get("finitas_por_grado") == [3, 3, 1, 0],
+          p4.get("finitas_por_grado"))
+    pa = ptestigos.get("arbol_abierto", {})
+    check("persistencia_arbol_finitas",
+          pa.get("finitas_por_grado") == [2, 1, 0],
+          pa.get("finitas_por_grado"))
+    pt = ptestigos.get("hipergrafo_ternario", {})
+    check("persistencia_ternario_finitas",
+          pt.get("finitas_por_grado") == [3, 3, 0, 0],
+          pt.get("finitas_por_grado"))
+    check("persistencia_ternario_esenciales",
+          pt.get("esenciales_por_grado") == [1, 0, 1, 0],
+          pt.get("esenciales_por_grado"))
+    check("persistencia_ternario_orden", pt.get("orden_persistente") == 4)
+
+    leyes_persistencia = persistencia.get("leyes", {})
+    check("persistencia_leyes_todas", leyes_persistencia.get("todas") is True)
+    for nombre in ("H_UNI_13", "H_UNI_14", "H_UNI_15", "H_UNI_16"):
+        ley = leyes_persistencia.get(nombre, {})
         check("%s: se_cumple" % nombre, ley.get("se_cumple") is True)
         check("%s: etiqueta" % nombre, ley.get("nombre") == nombre)
 

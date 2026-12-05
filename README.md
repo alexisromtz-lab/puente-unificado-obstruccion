@@ -1,8 +1,9 @@
 # Puente Unificado de Obstrucciones de Frontera
 
-**v0.3.0** — una misma obstrucción de frontera, vista por seis lentes exactas,
-con sus correcciones de orden superior (copa, Massey y Möbius ternario) y su
-geometría: el complejo de consistencia y la torre de la obstrucción.
+**v0.4.0** — una misma obstrucción de frontera, vista por seis lentes exactas,
+con sus correcciones de orden superior (copa, Massey y Möbius ternario), su
+geometría (el complejo de consistencia y la torre de la obstrucción) y su
+**progresión**: la persistencia exacta de la filtración por tamaño de coalición.
 
 Este repositorio es una *piedra de Rosetta ejecutable*: no afirma que seis teorías
 "se parezcan", sino que **calcula** un único sistema acoplado canónico y demuestra,
@@ -13,7 +14,7 @@ proyecciones del mismo hecho algebraico.
 - Cero `float`, cero red, cero reloj, cero dependencias externas.
 - Un recibo determinista `RECIBO_UNIFICADO_CORPUS.json` con sello SHA-256
   autorreferente y verificador autónomo independiente.
-- 251 pruebas, `--self-test` con 115 comprobaciones, verificador autónomo con 109.
+- 283 pruebas, `--self-test` con 139 comprobaciones, verificador autónomo con 152.
 
 ---
 
@@ -185,7 +186,50 @@ topológica de un grado de libertad que no puede realizarse algebraicamente.
 
 ---
 
-## 5. Hipótesis del puente
+## 5. Persistencia de la consistencia (`v0.4.0`)
+
+`v0.3.0` describió la obstrucción como **forma** (el complejo `K` y sus números de
+Betti). `v0.4.0` la describe como **progresión**. Al crecer las coaliciones por
+tamaño,
+
+```
+K_m = { S ∈ K : |S| ≤ m },        m = 0, 1, …, n,
+```
+
+se obtiene una filtración de `K`. Su homología persistente sobre `Q` —calculada con
+reducción exacta por columnas y `Fraction`, sin `float`— mide **cuándo nace y
+cuándo muere** cada clase. El recibo gana un bloque aditivo
+`persistencia_consistencia`; ni `torre_obstruccion` ni los bloques anteriores
+cambian un byte.
+
+Cada barra es un intervalo `[nacimiento, muerte)`; `muerte = None` marca una barra
+**esencial** que sobrevive hasta el final. El `grado` es la dimensión homológica y
+las aridades son tamaños de coalición: toda barra finita de grado `i` nace en
+`i+1` y muere en `i+2`.
+
+| Testigo | Finitas por grado | Esenciales | Obstrucción (grado, nacimiento) | Orden |
+|---|---|---|---|---|
+| `ciclo_3_frustrado` | `[2,0,0]` | `[1,1,0]` | `(1, 2)` | `3` |
+| `ciclo_4_consistente` | `[3,3,1,0]` | `[1,0,0,0]` | — | `0` |
+| `arbol_abierto` | `[2,1,0]` | `[1,0,0]` | — | `0` |
+| `hipergrafo_ternario` | `[3,3,0,0]` | `[1,0,1,0]` | `(2, 3)` | `4` |
+
+La obstrucción se vuelve **una barra persistente**: nace al entrar la última
+coalición propia (aridad `n−1`) y nunca muere. Las barras esenciales reproducen los
+números de Betti (`H_UNI_13`); cuando solo falla el total, las finitas dibujan la
+**escalera binomial** `C(n−1, i+1)` (`H_UNI_15`). El grado de libertad topológico
+es el número de barras esenciales positivas, y el orden es `max_muerte_finita + 1`
+(`H_UNI_16`).
+
+El contraste decisivo es `K = ∂Δ² * ∂Δ² ≅ S³` (dos triángulos disjuntos). Ahí la
+igualdad esencial = Betti **sigue valiendo**, pero la obstrucción nace en aridad
+`n−2` y el complejo no es uniforme: por eso `H_UNI_14` y `H_UNI_15` se enuncian
+bajo la hipótesis *uniforme* (solo falla la coalición total). La dualidad de
+Alexander se menciona como **hipótesis abierta**, no como ley verificada.
+
+---
+
+## 6. Hipótesis del puente
 
 - **H_UNI_1 (misma familia):** las seis lentes se calculan sobre la misma matriz
   de incidencia y el mismo vector de holonomía.
@@ -214,14 +258,27 @@ topológica de un grado de libertad que no puede realizarse algebraicamente.
 - **H_UNI_12 (conservación del grado de libertad):**
   `dof_algebraico + dof_topologico = 1`, con `dof_topologico = 1` exactamente
   cuando hay obstrucción, y `Δ = orden_torsión − 1`.
+- **H_UNI_13 (esencial = Betti):** en la filtración por tamaño de coalición, el
+  número de barras esenciales de grado `i` es exactamente `b_i(K)`.
+- **H_UNI_14 (obstrucción esencial única):** para los testigos uniformes, la
+  obstrucción es una única barra esencial positiva de grado `n−2`, nacida en
+  aridad `n−1` y que nunca muere; los testigos consistentes no tienen ninguna.
+- **H_UNI_15 (escalera binomial):** si solo falla `N`, las barras finitas de
+  grado `0 ≤ i ≤ n−3` valen `C(n−1, i+1)`, no hay finitas en grado `n−2`, y cada
+  una nace en `i+1` y muere en `i+2`.
+- **H_UNI_16 (dof y orden persistentes):** `dof_topologico` es el número de
+  barras esenciales positivas; en los testigos obstruidos el orden es
+  `max_muerte_finita + 1 = nacimiento_obstrucción + 1`, y en los consistentes
+  ambos valen `0`.
 
 Las 15 afirmaciones de `v0.1.0` y las leyes `H_UNI_5`–`H_UNI_7` siguen intactas;
-`H_UNI_8`–`H_UNI_12` se suman en `torre_obstruccion["leyes"]` y se comprueban
-tanto en el verificador como en el autónomo.
+`H_UNI_8`–`H_UNI_12` se suman en `torre_obstruccion["leyes"]` y `H_UNI_13`–`H_UNI_16`
+en `persistencia_consistencia["leyes"]`, comprobadas tanto en el verificador como
+en el autónomo.
 
 ---
 
-## 6. Grados de libertad
+## 7. Grados de libertad
 
 El sistema tiene `k` variables `x_i` y `k` restricciones. Para `C_3` el sistema es
 cuadrado con `det A = 2`, sin grados de libertad racionales: la solución es única
@@ -234,7 +291,7 @@ reaparece como clase topológica esencial de `K` (`dof_algebraico + dof_topologi
 
 ---
 
-## 7. Uso
+## 8. Uso
 
 ```bash
 # Pruebas
@@ -260,7 +317,7 @@ Dos emisiones consecutivas son **byte a byte idénticas** (`cmp` RC 0).
 
 ---
 
-## 8. Estructura
+## 9. Estructura
 
 ```
 puente.py                          lanzador de la CLI
@@ -275,10 +332,11 @@ src/puente_unificado/
   bellman_exacto.py   DP, ventana rodante, residuales
   orden_superior.py   RP^2, Borromeo, ternario y leyes H_UNI_5-7
   complejo_consistencia.py  complejo K, polinomio de Mobius, torre H_UNI_8-12
+  persistencia.py     barras exactas de la filtracion, leyes H_UNI_13-16
   recibo.py           construcción y esquema del recibo
   verificador.py      verificación estructural y por recomputo
   cli.py              códigos de salida
-tests/                251 pruebas exactas
+tests/                283 pruebas exactas
 TEORIA_UNIFICADA.md   desarrollo matemático
 ```
 

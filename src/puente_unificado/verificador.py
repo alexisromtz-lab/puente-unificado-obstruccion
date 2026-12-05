@@ -157,6 +157,121 @@ def _estructura_torre(bloque):
     return comprobaciones
 
 
+def _estructura_persistencia(bloque):
+    """Comprueba las claves del bloque ``persistencia_consistencia`` (v0.4.0)."""
+    if not isinstance(bloque, dict):
+        return [_comprobacion("persistencia_consistencia_presente", False, None)]
+    comprobaciones = [
+        _comprobacion("persistencia_consistencia_presente", True)
+    ]
+    testigos = bloque.get("testigos", {})
+    esperados = {
+        "ciclo_3_frustrado", "ciclo_4_consistente", "arbol_abierto",
+        "hipergrafo_ternario",
+    }
+    comprobaciones.append(_comprobacion(
+        "persistencia_cuatro_testigos", set(testigos) == esperados,
+        sorted(testigos)))
+    for clave in sorted(esperados):
+        d = testigos.get(clave, {})
+        n = d.get("vertices")
+        betti = d.get("betti", [])
+        esenciales = d.get("esenciales_por_grado", [])
+        finitas = d.get("finitas_por_grado", [])
+        barras = d.get("barras", [])
+        estructura_ok = (
+            isinstance(n, int)
+            and len(betti) == n
+            and len(esenciales) == n
+            and len(finitas) == n
+            and isinstance(barras, list)
+        )
+        comprobaciones.append(_comprobacion(
+            "%s: persistencia_estructura" % clave, estructura_ok,
+            (n, len(betti), len(esenciales), len(finitas))))
+        if not estructura_ok:
+            continue
+        comprobaciones.append(_comprobacion(
+            "%s: persistencia_esencial_igual_betti" % clave,
+            all(esenciales[i] == betti[i] for i in range(n)),
+            (esenciales, betti)))
+        comprobaciones.append(_comprobacion(
+            "%s: persistencia_dof_suma_esenciales" % clave,
+            d.get("dof_topologico") == sum(esenciales[1:]),
+            (d.get("dof_topologico"), esenciales)))
+        comprobaciones.append(_comprobacion(
+            "%s: persistencia_barras_coherentes" % clave,
+            all(
+                isinstance(b.get("grado"), int)
+                and b.get("nacimiento") == b.get("grado") + 1
+                and b.get("tipo") in ("finita", "esencial")
+                and (
+                    (b.get("tipo") == "esencial" and b.get("muerte") is None)
+                    or (
+                        b.get("tipo") == "finita"
+                        and isinstance(b.get("muerte"), int)
+                        and b.get("muerte") > b.get("nacimiento")
+                    )
+                )
+                for b in barras
+            ),
+            len(barras)))
+        muertes = [
+            b["muerte"] for b in barras
+            if b.get("tipo") == "finita" and isinstance(b.get("muerte"), int)
+        ]
+        comprobaciones.append(_comprobacion(
+            "%s: persistencia_max_muerte" % clave,
+            d.get("max_muerte_finita") == (max(muertes) if muertes else -1),
+            d.get("max_muerte_finita")))
+        comprobaciones.append(_comprobacion(
+            "%s: persistencia_conteo_barras" % clave,
+            len(barras) == sum(finitas) + sum(esenciales),
+            (len(barras), sum(finitas), sum(esenciales))))
+        if d.get("obstruido"):
+            if d.get("uniforme"):
+                comprobaciones.append(_comprobacion(
+                    "%s: persistencia_obstruccion_en_n_menos_1" % clave,
+                    d.get("dof_topologico") == 1
+                    and d.get("grado_obstruccion") == n - 2
+                    and d.get("nacimiento_obstruccion") == n - 1
+                    and d.get("orden_persistente") == n,
+                    (d.get("grado_obstruccion"),
+                     d.get("nacimiento_obstruccion"),
+                     d.get("orden_persistente"))))
+            else:
+                comprobaciones.append(_comprobacion(
+                    "%s: persistencia_obstruccion_no_uniforme" % clave,
+                    d.get("dof_topologico") >= 1
+                    and (
+                        d.get("dof_topologico") != 1
+                        or (
+                            d.get("grado_obstruccion") is not None
+                            and d.get("nacimiento_obstruccion") is not None
+                        )
+                    ),
+                    (d.get("grado_obstruccion"),
+                     d.get("nacimiento_obstruccion"))))
+        else:
+            comprobaciones.append(_comprobacion(
+                "%s: persistencia_sin_obstruccion" % clave,
+                d.get("dof_topologico") == 0
+                and d.get("orden_persistente") == 0
+                and d.get("grado_obstruccion") is None
+                and d.get("nacimiento_obstruccion") is None,
+                (d.get("dof_topologico"), d.get("orden_persistente"))))
+    leyes = bloque.get("leyes", {})
+    comprobaciones.append(_comprobacion(
+        "persistencia_leyes_todas", leyes.get("todas") is True))
+    for nombre in ("H_UNI_13", "H_UNI_14", "H_UNI_15", "H_UNI_16"):
+        ley = leyes.get(nombre, {})
+        comprobaciones.append(_comprobacion(
+            "%s_se_cumple" % nombre, ley.get("se_cumple") is True))
+        comprobaciones.append(_comprobacion(
+            "%s_etiqueta" % nombre, ley.get("nombre") == nombre))
+    return comprobaciones
+
+
 def verificar_estructura(recibo):
     comprobaciones = []
     comprobaciones.append(_comprobacion(
@@ -213,6 +328,8 @@ def verificar_estructura(recibo):
 
     comprobaciones.extend(_estructura_orden_superior(recibo.get("orden_superior")))
     comprobaciones.extend(_estructura_torre(recibo.get("torre_obstruccion")))
+    comprobaciones.extend(
+        _estructura_persistencia(recibo.get("persistencia_consistencia")))
 
     return {
         "ok": all(c["se_cumple"] for c in comprobaciones),
@@ -485,6 +602,53 @@ def self_test():
     check("torre_todas", torre_leyes["todas"])
     for nombre in ("H_UNI_8", "H_UNI_9", "H_UNI_10", "H_UNI_11", "H_UNI_12"):
         check(nombre, torre_leyes[nombre]["se_cumple"])
+
+    # --- persistencia de la consistencia (v0.4.0) ------------------------
+    from . import persistencia as per
+
+    d3 = per.diagrama_persistencia(c3)
+    check("persistencia_C3_finitas", d3["finitas_por_grado"] == [2, 0, 0])
+    check("persistencia_C3_esenciales",
+          d3["esenciales_por_grado"] == [1, 1, 0])
+    check("persistencia_C3_orden", d3["orden_persistente"] == 3)
+    check("persistencia_C3_nacimiento", d3["nacimiento_obstruccion"] == 2)
+    check("persistencia_C3_dof", d3["dof_topologico"] == 1)
+    check("persistencia_C3_uniforme", d3["uniforme"])
+
+    dt = per.diagrama_persistencia(tern)
+    check("persistencia_ternario_finitas",
+          dt["finitas_por_grado"] == [3, 3, 0, 0])
+    check("persistencia_ternario_esenciales",
+          dt["esenciales_por_grado"] == [1, 0, 1, 0])
+    check("persistencia_ternario_orden", dt["orden_persistente"] == 4)
+    check("persistencia_ternario_nacimiento",
+          dt["nacimiento_obstruccion"] == 3)
+
+    d4 = per.diagrama_persistencia(c4)
+    check("persistencia_C4_finitas", d4["finitas_por_grado"] == [3, 3, 1, 0])
+    check("persistencia_C4_sin_esencial_positiva", d4["dof_topologico"] == 0)
+    check("persistencia_C4_orden_0", d4["orden_persistente"] == 0)
+
+    da = per.diagrama_persistencia(arb)
+    check("persistencia_arbol_finitas", da["finitas_por_grado"] == [2, 1, 0])
+    check("persistencia_arbol_orden_0", da["orden_persistente"] == 0)
+
+    for clave, inst in (
+        ("ciclo_3_frustrado", c3),
+        ("ciclo_4_consistente", c4),
+        ("arbol_abierto", arb),
+        ("hipergrafo_ternario", tern),
+    ):
+        d = per.diagrama_persistencia(inst)
+        check("%s_esencial_igual_betti" % clave,
+              all(d["esenciales_por_grado"][i] == d["betti"][i]
+                  for i in range(d["vertices"])))
+
+    persistencia = per.construir_persistencia()
+    per_leyes = persistencia["leyes"]
+    check("persistencia_todas", per_leyes["todas"])
+    for nombre in ("H_UNI_13", "H_UNI_14", "H_UNI_15", "H_UNI_16"):
+        check(nombre, per_leyes[nombre]["se_cumple"])
 
     return {
         "ok": all(c["se_cumple"] for c in comprobaciones),

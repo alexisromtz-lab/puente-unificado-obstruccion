@@ -69,10 +69,11 @@ def _mutar(recibo):
     """Devuelve una copia alterada y **re-sellada**: el sello es valido para
     el cuerpo falso, de modo que solo el recomputo matematico lo detecta.
 
-    Se alteran dos capas: una lente primaria de ``v0.1.0`` y un testigo del
-    bloque ``orden_superior`` de ``v0.2.0`` y la ``torre_obstruccion`` de
-    ``v0.3.0``.  El sello re-hecho es correcto,
-    asi que la unica defensa posible es recalcular las matematicas.
+    Se alteran cuatro capas: una lente primaria de ``v0.1.0``, un testigo del
+    bloque ``orden_superior`` de ``v0.2.0``, la ``torre_obstruccion`` de
+    ``v0.3.0`` y la ``persistencia_consistencia`` de ``v0.4.0``.  El sello
+    re-hecho es correcto, asi que la unica defensa posible es recalcular las
+    matematicas.
     """
     copia = json.loads(json_canonico(recibo))
     objetivo = copia["instancias"]["ciclo_3_frustrado"]["lentes"][
@@ -84,16 +85,20 @@ def _mutar(recibo):
         "topologico"]["betti"] = [1, 0, 0]
     copia["torre_obstruccion"]["testigos"]["hipergrafo_ternario"][
         "polinomio"]["grado"] = 0
+    persistencia = copia["persistencia_consistencia"]["testigos"]
+    persistencia["ciclo_3_frustrado"]["esenciales_por_grado"] = [1, 0, 0]
+    persistencia["ciclo_3_frustrado"]["dof_topologico"] = 0
+    persistencia["hipergrafo_ternario"]["orden_persistente"] = 0
     return sellar(copia)
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(
         prog="puente.py",
-        description="Puente unificado de obstrucciones de frontera (v0.3.0).",
+        description="Puente unificado de obstrucciones de frontera (v0.4.0).",
     )
     parser.add_argument("--self-test", action="store_true",
-                        help="prueba las identidades de las seis lentes y del orden superior")
+                        help="prueba las identidades de las seis lentes, la torre y la persistencia")
     parser.add_argument("--generar", nargs="?", const=NOMBRE_POR_DEFECTO,
                         default=None, metavar="RUTA",
                         help="genera el recibo sellado (por defecto %s)"

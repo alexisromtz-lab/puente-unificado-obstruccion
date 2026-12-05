@@ -81,7 +81,7 @@ class PruebasCLI(unittest.TestCase):
     def test_ayuda_menciona_version_nueva(self):
         r = ejecutar("puente.py", "--help")
         self.assertEqual(r.returncode, 0, r.stdout)
-        self.assertIn("v0.3.0", r.stdout)
+        self.assertIn("v0.4.0", r.stdout)
 
     def test_autonomo_rechaza_mutacion_torre_resellada(self):
         import hashlib
@@ -135,6 +135,35 @@ class PruebasCLI(unittest.TestCase):
             r = ejecutar("verificar_unificacion_autonomo.py", ruta)
             self.assertEqual(r.returncode, 1, r.stdout)
             self.assertIn("rp2_betti_F2", r.stdout)
+
+    def test_autonomo_rechaza_mutacion_persistencia_resellada(self):
+        # Mutacion semantica del bloque de persistencia con el sello
+        # recomputado: solo las comprobaciones de estructura la detectan.
+        import hashlib
+        import json
+        with tempfile.TemporaryDirectory() as tmp:
+            ruta = os.path.join(tmp, "recibo.json")
+            self.assertEqual(
+                ejecutar("puente.py", "--generar", ruta).returncode, 0)
+            with open(ruta, "r", encoding="utf-8") as fh:
+                recibo = json.load(fh)
+            self.assertEqual(
+                recibo["persistencia_consistencia"]["testigos"][
+                    "ciclo_3_frustrado"]["esenciales_por_grado"],
+                [1, 1, 0])
+            recibo["persistencia_consistencia"]["testigos"][
+                "ciclo_3_frustrado"]["esenciales_por_grado"] = [1, 0, 0]
+            cuerpo = {k: v for k, v in recibo.items() if k != "sha256"}
+            canon = json.dumps(cuerpo, sort_keys=True, separators=(",", ":"),
+                               ensure_ascii=True)
+            recibo["sha256"] = hashlib.sha256(
+                canon.encode("utf-8")).hexdigest()
+            with open(ruta, "w", encoding="utf-8") as fh:
+                fh.write(json.dumps(recibo, sort_keys=True,
+                                    separators=(",", ":")) + "\n")
+            r = ejecutar("verificar_unificacion_autonomo.py", ruta)
+            self.assertEqual(r.returncode, 1, r.stdout)
+            self.assertIn("persistencia", r.stdout)
 
     def test_autonomo_rechaza_recibo_alterado(self):
         with tempfile.TemporaryDirectory() as tmp:

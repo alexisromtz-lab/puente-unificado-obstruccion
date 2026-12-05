@@ -511,7 +511,99 @@ no altera ninguna clave de `v0.1.0` ni de `v0.2.0`.
 
 ---
 
-## 9. Determinismo y verificabilidad
+## 9. Persistencia exacta de la consistencia (`v0.4.0`)
+
+`v0.3.0` describió `K` como forma; esta sección lo describe como **progresión**
+temporal. El ingrediente es la filtración por tamaño de coalición.
+
+> **Definición 9.1.** Para `m = 0, 1, …, n`, sea
+> `K_m = { S ∈ K : |S| ≤ m }`. Como `K` es un complejo, los `K_m` son
+> subcomplejos anidados y forman una filtración de `K`.
+
+La homología persistente de `(K_m)` sobre `Q` se calcula con **reducción exacta
+por columnas** de la matriz de frontera orientada: se ordenan las caras por
+`(tamaño, máscara)` y se reduce cada columna contra las anteriores por su pivote
+(mayor índice de fila). Una columna nula es un **nacimiento**; una columna con
+pivote `i` pareja la clase nacida en la cara `i` con la cara `j` que la mata. Las
+clases nacidas que nunca son pivote de otra columna son **esenciales**. Todo se
+hace con `Fraction`; no interviene ningún `float`.
+
+Cada barra es `{grado, nacimiento, muerte, tipo}` con `muerte = None` para las
+esenciales. El `grado` es la dimensión homológica y `nacimiento`/`muerte` son
+tamaños de coalición. En esta filtración **toda barra finita de grado `i` nace en
+`i+1` y muere en `i+2`**.
+
+> **Teorema 9.1 (esencial = Betti).** El número de barras esenciales de grado `i`
+> en la filtración `(K_m)` es exactamente `b_i(K)`.
+
+*Demostración.* Para `m = n` la filtración alcanza `K` y su homología persistente
+restringida a `∞` es la homología ordinaria; cada clase de `H_i(K; Q)` que no
+muere es una barra esencial, y la descomposición en intervalos es única. ∎
+
+> **Teorema 9.2 (obstrucción persistente).** Si solo falla `N`
+> (`K = ∂Δ^{n−1} ≅ S^{n−2}`), la obstrucción es una única barra esencial de grado
+> `n−2`, nacida en aridad `n−1` y que nunca muere. Los testigos consistentes
+> (`K = Δ^{n−1}`) no tienen ninguna barra esencial positiva.
+
+*Demostración.* Por el Teorema 8.2, `H_{n−2}(K) ≅ Q` con clase fundamental nacida
+al entrar en la filtración la última coalición propia (tamaño `n−1`); no hay
+cara de dimensión `n−1`, luego nada la mata y la barra es esencial. En el simplex
+completo `K` es contráctil, `H_i = 0` para `i > 0`, y solo hay una barra esencial
+en grado `0`. ∎
+
+> **Teorema 9.3 (escalera binomial).** Si solo falla `N`, las barras finitas de
+> grado `i` valen `C(n−1, i+1)` para `0 ≤ i ≤ n−3`, no hay barras finitas de
+> grado `n−2`, y cada una nace en `i+1` y muere en `i+2`.
+
+*Demostración.* Los complejos `K_m = ∂Δ^{m−1}` para `m ≤ n−1` son esferas
+`S^{m−2}`; cada paso `K_{m−1} → K_m` añade las caras propias de tamaño `m−1`,
+creando `C(n−1, m−1)` clases de grado `m−2` que mueren al entrar las caras de
+tamaño `m`. Reindexando `i = m−2` se obtiene `C(n−1, i+1)`. ∎
+
+> **Teorema 9.4 (dof y orden).** Sea `e` el número de barras esenciales de grado
+> positivo y `d_max` la mayor muerte finita. Entonces `dof_topologico = e`. Para
+> los testigos obstruidos uniformes, `orden = d_max + 1 = nacimiento_obstrucción
+> + 1`; para los consistentes, `orden = 0`.
+
+*Demostración.* `e` cuenta las clases homológicas esenciales positivas, que por el
+Teorema 9.1 son `Σ_{i≥1} b_i`; en los testigos uniformes el Teorema 9.2 da `e = 1`
+y el nacimiento `n−1`, mientras `d_max + 1 = n = (n−1)+1`. En el simplex completo
+`e = 0` y no se declara orden. ∎
+
+### 9.1 Contraste: dos triángulos disjuntos
+
+La hipótesis *uniforme* (solo falla `N`) es esencial. Sea
+`K = ∂Δ² * ∂Δ² ≅ S³`, la unión disjunta de dos triángulos (dos ciclos `C_3`
+frustrados sobre `6` vértices). Entonces:
+
+- `b(K) = [1,0,0,1,0,0]` y la igualdad esencial = Betti **sigue valiendo**;
+- pero la obstrucción es una barra esencial de grado `3` nacida en aridad `4 = n−2`,
+  no en `n−1 = 5`;
+- el complejo no es uniforme (fallan las coaliciones totales) y sus finitas no son
+  `C(n−1, i+1)`.
+
+Por eso `H_UNI_13` es incondicional, y `H_UNI_14`–`H_UNI_15` se enuncian bajo
+`uniforme`. La **dualidad de Alexander** se registra como **hipótesis abierta**:
+el diagrama de `K` restringido a las caras totales se parece al de su dual, pero
+la identificación exacta falla en los casos no uniformes y no se usa como ley.
+
+### 9.2 Leyes `H_UNI_13`–`H_UNI_16`
+
+- **H_UNI_13 (esencial = Betti).** `#{barras esenciales de grado i} = b_i(K)`.
+- **H_UNI_14 (obstrucción esencial única).** Uniforme: una barra esencial positiva
+  de grado `n−2`, nacida en `n−1`, `muerte = ∞`; consistente: ninguna.
+- **H_UNI_15 (escalera binomial).** Uniforme: finitas de grado `i` iguales a
+  `C(n−1, i+1)` (`0 ≤ i ≤ n−3`), ninguna en grado `n−2`.
+- **H_UNI_16 (dof y orden).** `dof_topologico = #esenciales positivas`;
+  obstruido: `orden = max_muerte_finita + 1 = nacimiento_obstrucción + 1`;
+  consistente: `orden = 0`.
+
+Estas cuatro leyes se comprueban en el bloque `persistencia_consistencia`, aditivo:
+no altera ninguna clave de `v0.1.0`, `v0.2.0` ni `v0.3.0`.
+
+---
+
+## 10. Determinismo y verificabilidad
 
 El recibo se serializa con JSON canónico (claves ordenadas, sin espacios, ASCII),
 se sella con SHA-256 sobre el cuerpo sin el campo `sha256`, y se verifica en dos
@@ -529,7 +621,7 @@ solo la biblioteca estándar.
 
 ---
 
-## 10. Resumen de magnitudes exactas
+## 11. Resumen de magnitudes exactas
 
 ```
 C_3:  det A = 2,  SNF (1,1,2),  torsión Z/2,  Δ = 1,
@@ -554,6 +646,14 @@ K(P_3):   f = [3,3,1],   Betti [1,0,0],   contráctil, P ≡ 1,
 
 K(tern):  f = [4,6,4,0], Betti [1,0,1,0], K ≅ S²,   P = 1 − t⁴,
           dof (alg, top) = (0,1),   Δ = 3 − 1 = 2.
+
+Persistencia (barras finitas / esenciales por grado, nacimiento de la obstrucción):
+C_3:   finitas [2,0,0],   esenciales [1,1,0],   obs (grado 1, aridad 2), orden 3.
+C_4:   finitas [3,3,1,0], esenciales [1,0,0,0], sin obstrucción, orden 0.
+P_3:   finitas [2,1,0],   esenciales [1,0,0],   sin obstrucción, orden 0.
+tern:  finitas [3,3,0,0], esenciales [1,0,1,0], obs (grado 2, aridad 3), orden 4.
+S³:    finitas [5,10,8,0,0,0], esenciales [1,0,0,1,0,0], obs (grado 3, aridad 4),
+       no uniforme: H_UNI_14/15 no aplican.
 ```
 
 Todas las cantidades son `int` o `Fraction`; ninguna es `float`.

@@ -8,7 +8,7 @@ Estructura::
 
     {
       "esquema": "RECIBO_UNIFICADO_CORPUS",
-      "version": "0.3.0",
+      "version": "0.4.0",
       "sistema": {...},
       "instancias": {
          "ciclo_3_frustrado": {"lentes": {...}, "obstruccion": true},
@@ -22,6 +22,9 @@ Estructura::
       "torre_obstruccion": {
          "testigos": {...}, "leyes": {"H_UNI_8": {...}, ...}
       },
+      "persistencia_consistencia": {
+         "testigos": {...}, "leyes": {"H_UNI_13": {...}, ...}
+      },
       "consistencia": {"afirmaciones": [...], "todas": true},
       "sha256": "..."
     }
@@ -31,12 +34,15 @@ detalles completos viven en los modulos y en el verificador.  El bloque
 ``orden_superior`` (v0.2.0) conserva intactas todas las claves de v0.1.0 y
 anade los testigos secundarios.  El bloque ``torre_obstruccion`` (v0.3.0)
 anade la geometria del complejo de consistencia, el polinomio de Mobius y la
-conservacion del grado de libertad, sin tocar los bloques anteriores.
+conservacion del grado de libertad, sin tocar los bloques anteriores.  El
+bloque ``persistencia_consistencia`` (v0.4.0) anade la evolucion exacta de esa
+geometria: barras de la filtracion por tamano de coalicion y las leyes
+``H_UNI_13``-``H_UNI_16``, de nuevo sin tocar ningun bloque previo.
 """
 
 from . import __version__
 from . import algebra_fp, bellman_exacto, cohomologia_stokes, frontera_entera
-from . import complejo_consistencia, juegos_kkt, orden_superior
+from . import complejo_consistencia, juegos_kkt, orden_superior, persistencia
 from .exacto import sellar
 from .sistema import familia, juego_capacidad
 
@@ -305,6 +311,7 @@ def construir_recibo():
         "validacion_secundaria": validacion,
         "orden_superior": orden_superior.construir_orden_superior(),
         "torre_obstruccion": complejo_consistencia.construir_torre(),
+        "persistencia_consistencia": persistencia.construir_persistencia(),
     }
     cuerpo["consistencia"] = _consistencia(instancias)
     return sellar(cuerpo)
