@@ -615,6 +615,128 @@ def _estructura_torsion(bloque):
     return comprobaciones
 
 
+def _estructura_cohomologia(bloque):
+    """Comprueba las claves del bloque ``cohomologia_uct_y_h_algebra``."""
+    if not isinstance(bloque, dict):
+        return [_comprobacion("cohomologia_presente", False, None)]
+    comprobaciones = [_comprobacion("cohomologia_presente", True)]
+    testigos = {
+        "ciclo_3_frustrado", "ciclo_4_consistente", "hipergrafo_ternario",
+        "dos_triangulos", "c3_join_c3", "c3_join_ternario",
+        "c3_join_c3_join_c3", "rp2",
+    }
+
+    cohomologias = bloque.get("cohomologias", {})
+    comprobaciones.append(_comprobacion(
+        "cohomologia_ocho_testigos", set(cohomologias) == testigos,
+        sorted(cohomologias)))
+    betti_esperados = {
+        "ciclo_3_frustrado": [1, 1, 0],
+        "ciclo_4_consistente": [1, 0, 0, 0],
+        "hipergrafo_ternario": [1, 0, 1, 0],
+        "dos_triangulos": [1, 0, 0, 1, 0, 0],
+        "c3_join_c3": [1, 0, 0, 1, 0, 0],
+        "c3_join_ternario": [1, 0, 0, 0, 1, 0, 0],
+        "c3_join_c3_join_c3": [1, 0, 0, 0, 0, 1, 0, 0, 0],
+        "rp2": [1, 0, 0, 0, 0, 0],
+    }
+    for clave in sorted(testigos):
+        datos = cohomologias.get(clave, {})
+        grupos = datos.get("cohomologia", [])
+        comprobaciones.append(_comprobacion(
+            "%s: cohomologia_uct" % clave,
+            datos.get("se_cumple") is True
+            and datos.get("cohomologia_ok") is True
+            and datos.get("torsion_uct_ok") is True
+            and datos.get("euler_ok") is True))
+        comprobaciones.append(_comprobacion(
+            "%s: betti_ordinario" % clave,
+            datos.get("betti_ordinario") == betti_esperados[clave],
+            datos.get("betti_ordinario")))
+        comprobaciones.append(_comprobacion(
+            "%s: grupos_de_cohomologia" % clave,
+            len(grupos) == len(betti_esperados[clave])
+            and all(
+                g.get("rango_libre") == betti_esperados[clave][g.get("grado")]
+                for g in grupos)))
+
+    rp2 = cohomologias.get("rp2", {})
+    rp2_H1 = next(
+        (g for g in rp2.get("cohomologia", []) if g.get("grado") == 1), {})
+    rp2_H2 = next(
+        (g for g in rp2.get("cohomologia", []) if g.get("grado") == 2), {})
+    comprobaciones.append(_comprobacion(
+        "rp2_H1_sin_torsion", rp2_H1.get("torsion") == [],
+        rp2_H1.get("torsion")))
+    comprobaciones.append(_comprobacion(
+        "rp2_H2_torsion_z2", rp2_H2.get("torsion") == [2],
+        rp2_H2.get("torsion")))
+    comprobaciones.append(_comprobacion(
+        "rp2_torsion_homologia_T1",
+        rp2.get("torsion_homologia", [])[2:3] == [[2]],
+        rp2.get("torsion_homologia")))
+
+    conmutatividad = bloque.get("conmutatividad", {})
+    comprobaciones.append(_comprobacion(
+        "conmutatividad_ocho_testigos", set(conmutatividad) == testigos,
+        sorted(conmutatividad)))
+    for clave in sorted(testigos):
+        datos = conmutatividad.get(clave, {})
+        comprobaciones.append(_comprobacion(
+            "%s: reparacion_alexander" % clave,
+            datos.get("se_cumple") is True
+            and (not datos.get("aplica")
+                 or (len(datos.get("pasos", []))
+                     == len(datos.get("minimales", []))
+                     and all(
+                         p.get("conmutan") is True
+                         and p.get("faceta_complementaria") is True
+                         and p.get("dualidad_ok") is not False
+                         for p in datos.get("pasos", []))))))
+
+    algebra = bloque.get("h_algebra", {})
+    comprobaciones.append(_comprobacion(
+        "h_algebra_unidad", algebra.get("unidad", {}).get("es_uno") is True))
+    comprobaciones.append(_comprobacion(
+        "h_algebra_unidad_join",
+        algebra.get("unidad_join", {}).get("iguales") is True))
+    productos = algebra.get("productos", {})
+    comprobaciones.append(_comprobacion(
+        "h_algebra_seis_joins", len(productos) == 6, sorted(productos)))
+    comprobaciones.append(_comprobacion(
+        "h_algebra_multiplicativa",
+        algebra.get("productos_ok") is True
+        and all(p.get("multiplicativo") is True
+                and p.get("evaluacion_1_ok") is True
+                for p in productos.values())))
+    comprobaciones.append(_comprobacion(
+        "h_algebra_descriptores", algebra.get("descriptores_ok") is True))
+    comprobaciones.append(_comprobacion(
+        "h_algebra_se_cumple", algebra.get("se_cumple") is True))
+
+    leyes = bloque.get("leyes", {})
+    comprobaciones.append(_comprobacion(
+        "cohomologia_leyes_todas", leyes.get("todas") is True))
+    for nombre in ("H_UNI_29", "H_UNI_30", "H_UNI_31", "H_UNI_32"):
+        ley = leyes.get(nombre, {})
+        comprobaciones.append(_comprobacion(
+            "%s_se_cumple" % nombre, ley.get("se_cumple") is True))
+        comprobaciones.append(_comprobacion(
+            "%s_etiqueta" % nombre, ley.get("nombre") == nombre))
+
+    limites = bloque.get("limites", {})
+    comprobaciones.append(_comprobacion(
+        "cohomologia_limites_cinco",
+        set(limites) == {
+            "cohomologia_no_reducida", "desplazamiento_uct",
+            "reparacion_dual", "h_polinomio_join", "testigos_finitos",
+        },
+        sorted(limites)))
+    comprobaciones.append(_comprobacion(
+        "cohomologia_todas", bloque.get("todas") is True))
+    return comprobaciones
+
+
 def verificar_estructura(recibo):
     comprobaciones = []
     comprobaciones.append(_comprobacion(
@@ -679,6 +801,8 @@ def verificar_estructura(recibo):
         _estructura_joins(recibo.get("joins_y_reparacion_secuencial")))
     comprobaciones.extend(
         _estructura_torsion(recibo.get("torsion_y_h_vector_dual")))
+    comprobaciones.extend(
+        _estructura_cohomologia(recibo.get("cohomologia_uct_y_h_algebra")))
 
     return {
         "ok": all(c["se_cumple"] for c in comprobaciones),
@@ -1156,6 +1280,30 @@ def self_test():
     for nombre in ("H_UNI_25", "H_UNI_26", "H_UNI_27", "H_UNI_28"):
         check(nombre, ts_leyes[nombre]["se_cumple"])
     check("torsion_todas", bloque_torsion["todas"])
+
+    from . import cohomologia_entera as ce
+
+    bloque_cohomologia = ce.construir_cohomologia()
+    ce_leyes = bloque_cohomologia["leyes"]
+    check("cohomologia_leyes_todas", ce_leyes["todas"])
+    for nombre in ("H_UNI_29", "H_UNI_30", "H_UNI_31", "H_UNI_32"):
+        check(nombre, ce_leyes[nombre]["se_cumple"])
+    check("cohomologia_todas", bloque_cohomologia["todas"])
+
+    rp2_cohomologia = bloque_cohomologia["cohomologias"]["rp2"]
+    grupos_rp2 = {g["grado"]: g for g in rp2_cohomologia["cohomologia"]}
+    check("rp2_H1_libre", grupos_rp2[1]["rango_libre"] == 0)
+    check("rp2_H2_torsion_z2", grupos_rp2[2]["torsion"] == [2])
+    check("rp2_uct_coincide", rp2_cohomologia["cohomologia_ok"])
+    check("rp2_euler", rp2_cohomologia["euler_ok"])
+    check("cohomologia_conmutatividad_rp2",
+          bloque_cohomologia["conmutatividad"]["rp2"]["se_cumple"])
+    check("cohomologia_h_unidad",
+          bloque_cohomologia["h_algebra"]["unidad"]["es_uno"])
+    check("cohomologia_h_join",
+          bloque_cohomologia["h_algebra"]["unidad_join"]["iguales"])
+    check("cohomologia_h_multiplicativo",
+          bloque_cohomologia["h_algebra"]["productos_ok"])
 
     return {
         "ok": all(c["se_cumple"] for c in comprobaciones),

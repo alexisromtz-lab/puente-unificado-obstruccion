@@ -1,6 +1,6 @@
 # Puente Unificado de Obstrucciones de Frontera
 
-**v0.7.0** — una misma obstrucción de frontera, vista por seis lentes exactas,
+**v0.8.0** — una misma obstrucción de frontera, vista por seis lentes exactas,
 con sus correcciones de orden superior (copa, Massey y Möbius ternario), su
 geometría (el complejo de consistencia y la torre de la obstrucción), su
 **progresión** (la persistencia exacta de la filtración por tamaño de coalición),
@@ -8,7 +8,8 @@ su **imagen dual** (la dualidad de Alexander, la conservación de Euler y la
 estabilidad de la reparación), su **álgebra de composición** (el join
 simplicial, la reparación secuencial y la identidad del `f`-vector dual) y su
 **estructura entera**: la homología con torsión vía la forma de Smith, el
-`h`-vector de Stanley–Reisner y la dualidad de Alexander con dos corrimientos.
+`h`-vector de Stanley–Reisner, la dualidad de Alexander con dos corrimientos,
+la cohomología por coeficientes universales y el `h`-polinomio multiplicativo.
 
 Este repositorio es una *piedra de Rosetta ejecutable*: no afirma que seis teorías
 "se parezcan", sino que **calcula** un único sistema acoplado canónico y demuestra,
@@ -19,7 +20,7 @@ proyecciones del mismo hecho algebraico.
 - Cero `float`, cero red, cero reloj, cero dependencias externas.
 - Un recibo determinista `RECIBO_UNIFICADO_CORPUS.json` con sello SHA-256
   autorreferente y verificador autónomo independiente.
-- 559 pruebas, `--self-test` con 221 comprobaciones, verificador autónomo con 337.
+- 651 pruebas, `--self-test` con 235 comprobaciones, verificador autónomo con 391.
 
 ---
 
@@ -366,7 +367,67 @@ leyes se verifican en los ocho testigos, no como teorema universal.
 
 ---
 
-## 8. Hipótesis del puente
+## 8. Cohomología entera, conmutatividad y `h`-polinomio (`v0.8.0`)
+
+`v0.7.0` calculó la homología entera y la dualidad de Alexander. `v0.8.0`
+cierra el círculo en tres frentes: la reparación conmuta con la dualidad, la
+cohomología se obtiene por coeficientes universales —con la torsión desplazada
+un grado— y el `h`-vector se comporta como un polinomio multiplicativo bajo el
+join.
+
+> **Teorema 8.1 (conmutatividad reparación–Alexander, `H_UNI_29`).** Sea `M`
+> una cara minimal no facial de `K` sobre `N = [n]` y `F = N \ M`. Entonces `F`
+> es una faceta de `K*` y
+> ```
+> (K ∪ {M})*  =  K* \ {F}.
+> ```
+> Reparar y dualizar conmuta con dualizar y borrar la faceta complementaria.
+> Cuando `K ∪ {M}` sigue siendo propio, la dualidad de Alexander entera
+> conserva sus dos corrimientos.
+
+> **Teorema 8.2 (coeficientes universales, `H_UNI_30`).** Para cada `k ≥ 0`,
+> ```
+> H^k(K; Z)  ≅  libre(H_k(K; Z)) ⊕ torsion(H_{k−1}(K; Z)).
+> ```
+> La parte libre se copia del mismo grado y la torsión sube un grado. El
+> cálculo directo `H^k = ker δ^k / im δ^{k−1}` coincide con la predicción en
+> los ocho testigos.
+
+> **Teorema 8.3 (álgebra del `h`-polinomio, `H_UNI_31`).** Con
+> `h_K(t) = Σ_i h_i t^i`, el join simplicial es multiplicativo:
+> ```
+> h_{K*L}(t) = h_K(t) · h_L(t),
+> ```
+> y el complejo `{∅}` es la unidad (`h = 1`). Para esferas el polinomio es
+> palindrómico, `h(t) = t^D h(1/t)`; `RP²` lo rompe con `h = [1,3,6,0]`.
+
+`RP²` es el testigo decisivo de todo el bloque: `H_1 = Z/2`, `H^1 = 0` y
+`H^2 = Z/2`. Quien copie la torsión en el mismo grado obtiene `H^1 = Z/2` y
+falla; el desplazamiento es exactamente el término `Ext` de los coeficientes
+universales y es también la razón de los dos corrimientos de `H_UNI_28`.
+
+| Testigo | `H^k` libre | `H^k` torsión | `h` |
+|---|---|---|---|
+| `ciclo_3_frustrado` | `[1,1,0]` | trivial | `[1,1,1]` |
+| `ciclo_4_consistente` | `[1,0,0,0]` | trivial | `[1,0,0,0,0]` |
+| `hipergrafo_ternario` | `[1,0,1,0]` | trivial | `[1,1,1,1]` |
+| `dos_triangulos` | `[1,0,0,1,0,0]` | trivial | `[1,2,3,2,1]` |
+| `C_3 * C_3` | `[1,0,0,1,0,0]` | trivial | `[1,2,3,2,1]` |
+| `C_3 * tern` | `[1,0,0,0,1,0,0]` | trivial | `[1,2,3,3,2,1]` |
+| `C_3 * C_3 * C_3` | `[1,0,0,0,0,1,0,0,0]` | trivial | `[1,3,6,7,6,3,1]` |
+| `RP²` | `[1,0,0,0,0,0]` | `H^2 = [2]` | `[1,3,6,0]` |
+
+La ley de cierre `H_UNI_32` reúne las tres: la cohomología calculada coincide
+con la predicción UCT en todos los testigos, la reparación conmuta con
+Alexander en los siete complejos propios, el `h`-polinomio es multiplicativo
+en los seis joins canónicos, y la clase `T_1 = Z/2` de `RP²` reaparece como
+`H^2 = Z/2`. Límites registrados: cohomología no reducida en `k ≥ 0`, torsión
+desplazada un grado, dualidad solo sobre complejos propios, multiplicatividad
+solo para el join, y verificación en testigos finitos.
+
+---
+
+## 9. Hipótesis del puente
 
 - **H_UNI_1 (misma familia):** las seis lentes se calculan sobre la misma matriz
   de incidencia y el mismo vector de holonomía.
@@ -462,7 +523,7 @@ el autónomo.
 
 ---
 
-## 9. Grados de libertad
+## 10. Grados de libertad
 
 El sistema tiene `k` variables `x_i` y `k` restricciones. Para `C_3` el sistema es
 cuadrado con `det A = 2`, sin grados de libertad racionales: la solución es única
@@ -475,7 +536,7 @@ reaparece como clase topológica esencial de `K` (`dof_algebraico + dof_topologi
 
 ---
 
-## 10. Uso
+## 11. Uso
 
 ```bash
 # Pruebas
@@ -501,7 +562,7 @@ Dos emisiones consecutivas son **byte a byte idénticas** (`cmp` RC 0).
 
 ---
 
-## 11. Estructura
+## 12. Estructura
 
 ```
 puente.py                          lanzador de la CLI
@@ -520,10 +581,11 @@ src/puente_unificado/
   alexander.py        complejo dual, Euler y reparacion, leyes H_UNI_17-20
   joins.py            algebra de joins, reparacion secuencial, leyes H_UNI_21-24
   torsion.py          homologia entera de Smith, h-vector, dualidad H_UNI_25-28
+  cohomologia_entera.py  UCT entera, reparacion-Alexander, h-polinomio H_UNI_29-32
   recibo.py           construcción y esquema del recibo
   verificador.py      verificación estructural y por recomputo
   cli.py              códigos de salida
-tests/                559 pruebas exactas
+tests/                651 pruebas exactas
 TEORIA_UNIFICADA.md   desarrollo matemático
 ```
 

@@ -30,6 +30,10 @@ Comprueba, sin importar el paquete:
     forma de Smith, h-vector de Stanley-Reisner, Mayer-Vietoris de la
     reparacion y dualidad de Alexander entera, con las leyes
     ``H_UNI_25``-``H_UNI_28``.
+12. El bloque ``cohomologia_uct_y_h_algebra`` (v0.8.0): conmutatividad entre
+    reparar y dualizar, cohomologia entera por coeficientes universales y
+    algebra multiplicativa del h-polinomio bajo el join, con las leyes
+    ``H_UNI_29``-``H_UNI_32``.
 
 No re-deriva las matematicas: eso lo hace ``puente.py --verificar``.  Este
 script prueba integridad, forma y coherencia interna con un unico archivo.
@@ -41,7 +45,7 @@ import os
 import sys
 
 ESQUEMA = "RECIBO_UNIFICADO_CORPUS"
-VERSION = "0.7.0"
+VERSION = "0.8.0"
 INSTANCIAS = ["arbol_abierto", "ciclo_3_frustrado", "ciclo_4_consistente"]
 LENTES = [
     "algebra_fp",
@@ -603,6 +607,89 @@ def verificar(recibo):
     check("torsion_limites", isinstance(torsion.get("limites"), dict)
           and len(torsion.get("limites", {})) == 6)
     check("torsion_todas", torsion.get("todas") is True)
+
+    cohomologia = recibo.get("cohomologia_uct_y_h_algebra")
+    check("cohomologia_presente", isinstance(cohomologia, dict),
+          type(cohomologia).__name__)
+    if not isinstance(cohomologia, dict):
+        cohomologia = {}
+    ccohomologias = cohomologia.get("cohomologias", {})
+    check("cohomologia_ocho_testigos", set(ccohomologias) == tesperados,
+          sorted(ccohomologias))
+    cbetti = {
+        "ciclo_3_frustrado": [1, 1, 0],
+        "ciclo_4_consistente": [1, 0, 0, 0],
+        "hipergrafo_ternario": [1, 0, 1, 0],
+        "dos_triangulos": [1, 0, 0, 1, 0, 0],
+        "c3_join_c3": [1, 0, 0, 1, 0, 0],
+        "c3_join_ternario": [1, 0, 0, 0, 1, 0, 0],
+        "c3_join_c3_join_c3": [1, 0, 0, 0, 0, 1, 0, 0, 0],
+        "rp2": [1, 0, 0, 0, 0, 0],
+    }
+    for clave in sorted(tesperados):
+        c = ccohomologias.get(clave, {})
+        grupos = c.get("cohomologia", [])
+        check("%s: cohomologia_uct" % clave,
+              c.get("se_cumple") is True
+              and c.get("cohomologia_ok") is True
+              and c.get("torsion_uct_ok") is True
+              and c.get("euler_ok") is True)
+        check("%s: cohomologia_betti" % clave,
+              c.get("betti_ordinario") == cbetti[clave],
+              c.get("betti_ordinario"))
+        check("%s: cohomologia_grupos" % clave,
+              len(grupos) == len(cbetti[clave])
+              and all(
+                  g.get("rango_libre") == cbetti[clave][g.get("grado")]
+                  for g in grupos))
+    crp2 = ccohomologias.get("rp2", {})
+    crp2_h1 = next(
+        (g for g in crp2.get("cohomologia", []) if g.get("grado") == 1), {})
+    crp2_h2 = next(
+        (g for g in crp2.get("cohomologia", []) if g.get("grado") == 2), {})
+    check("rp2_H1_sin_torsion", crp2_h1.get("torsion") == [],
+          crp2_h1.get("torsion"))
+    check("rp2_H2_torsion_z2", crp2_h2.get("torsion") == [2],
+          crp2_h2.get("torsion"))
+
+    cconmutatividad = cohomologia.get("conmutatividad", {})
+    check("conmutatividad_ocho_testigos",
+          set(cconmutatividad) == tesperados, sorted(cconmutatividad))
+    for clave in sorted(tesperados):
+        c = cconmutatividad.get(clave, {})
+        check("%s: reparacion_alexander" % clave,
+              c.get("se_cumple") is True
+              and (not c.get("aplica")
+                   or (len(c.get("pasos", [])) == len(c.get("minimales", []))
+                       and all(
+                           p.get("conmutan") is True
+                           and p.get("faceta_complementaria") is True
+                           and p.get("dualidad_ok") is not False
+                           for p in c.get("pasos", [])))))
+
+    calgebra = cohomologia.get("h_algebra", {})
+    check("h_algebra_unidad", calgebra.get("unidad", {}).get("es_uno") is True)
+    check("h_algebra_unidad_join",
+          calgebra.get("unidad_join", {}).get("iguales") is True)
+    cproductos = calgebra.get("productos", {})
+    check("h_algebra_seis_joins", len(cproductos) == 6, sorted(cproductos))
+    check("h_algebra_multiplicativa",
+          calgebra.get("productos_ok") is True
+          and all(p.get("multiplicativo") is True
+                  and p.get("evaluacion_1_ok") is True
+                  for p in cproductos.values()))
+    check("h_algebra_descriptores", calgebra.get("descriptores_ok") is True)
+    check("h_algebra_se_cumple", calgebra.get("se_cumple") is True)
+
+    cleyes = cohomologia.get("leyes", {})
+    check("cohomologia_leyes_todas", cleyes.get("todas") is True)
+    for nombre in ("H_UNI_29", "H_UNI_30", "H_UNI_31", "H_UNI_32"):
+        ley = cleyes.get(nombre, {})
+        check("%s: se_cumple" % nombre, ley.get("se_cumple") is True)
+        check("%s: etiqueta" % nombre, ley.get("nombre") == nombre)
+    check("cohomologia_limites", isinstance(cohomologia.get("limites"), dict)
+          and len(cohomologia.get("limites", {})) == 5)
+    check("cohomologia_todas", cohomologia.get("todas") is True)
 
     consistencia = recibo.get("consistencia", {})
     afirmaciones = consistencia.get("afirmaciones", [])

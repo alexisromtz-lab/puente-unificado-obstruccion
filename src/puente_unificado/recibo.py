@@ -8,7 +8,7 @@ Estructura::
 
     {
       "esquema": "RECIBO_UNIFICADO_CORPUS",
-      "version": "0.7.0",
+      "version": "0.8.0",
       "sistema": {...},
       "instancias": {
          "ciclo_3_frustrado": {"lentes": {...}, "obstruccion": true},
@@ -37,6 +37,10 @@ Estructura::
          "testigos": {...}, "reparaciones": {...}, "dualidad": {...},
          "leyes": {"H_UNI_25": {...}, ...}
       },
+      "cohomologia_uct_y_h_algebra": {
+         "cohomologias": {...}, "conmutatividad": {...},
+         "h_algebra": {...}, "leyes": {"H_UNI_29": {...}, ...}
+      },
       "consistencia": {"afirmaciones": [...], "todas": true},
       "sha256": "..."
     }
@@ -59,13 +63,18 @@ dual y la ley de Euler del join ``H_UNI_21``-``H_UNI_24``.  El bloque
 ``torsion_y_h_vector_dual`` (v0.7.0) anade la homologia entera via la forma
 de Smith, el h-vector de Stanley-Reisner, los tres regimenes de
 Mayer-Vietoris al reparar y la dualidad de Alexander entera con sus dos
-corrimientos ``H_UNI_25``-``H_UNI_28``.
+corrimientos ``H_UNI_25``-``H_UNI_28``.  El bloque
+``cohomologia_uct_y_h_algebra`` (v0.8.0) anade la conmutatividad entre
+reparar y dualizar, la cohomologia entera por coeficientes universales y el
+algebra multiplicativa del h-polinomio bajo el join, con el cierre de
+coherencia ``H_UNI_29``-``H_UNI_32``.
 """
 
 from . import __version__
 from . import algebra_fp, bellman_exacto, cohomologia_stokes, frontera_entera
 from . import (
     alexander,
+    cohomologia_entera,
     complejo_consistencia,
     joins,
     juegos_kkt,
@@ -345,6 +354,8 @@ def construir_recibo():
         "dualidad_alexander": alexander.construir_dualidad(),
         "joins_y_reparacion_secuencial": joins.construir_joins(),
         "torsion_y_h_vector_dual": torsion.construir_torsion(),
+        "cohomologia_uct_y_h_algebra":
+            cohomologia_entera.construir_cohomologia(),
     }
     cuerpo["consistencia"] = _consistencia(instancias)
     return sellar(cuerpo)

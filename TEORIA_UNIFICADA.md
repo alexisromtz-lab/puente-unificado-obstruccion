@@ -1005,7 +1005,124 @@ altera ninguna clave de `v0.1.0`–`v0.6.0`.
 
 ---
 
-## 13. Determinismo y verificabilidad
+## 13. Cohomología entera, conmutatividad y `h`-polinomio (`v0.8.0`)
+
+`v0.7.0` dejó dos cuestiones abiertas. Primera: la homología entera y la
+dualidad de Alexander usaban corrimientos distintos para la parte libre y la
+torsión, y no se había probado que reparar una cara conmutara con dualizar.
+Segunda: la torsión se leía de la homología, pero los coeficientes universales
+la desplazan un grado en cohomología. `v0.8.0` resuelve ambas y añade el álgebra
+del `h`-polinomio. Todo se calcula con `int` y `Fraction`; cero `float`, cero
+red, cero reloj.
+
+### 13.1 Conmutatividad reparación–Alexander
+
+> **Teorema 13.1 (`H_UNI_29`).** Sea `K` un complejo simplicial propio sobre
+> `N = [n]`, sea `M` una cara minimal no facial de `K` y sea
+> `F = N \ M`. Entonces `F` es una faceta de `K*` y
+> ```
+> (K ∪ {M})*  =  K* \ {F}.
+> ```
+> Es decir, reparar `K` y dualizar conmuta con dualizar y borrar la faceta
+> complementaria. Si `K ∪ {M}` sigue siendo propio, la dualidad de Alexander
+> entera
+> ```
+> β̃_i((K ∪ {M})*) = β̃_{n−3−i}(K ∪ {M}),
+> T_i((K ∪ {M})*) ≅ T_{n−4−i}(K ∪ {M})
+> ```
+> se cumple con los mismos dos corrimientos.
+
+*Demostración.* El dual de Alexander es
+`K* = {N \ S : S ∉ K}`. Como `M` es minimal no facial, todos los subconjuntos
+propios de `M` están en `K`, de modo que `F = N \ M` es una faceta de `K*`.
+Añadir `M` a `K` equivale a declarar facial `M`, y por definición eso elimina
+exactamente `N \ M = F` de `K*`; ningún otro conjunto cambia. La segunda parte
+es el Teorema 7.2 aplicado al complejo reparado. ∎
+
+El auditor recorre las caras minimales no faciales de los ocho testigos. En
+`RP²` hay diez, y los diez pasos conmutan; en `C_3 * C_3 * C_3` hay tres. El
+simplex completo (`ciclo_4_consistente`) no tiene dual y se registra como no
+aplicable, no como fallo.
+
+### 13.2 Cohomología entera por coeficientes universales
+
+> **Teorema 13.2 (coeficientes universales, `H_UNI_30`).** Para todo complejo
+> simplicial finito `K` y todo `k ≥ 0`,
+> ```
+> H^k(K; Z)  ≅  libre(H_k(K; Z)) ⊕ torsion(H_{k−1}(K; Z)).
+> ```
+> En particular la parte libre se copia del mismo grado y la torsión sube un
+> grado; para `k = 0` el término de torsión es nulo.
+
+*Demostración.* Es el teorema de coeficientes universales para el complejo de
+cocadenas `Hom(C_•(K), Z)`. Como `C_k(K)` es libre y finitamente generado, el
+término `Ext^1(H_{k−1}(K), Z)` es la torsión de `H_{k−1}(K)`, y
+`Hom(H_k(K), Z)` es su parte libre. El cálculo directo de
+`H^k = ker δ^k / im δ^{k−1}` con la forma de Smith de las cofronteras enteras
+reproduce la descomposición. ∎
+
+`RP²` es el testigo decisivo: `H_1 = Z/2`, `H^1 = 0` y `H^2 = Z/2`. Copiar la
+torsión en el mismo grado produciría `H^1 = Z/2` y contradiría el cálculo
+directo. El bloque compara grado a grado la cohomología observada con la
+predicción UCT, comprueba la característica de Euler de ambas descripciones y
+exige que solo `RP²` tenga torsión.
+
+### 13.3 Álgebra del `h`-polinomio
+
+> **Teorema 13.3 (`H_UNI_31`).** Sean `K` y `L` complejos simpliciales sobre
+> conjuntos de vértices disjuntos y sea `K * L` su join. Con
+> `h_K(t) = Σ_i h_i(K) t^i`,
+> ```
+> h_{K*L}(t)  =  h_K(t) · h_L(t).
+> ```
+> El complejo `{∅}` (un solo vértice, sin caras propias) es la unidad:
+> `h_{K*{∅}} = h_K`. Para esferas trianguladas el polinomio es palindrómico,
+> `h(t) = t^D h(1/t)`, con `D = dim K + 1`.
+
+*Demostración.* El join multiplica los `f`-polinomios: todo simplex de `K * L`
+es la unión de un simplex de `K` y otro de `L`, luego
+`f_{K*L}(t) = f_K(t) f_L(t)` en la variable `t = x − 1`. La transformación
+`f ↦ h` viene dada por
+```
+h(t) = (1−t)^D f(t/(1−t)),
+```
+que es multiplicativa; al ser `D` aditivo bajo el join, conmuta con el
+producto. La unidad es inmediata y la palindromía es Dehn–Sommerville para
+esferas. ∎
+
+El auditor verifica la unidad, los seis joins canónicos (`C_3*C_3`,
+`C_3*C_4`, `C_3*tern`, `tern*tern`, `C_4*C_4`, `C_3*C_3*C_3`), la evaluación
+`h(1) = f_dim`, la inversión exacta y la evaluación en `−1`. Las esferas dan
+polinomios simétricos; los complejos contráctiles y `RP²` los rompen.
+
+### 13.4 Cierre de coherencia
+
+> **Teorema 13.4 (`H_UNI_32`).** En los ocho testigos de `v0.7.0` y los seis
+> joins canónicos, las tres leyes anteriores son mutuamente coherentes:
+> 1. la cohomología calculada coincide con la predicción UCT;
+> 2. la reparación conmuta con la dualidad de Alexander;
+> 3. el `h`-polinomio es multiplicativo bajo el join;
+> 4. en `RP²`, la torsión `T_1 = Z/2` de la homología y la clase
+>    `H^2 = Z/2` de la cohomología son el mismo `Z/2`, visto con un grado de
+>    desplazamiento.
+
+*Demostración.* (1)–(3) son los Teoremas 13.2, 13.1 y 13.3. Para (4), el
+cálculo directo de `H^2(RP²)` da `ker δ^2 / im δ^1 = Z/2`; la predicción UCT
+da `torsion(H_1) = Z/2`. Ambos grupos tienen orden `2` y la aplicación
+`Ext^1` es un isomorfismo en este caso. ∎
+
+Los límites quedan registrados: la cohomología es no reducida y se calcula para
+`k ≥ 0`; la torsión se desplaza un grado y no se copia; la dualidad solo se
+contrasta cuando el complejo reparado sigue siendo propio; la multiplicatividad
+se afirma para el join y no para un producto arbitrario; y las leyes se
+verifican en testigos finitos, no como teorema universal.
+
+Estas cuatro leyes viven en el bloque aditivo `cohomologia_uct_y_h_algebra`, que
+no altera ninguna clave de `v0.1.0`–`v0.7.0`.
+
+---
+
+## 14. Determinismo y verificabilidad
 
 El recibo se serializa con JSON canónico (claves ordenadas, sin espacios, ASCII),
 se sella con SHA-256 sobre el cuerpo sin el campo `sha256`, y se verifica en dos
@@ -1023,7 +1140,7 @@ solo la biblioteca estándar.
 
 ---
 
-## 14. Resumen de magnitudes exactas
+## 15. Resumen de magnitudes exactas
 
 ```
 C_3:  det A = 2,  SNF (1,1,2),  torsión Z/2,  Δ = 1,
@@ -1095,6 +1212,22 @@ RP^2:  beta~ 0,                T_1 [2],  h [1,3,6,0],       simetria no.
 Reparacion RP^2: primer paso t = 2 (torsion_finita, mata Z/2 y crea beta~_2 = 1);
        nueve pasos siguientes frontera_nula; final beta~_2 = 10 (2-esqueleto de
        Delta^5), no contractil.
+
+Cohomologia entera, reparacion y h-polinomio (v0.8.0):
+C_3:   H^k [1,1,0],           T trivial, h [1,1,1].
+C_4:   H^k [1,0,0,0],         T trivial, h [1,0,0,0,0].
+tern:  H^k [1,0,1,0],         T trivial, h [1,1,1,1].
+S^3:   H^k [1,0,0,1,0,0],     T trivial, h [1,2,3,2,1].
+C_3*C_3: H^k [1,0,0,1,0,0],   T trivial, h [1,2,3,2,1].
+C_3*tern: H^k [1,0,0,0,1,0,0], T trivial, h [1,2,3,3,2,1].
+C_3^3: H^k [1,0,0,0,0,1,0,0,0], T trivial, h [1,3,6,7,6,3,1].
+RP^2:  H^1 = 0,  H^2 = Z/2,   h [1,3,6,0].
+       UCT: libre H_k en el mismo grado, torsion H_{k-1} un grado arriba;
+       H_1 = Z/2 -> H^2 = Z/2 (mismo desplazamiento que la dualidad).
+Reparacion-Alexander: en los siete complejos propios y sus 21 caras minimales,
+       (K + M)* = K* - (N \ M); dualidad entera conservada.
+h-polinomio: h_{K*L} = h_K h_L en los seis joins; unidad {vacio} -> h = 1;
+       palindromo en esferas, roto en C_4, C_3*C_4, C_4*C_4 y RP^2.
 ```
 
 Todas las cantidades son `int` o `Fraction`; ninguna es `float`.
