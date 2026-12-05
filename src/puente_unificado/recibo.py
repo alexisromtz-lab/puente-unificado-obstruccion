@@ -8,7 +8,7 @@ Estructura::
 
     {
       "esquema": "RECIBO_UNIFICADO_CORPUS",
-      "version": "0.9.0",
+      "version": "0.10.0",
       "sistema": {...},
       "instancias": {
          "ciclo_3_frustrado": {"lentes": {...}, "obstruccion": true},
@@ -46,6 +46,10 @@ Estructura::
          "morse": {...}, "dualidad": {...}, "flag": {...},
          "leyes": {"H_UNI_33": {...}, ...}
       },
+      "hochster_morse_complejo_y_ls": {
+         "hochster": {...}, "morse": {...}, "copa": {...},
+         "leyes": {"H_UNI_37": {...}, ...}
+      },
       "consistencia": {"afirmaciones": [...], "todas": true},
       "sha256": "..."
     }
@@ -76,7 +80,11 @@ coherencia ``H_UNI_29``-``H_UNI_32``.  El bloque ``stanley_reisner_y_morse``
 (v0.9.0) anade el ideal de Stanley-Reisner y la identidad de Hilbert-Poincare,
 el criterio de Reisner sobre tres cuerpos con la clasificacion flag, el campo
 de Morse discreto canonico de Forman y la dualidad Morse-Alexander de los
-vectores criticos reducidos ``H_UNI_33``-``H_UNI_36``.
+vectores criticos reducidos ``H_UNI_33``-``H_UNI_36``.  El bloque
+``hochster_morse_complejo_y_ls`` (v0.10.0) anade la formula de Hochster con
+los Betti bigraduados y la profundidad proyectiva, el complejo diferencial
+de Morse por V-caminos con su homologia entera, la longitud de copa y la
+cota de Lusternik-Schnirelmann ``H_UNI_37``-``H_UNI_40``.
 """
 
 from . import __version__
@@ -85,6 +93,7 @@ from . import (
     alexander,
     cohomologia_entera,
     complejo_consistencia,
+    hochster_morse,
     joins,
     juegos_kkt,
     morse_reisner,
@@ -368,6 +377,8 @@ def construir_recibo():
             cohomologia_entera.construir_cohomologia(),
         "stanley_reisner_y_morse":
             morse_reisner.construir_stanley_reisner(),
+        "hochster_morse_complejo_y_ls":
+            hochster_morse.construir_hochster_morse(),
     }
     cuerpo["consistencia"] = _consistencia(instancias)
     return sellar(cuerpo)

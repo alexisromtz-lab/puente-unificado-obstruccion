@@ -770,6 +770,46 @@ _SR_CRITICO = {
     "rp2": [1, 1, 1, 0, 0, 0],
 }
 
+_HM_TESTIGOS = {
+    "ciclo_3_frustrado": 3,
+    "esfera_2": 4,
+    "c3_join_c3": 6,
+    "rp2": 6,
+    "toro_7": 7,
+}
+
+_HM_PDIM = {
+    "ciclo_3_frustrado": {"Q": 1, "F_2": 1, "F_3": 1},
+    "esfera_2": {"Q": 1, "F_2": 1, "F_3": 1},
+    "c3_join_c3": {"Q": 2, "F_2": 2, "F_3": 2},
+    "rp2": {"Q": 3, "F_2": 4, "F_3": 3},
+    "toro_7": {"Q": 5, "F_2": 5, "F_3": 5},
+}
+
+_HM_COPA = {
+    "ciclo_3_frustrado": {"Q": 1, "F_2": 1, "F_3": 1},
+    "esfera_2": {"Q": 1, "F_2": 1, "F_3": 1},
+    "c3_join_c3": {"Q": 1, "F_2": 1, "F_3": 1},
+    "rp2": {"Q": 0, "F_2": 2, "F_3": 0},
+    "toro_7": {"Q": 2, "F_2": 2, "F_3": 2},
+}
+
+_HM_VECTOR = {
+    "ciclo_3_frustrado": [1, 1, 0],
+    "esfera_2": [1, 0, 1, 0],
+    "c3_join_c3": [1, 0, 0, 1, 0, 0],
+    "rp2": [1, 1, 1, 0, 0, 0],
+    "toro_7": [1, 2, 1, 0, 0, 0, 0],
+}
+
+_HM_BETTI = {
+    "ciclo_3_frustrado": [0, 0, 1, 0],
+    "esfera_2": [0, 0, 0, 1, 0],
+    "c3_join_c3": [0, 0, 0, 0, 1, 0, 0],
+    "rp2": [0, 0, 0, 0, 0, 0, 0],
+    "toro_7": [0, 0, 2, 1, 0, 0, 0, 0],
+}
+
 
 def _estructura_stanley_reisner(bloque):
     """Comprueba las claves del bloque ``stanley_reisner_y_morse``."""
@@ -881,6 +921,102 @@ def _estructura_stanley_reisner(bloque):
     return comprobaciones
 
 
+def _estructura_hochster(bloque):
+    """Comprueba las claves del bloque ``hochster_morse_complejo_y_ls``."""
+    if not isinstance(bloque, dict):
+        return [_comprobacion("hochster_presente", False, None)]
+    comprobaciones = [_comprobacion("hochster_presente", True)]
+    testigos = set(_HM_TESTIGOS)
+
+    hochster = bloque.get("hochster", {})
+    morse = bloque.get("morse", {})
+    copa = bloque.get("copa", {})
+    for nombre, seccion in (
+            ("hochster", hochster), ("morse", morse), ("copa", copa)):
+        comprobaciones.append(_comprobacion(
+            "hochster_%s_cinco" % nombre,
+            set(seccion) == testigos, sorted(seccion)))
+
+    for clave in sorted(testigos):
+        n = _HM_TESTIGOS[clave]
+        hoc = hochster.get(clave, {})
+        campos_hoc = hoc.get("campos", {})
+        comprobaciones.append(_comprobacion(
+            "%s: hochster_campos" % clave,
+            set(campos_hoc) == {"Q", "F_2", "F_3"}
+            and hoc.get("vertices") == n
+            and hoc.get("se_cumple") is True))
+        comprobaciones.append(_comprobacion(
+            "%s: hochster_pdim" % clave,
+            all(campos_hoc.get(etiqueta, {}).get("pdim") == esperado
+                for etiqueta, esperado in _HM_PDIM[clave].items())
+            and hoc.get("pdim_max") == max(_HM_PDIM[clave].values())))
+        comprobaciones.append(_comprobacion(
+            "%s: hochster_identidad" % clave,
+            all(campo.get("identidad_ok") is True
+                for campo in campos_hoc.values())))
+
+        mor = morse.get(clave, {})
+        comprobaciones.append(_comprobacion(
+            "%s: morse_diferencial" % clave,
+            mor.get("vertices") == n
+            and mor.get("d_cuadrado") is True
+            and mor.get("homologia_ok") is True
+            and mor.get("euler_ok") is True
+            and mor.get("se_cumple") is True))
+        comprobaciones.append(_comprobacion(
+            "%s: morse_holgura" % clave,
+            mor.get("vector_critico") == _HM_VECTOR[clave]
+            and mor.get("betti_Morse") == _HM_BETTI[clave]))
+
+        cop = copa.get(clave, {})
+        campos_cop = cop.get("campos", {})
+        comprobaciones.append(_comprobacion(
+            "%s: copa_campos" % clave,
+            set(campos_cop) == {"Q", "F_2", "F_3"}
+            and cop.get("vertices") == n
+            and cop.get("cota_ok") is True
+            and cop.get("se_cumple") is True))
+        comprobaciones.append(_comprobacion(
+            "%s: copa_longitud" % clave,
+            all(campos_cop.get(etiqueta, {}).get("longitud") == esperado
+                for etiqueta, esperado in _HM_COPA[clave].items())))
+
+    rp2_morse = morse.get("rp2", {}).get("matrices", [])
+    matrices_rp2 = {m.get("grado"): m.get("matriz") for m in rp2_morse}
+    comprobaciones.append(_comprobacion(
+        "rp2: morse_torsion_z2",
+        matrices_rp2.get(1) == [[0]] and matrices_rp2.get(2) == [[2]]))
+    comprobaciones.append(_comprobacion(
+        "rp2: hochster_dependiente_del_cuerpo",
+        hochster.get("rp2", {}).get("dependiente_del_cuerpo") is True))
+    comprobaciones.append(_comprobacion(
+        "rp2: copa_dependiente_del_cuerpo",
+        copa.get("rp2", {}).get("dependiente_del_cuerpo") is True))
+    comprobaciones.append(_comprobacion(
+        "toro: copa_dos_en_tres_cuerpos",
+        all(campo.get("longitud") == 2
+            for campo in copa.get("toro_7", {}).get("campos", {}).values())))
+
+    leyes = bloque.get("leyes", {})
+    comprobaciones.append(_comprobacion(
+        "hochster_leyes_todas", leyes.get("todas") is True))
+    for nombre in ("H_UNI_37", "H_UNI_38", "H_UNI_39", "H_UNI_40"):
+        ley = leyes.get(nombre, {})
+        comprobaciones.append(_comprobacion(
+            "%s_se_cumple" % nombre, ley.get("se_cumple") is True))
+        comprobaciones.append(_comprobacion(
+            "%s_etiqueta" % nombre, ley.get("nombre") == nombre))
+    comprobaciones.append(_comprobacion(
+        "hochster_limites",
+        isinstance(bloque.get("limites"), dict)
+        and len(bloque.get("limites", {})) == 5,
+        sorted(bloque.get("limites", {}))))
+    comprobaciones.append(_comprobacion(
+        "hochster_todas", bloque.get("todas") is True))
+    return comprobaciones
+
+
 def verificar_estructura(recibo):
     comprobaciones = []
     comprobaciones.append(_comprobacion(
@@ -949,6 +1085,8 @@ def verificar_estructura(recibo):
         _estructura_cohomologia(recibo.get("cohomologia_uct_y_h_algebra")))
     comprobaciones.extend(
         _estructura_stanley_reisner(recibo.get("stanley_reisner_y_morse")))
+    comprobaciones.extend(
+        _estructura_hochster(recibo.get("hochster_morse_complejo_y_ls")))
 
     return {
         "ok": all(c["se_cumple"] for c in comprobaciones),
@@ -1488,6 +1626,54 @@ def self_test():
     for nombre in ("H_UNI_33", "H_UNI_34", "H_UNI_35", "H_UNI_36"):
         check(nombre, sr_leyes[nombre]["se_cumple"])
     check("sr_todas", bloque_sr["todas"])
+
+    # --- Hochster, Morse diferencial y copa (v0.10.0) --------------------
+    from . import hochster_morse as hm
+
+    complejos_hm = hm.testigos()
+    check("hm_cinco_testigos", set(complejos_hm) == set(_HM_TESTIGOS))
+    for nombre, (n, _, facetas) in complejos_hm.items():
+        hoc = hm.betti_hochster_stanley_reisner(facetas, n)
+        check("%s_hochster_pdim" % nombre,
+              hoc["vertices"] == n
+              and hoc["pdim_max"] == max(_HM_PDIM[nombre].values())
+              and all(hoc["campos"][etiqueta]["pdim"] == esperado
+                      for etiqueta, esperado in _HM_PDIM[nombre].items()))
+        check("%s_hochster_identidad" % nombre,
+              all(campo["identidad_ok"] is True
+                  for campo in hoc["campos"].values())
+              and hoc["se_cumple"] is True)
+        mor = hm.complejo_diferencial_morse(facetas, n)
+        check("%s_morse_diferencial" % nombre,
+              mor["d_cuadrado"] is True
+              and mor["homologia_ok"] is True
+              and mor["euler_ok"] is True
+              and mor["se_cumple"] is True)
+        check("%s_morse_holgura" % nombre,
+              mor["vector_critico"] == _HM_VECTOR[nombre]
+              and mor["betti_Morse"] == _HM_BETTI[nombre])
+        cop = hm.longitud_copa_y_ls(facetas, n)
+        check("%s_copa_longitud" % nombre,
+              cop["se_cumple"] is True
+              and all(cop["campos"][etiqueta]["longitud"] == esperado
+                      for etiqueta, esperado in _HM_COPA[nombre].items()))
+
+    rp2_hm = hm.complejo_diferencial_morse(
+        complejos_hm["rp2"][2], complejos_hm["rp2"][0])
+    matrices_rp2_hm = {m["grado"]: m["matriz"] for m in rp2_hm["matrices"]}
+    check("rp2_morse_z2",
+          matrices_rp2_hm.get(1) == [[0]] and matrices_rp2_hm.get(2) == [[2]])
+    check("rp2_hochster_f2_pdim4",
+          hm.betti_hochster_stanley_reisner(
+              complejos_hm["rp2"][2], complejos_hm["rp2"][0]
+          )["campos"]["F_2"]["pdim"] == 4)
+
+    bloque_hm = hm.construir_hochster_morse()
+    hm_leyes = bloque_hm["leyes"]
+    check("hm_leyes_todas", hm_leyes["todas"])
+    for nombre in ("H_UNI_37", "H_UNI_38", "H_UNI_39", "H_UNI_40"):
+        check(nombre, hm_leyes[nombre]["se_cumple"])
+    check("hm_todas", bloque_hm["todas"])
 
     return {
         "ok": all(c["se_cumple"] for c in comprobaciones),

@@ -1259,7 +1259,154 @@ altera ninguna clave de `v0.1.0`–`v0.8.0`.
 
 ---
 
-## 15. Determinismo y verificabilidad
+## 15. Fórmula de Hochster, complejo de Morse y longitud de copa (`v0.10.0`)
+
+La capa `v0.10.0` cierra el paso de la homología combinatoria a la **resolución
+libre minimal** y a la **categoría de Lusternik–Schnirelmann**. Trabaja sobre los
+cinco testigos propios de esta capa: `C_3` (`ciclo_3_frustrado`), la esfera
+`∂Δ³` (`esfera_2`), el join `C_3 * C_3`, `RP²` y el **toro minimal** `T²` de 7
+vértices y 14 triángulos. Todo se calcula con `int` y `Fraction`.
+
+### 15.1 Teorema 15.1 (fórmula de Hochster y Betti bigraduados)
+
+Sea `S = k[x_1,…,x_n]` e `I_K` el ideal de Stanley–Reisner de `K`. Entonces
+
+```
+β_{i,j}(S / I_K)
+    = Σ_{W ⊆ [n], |W| = j} dim_k H̃_{j−i−1}(K_W; k),
+```
+
+donde `K_W` es el subcomplejo inducido por `W`. La suma **incluye `W = ∅`**
+(`j = 0`), que aporta `β_{0,0} = 1`; sin ese término la resolución no empieza en
+`F_0 = S` y la identidad de Hilbert falla. La **profundidad proyectiva** es
+
+```
+pdim(S / I_K) = max { i : β_{i,j}(S / I_K) ≠ 0 }.
+```
+
+La implementación evalúa la tabla sobre `Q`, `F_2` y `F_3` y contrasta
+
+```
+Σ_{i,j} (−1)^i β_{i,j} t^j = (1 − t)^{n−d−1} h(t),
+```
+
+con `d = dim K` y `h` el `h`-vector de Stanley–Reisner. Las tablas exactas
+`(i, j, β)` son:
+
+```
+C_3:        (0,0,1), (1,3,1)                                   pdim 1
+∂Δ³:        (0,0,1), (1,4,1)                                   pdim 1
+C_3 * C_3:  (0,0,1), (1,3,2), (2,6,1)                          pdim 2
+RP² (Q):    (0,0,1), (1,3,10), (2,4,15), (3,5,6)               pdim 3
+RP² (F_2):  las anteriores más (3,6,1), (4,6,1)                pdim 4
+RP² (F_3):  igual que Q                                         pdim 3
+T²:         (0,0,1), (1,3,21), (2,4,49), (3,5,42),
+            (4,6,14), (4,7,1), (5,7,2)                          pdim 5
+```
+
+El toro es el único testigo con `pdim` mayor que la dimensión del complejo:
+`dim T² = 2` y `pdim T² = 5`, señal de que `S / I_{T²}` no es Cohen–Macaulay.
+`RP²` depende del cuerpo: sobre `F_2` aparecen dos Betti extra y `pdim` sube de
+3 a 4; sobre `Q` y `F_3` la tabla es la misma. La identidad de Hilbert es
+`True` en los quince pares (testigo, cuerpo).
+
+### 15.2 Teorema 15.2 (complejo diferencial de Morse)
+
+Con el emparejamiento canónico de `v0.9.0`, un **V-camino** alterna bajadas
+`S → T` (con `T` faceta de `S`) y subidas `T → V(T)`. El diferencial de Morse
+entre celdas críticas es
+
+```
+d_M(A) = Σ_{caminos A → B} (−1)^{bajadas}
+         × Π_{pasos} incidencia(paso),
+```
+
+donde la incidencia de una bajada es el signo de la faceta eliminada en el orden
+de vértices. Se verifica exactamente que `d_M² = 0` y que la homología del
+complejo de Morse, calculada por la forma de Smith entera, coincide con
+`H_*(K; Z)`. Los vectores críticos y las homologías son:
+
+```
+C_3:        vector [1,1,0]        H_* [0,0,1,0]        sin torsión
+∂Δ³:        vector [1,0,1,0]      H_* [0,0,0,1,0]      sin torsión
+C_3 * C_3:  vector [1,0,0,1,0,0]  H_* [0,0,0,0,1,0,0]  sin torsión
+RP²:        vector [1,1,1,0,0,0]  H_* [0,0,0,0,0,0,0]  torsión Z/2 en grado 2
+T²:         vector [1,2,1,0,0,0,0] H_* [0,0,2,1,0,0,0,0] sin torsión
+```
+
+En `RP²` las matrices son
+
+```
+d_1 = [[0]],      d_2 = [[2]],
+```
+
+de modo que la torsión `Z/2` es un diferencial que se anula módulo 2: `d_2` es
+inyectiva sobre `Z` y nula sobre `F_2`. La característica de Euler del complejo
+de Morse coincide con la de `K` en los cinco testigos.
+
+### 15.3 Teorema 15.3 (producto copa y cota de Lusternik–Schnirelmann)
+
+Se construye el complejo de cocadenas simplicial con el producto copa de
+Alexander–Whitney
+
+```
+(a ⌣ b)(σ) = a(σ[0..p]) · b(σ[p..p+q]),
+```
+
+se calcula una base exacta de `H^p(K; k)` y se define
+
+```
+cup_p(K) = max { L : existen clases positivas
+                 α_1,…,α_L con α_1 ⌣ … ⌣ α_L ≠ 0 }.
+```
+
+Entonces
+
+```
+cat(K) ≥ max_p cup_p(K),
+```
+
+donde `cat(K)` es la categoría de Lusternik–Schnirelmann. La capa **enuncia** la
+cota y contrasta `0 ≤ cup_p(K) ≤ dim K`; no calcula `cat(K)`. Los valores
+exactos son:
+
+```
+C_3:   cup_Q = 1,  cup_{F_2} = 1,  cup_{F_3} = 1
+∂Δ³:   cup_Q = 1,  cup_{F_2} = 1,  cup_{F_3} = 1
+C_3*C_3: cup_Q = 1, cup_{F_2} = 1, cup_{F_3} = 1
+RP²:   cup_Q = 0,  cup_{F_2} = 2,  cup_{F_3} = 0
+T²:    cup_Q = 2,  cup_{F_2} = 2,  cup_{F_3} = 2
+```
+
+`RP²` es el testigo que separa cuerpos: sobre `Q` y `F_3` la cohomología
+reducida positiva es nula y la longitud de copa es 0; sobre `F_2`, `a ⌣ a ≠ 0`
+para la clase de `H^1` y la longitud es 2. El toro tiene dos clases de grado 1 y
+una de grado 2; el producto de las dos primeras es no nulo y da longitud 2 en
+los tres cuerpos.
+
+### 15.4 Teorema 15.4 (cierre aditivo y verificación autónoma)
+
+El bloque `hochster_morse_complejo_y_ls` solo **añade** claves al recibo: no
+reescribe ningún bloque de `v0.1.0`–`v0.9.0`, sus tres secciones (`hochster`,
+`morse`, `copa`) cubren exactamente los mismos cinco testigos, no contiene
+`float` ni rutas absolutas y las leyes `H_UNI_37`, `H_UNI_38` y `H_UNI_39` se
+cumplen. Estas cuatro leyes son:
+
+- `H_UNI_37`: fórmula de Hochster, Betti bigraduados y `pdim`;
+- `H_UNI_38`: diferencial de Morse por V-caminos y homología entera;
+- `H_UNI_39`: producto copa y cota `cat(K) ≥ max_p cup_p(K)`;
+- `H_UNI_40`: cierre aditivo y verificación estructural exacta.
+
+Límites registrados: la fórmula de Hochster se evalúa sobre `Q`, `F_2` y `F_3`,
+no sobre cuerpos arbitrarios; no se construye la resolución libre minimal
+completa; el diferencial se calcula por los V-caminos del emparejamiento
+canónico, no sobre todos los campos de Morse; `cat(K)` no se calcula; y las
+cuatro leyes se verifican en cinco testigos, con el toro minimal de 7 vértices y
+14 triángulos.
+
+---
+
+## 16. Determinismo y verificabilidad
 
 El recibo se serializa con JSON canónico (claves ordenadas, sin espacios, ASCII),
 se sella con SHA-256 sobre el cuerpo sin el campo `sha256`, y se verifica en dos
@@ -1277,7 +1424,7 @@ solo la biblioteca estándar.
 
 ---
 
-## 16. Resumen de magnitudes exactas
+## 17. Resumen de magnitudes exactas
 
 ```
 C_3:  det A = 2,  SNF (1,1,2),  torsión Z/2,  Δ = 1,
@@ -1365,6 +1512,17 @@ Reparacion-Alexander: en los siete complejos propios y sus 21 caras minimales,
        (K + M)* = K* - (N \ M); dualidad entera conservada.
 h-polinomio: h_{K*L} = h_K h_L en los seis joins; unidad {vacio} -> h = 1;
        palindromo en esferas, roto en C_4, C_3*C_4, C_4*C_4 y RP^2.
+
+Hochster, Morse diferencial y copa (v0.10.0), por cuerpo Q/F_2/F_3:
+C_3:       Hochster (0,0,1),(1,3,1); pdim 1/1/1;   Morse d_1 [0];     cup 1/1/1.
+esfera_2:  Hochster (0,0,1),(1,4,1); pdim 1/1/1;   Morse d_1 [], d_2 []; cup 1/1/1.
+c3_join_c3: Hochster (0,0,1),(1,3,2),(2,6,1); pdim 2/2/2;
+           Morse d_1 [], d_2 [], d_3 []; cup 1/1/1.
+RP^2:      Hochster Q/F_3 hasta (3,5,6), F_2 anade (3,6,1),(4,6,1);
+           pdim 3/4/3; Morse d_1 [[0]], d_2 [[2]], torsion Z/2; cup 0/2/0.
+T^2:       Hochster (0,0,1),(1,3,21),(2,4,49),(3,5,42),(4,6,14),(4,7,1),(5,7,2);
+           pdim 5/5/5; Morse d_1 [[0,0]], d_2 [[0],[0]]; cup 2/2/2.
+           f [7,21,14], dim 2, h [1,4,10,-1], NO-CM en Q/F_2/F_3.
 ```
 
 Todas las cantidades son `int` o `Fraction`; ninguna es `float`.

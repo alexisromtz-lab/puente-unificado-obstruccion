@@ -1,6 +1,6 @@
 # Puente Unificado de Obstrucciones de Frontera
 
-**v0.9.0** — una misma obstrucción de frontera, vista por seis lentes exactas,
+**v0.10.0** — una misma obstrucción de frontera, vista por seis lentes exactas,
 con sus correcciones de orden superior (copa, Massey y Möbius ternario), su
 geometría (el complejo de consistencia y la torre de la obstrucción), su
 **progresión** (la persistencia exacta de la filtración por tamaño de coalición),
@@ -10,8 +10,11 @@ simplicial, la reparación secuencial y la identidad del `f`-vector dual) y su
 **estructura entera**: la homología con torsión vía la forma de Smith, el
 `h`-vector de Stanley–Reisner, la dualidad de Alexander con dos corrimientos,
 la cohomología por coeficientes universales y el `h`-polinomio multiplicativo,
-y su **lectura polinómica y discreta**: el ideal de Stanley–Reisner, el criterio
-de Reisner sobre varios cuerpos y el campo de Morse discreto dual.
+su **lectura polinómica y discreta**: el ideal de Stanley–Reisner, el criterio
+de Reisner sobre varios cuerpos y el campo de Morse discreto dual, y su
+**resolución libre y su categoría**: los Betti bigraduados de Hochster, el
+complejo diferencial de Morse con torsión y la longitud de copa que acota la
+categoría de Lusternik–Schnirelmann.
 
 Este repositorio es una *piedra de Rosetta ejecutable*: no afirma que seis teorías
 "se parezcan", sino que **calcula** un único sistema acoplado canónico y demuestra,
@@ -22,7 +25,7 @@ proyecciones del mismo hecho algebraico.
 - Cero `float`, cero red, cero reloj, cero dependencias externas.
 - Un recibo determinista `RECIBO_UNIFICADO_CORPUS.json` con sello SHA-256
   autorreferente y verificador autónomo independiente.
-- 722 pruebas, `--self-test` con 314 comprobaciones, verificador autónomo con 449.
+- 806 pruebas, `--self-test` con 348 comprobaciones, verificador autónomo con 503.
 
 ---
 
@@ -502,7 +505,62 @@ comprueba en los ocho testigos, no como teorema universal.
 
 ---
 
-## 10. Hipótesis del puente
+## 10. Fórmula de Hochster, Morse y copa (`v0.10.0`)
+
+`v0.9.0` describió el complejo desde su anillo de Stanley–Reisner y su campo de
+Morse. `v0.10.0` abre la **resolución libre minimal** y mide la **categoría**.
+Añade tres cálculos exactos sobre cinco testigos propios: `C_3`, la esfera
+`∂Δ³`, el join `C_3 * C_3`, `RP²` y el toro minimal `T²` de 7 vértices y 14
+triángulos.
+
+La **fórmula de Hochster** expresa los Betti bigraduados de `S / I_K` como suma
+de las homologías reducidas de los subcomplejos inducidos:
+
+```
+β_{i,j}(S / I_K) = Σ_{W ⊆ [n], |W| = j} dim_k H̃_{j−i−1}(K_W; k).
+```
+
+El sumando `W = ∅` aporta `β_{0,0} = 1` y es imprescindible. La profundidad
+proyectiva `pdim = max { i : β_{i,j} ≠ 0 }` y la identidad de Hilbert
+`Σ (−1)^i β_{i,j} t^j = (1 − t)^{n−d−1} h(t)` se contrastan sobre `Q`, `F_2` y
+`F_3`.
+
+| testigo | `pdim` Q/F₂/F₃ | vector crítico | `cup` Q/F₂/F₃ |
+|---|---|---|---|
+| `C_3` | 1/1/1 | `[1,1,0]` | 1/1/1 |
+| `∂Δ³` | 1/1/1 | `[1,0,1,0]` | 1/1/1 |
+| `C_3 * C_3` | 2/2/2 | `[1,0,0,1,0,0]` | 1/1/1 |
+| `RP²` | 3/**4**/3 | `[1,1,1,0,0,0]` | 0/**2**/0 |
+| `T²` | 5/5/5 | `[1,2,1,0,0,0,0]` | 2/2/2 |
+
+El **complejo diferencial de Morse** se calcula con el emparejamiento canónico
+de `v0.9.0`: cada V-camino alterna bajadas `S → T` y subidas `T → V(T)`, y su
+coeficiente es `(−1)^{bajadas}` por el producto de las incidencias. Se verifica
+`d_M² = 0` y que la homología de Smith del complejo de Morse coincide con
+`H_*(K; Z)`. En `RP²`, `d_1 = [[0]]` y `d_2 = [[2]]`: la torsión `Z/2`
+sobrevive a la reducción celular y se anula módulo 2.
+
+El **producto copa** de Alexander–Whitney `(a ⌣ b)(σ) = a(σ[0..p]) b(σ[p..p+q])`
+define la longitud de copa en cohomología reducida positiva y la cota
+
+```
+cat(K) ≥ max_p cup_p(K).
+```
+
+`RP²` separa los cuerpos: `cup = 0` sobre `Q` y `F_3`, pero `cup = 2` sobre `F_2`
+porque `a ⌣ a ≠ 0`. El toro da `cup = 2` en los tres cuerpos. La capa **no**
+calcula `cat(K)`: solo enuncia la cota y contrasta `0 ≤ cup_p ≤ dim K`.
+
+Límites registrados: Hochster se evalúa sobre `Q`, `F_2` y `F_3`, no sobre
+cuerpos arbitrarios; no se construye la resolución libre minimal completa; el
+diferencial usa solo los V-caminos del emparejamiento canónico; y todo se
+comprueba en cinco testigos, con el toro minimal de 7 vértices y 14 triángulos.
+Las cuatro leyes `H_UNI_37`–`H_UNI_40` viven en el bloque aditivo
+`hochster_morse_complejo_y_ls`, que no altera ninguna clave anterior.
+
+---
+
+## 11. Hipótesis del puente
 
 - **H_UNI_1 (misma familia):** las seis lentes se calculan sobre la misma matriz
   de incidencia y el mismo vector de holonomía.
@@ -600,7 +658,7 @@ el autónomo.
 
 ---
 
-## 11. Grados de libertad
+## 12. Grados de libertad
 
 El sistema tiene `k` variables `x_i` y `k` restricciones. Para `C_3` el sistema es
 cuadrado con `det A = 2`, sin grados de libertad racionales: la solución es única
@@ -613,7 +671,7 @@ reaparece como clase topológica esencial de `K` (`dof_algebraico + dof_topologi
 
 ---
 
-## 12. Uso
+## 13. Uso
 
 ```bash
 # Pruebas
@@ -639,7 +697,7 @@ Dos emisiones consecutivas son **byte a byte idénticas** (`cmp` RC 0).
 
 ---
 
-## 13. Estructura
+## 14. Estructura
 
 ```
 puente.py                          lanzador de la CLI
@@ -660,10 +718,11 @@ src/puente_unificado/
   torsion.py          homologia entera de Smith, h-vector, dualidad H_UNI_25-28
   cohomologia_entera.py  UCT entera, reparacion-Alexander, h-polinomio H_UNI_29-32
   morse_reisner.py    ideal de Stanley-Reisner, Reisner y Morse H_UNI_33-36
+  hochster_morse.py   Hochster, Morse diferencial y copa H_UNI_37-40
   recibo.py           construcción y esquema del recibo
   verificador.py      verificación estructural y por recomputo
   cli.py              códigos de salida
-tests/                651 pruebas exactas
+tests/                806 pruebas exactas
 TEORIA_UNIFICADA.md   desarrollo matemático
 ```
 

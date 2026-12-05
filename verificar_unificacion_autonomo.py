@@ -39,6 +39,11 @@ Comprueba, sin importar el paquete:
     y ``F_3`` con la clasificacion flag, campo de Morse discreto canonico y
     dualidad Morse-Alexander de los vectores criticos, con las leyes
     ``H_UNI_33``-``H_UNI_36``.
+14. El bloque ``hochster_morse_complejo_y_ls`` (v0.10.0): formula de Hochster
+    con Betti bigraduados y profundidad proyectiva sobre ``Q``, ``F_2`` y
+    ``F_3``, complejo diferencial de Morse por V-caminos con homologia
+    entera, producto copa y cota de Lusternik-Schnirelmann, con las leyes
+    ``H_UNI_37``-``H_UNI_40``.
 
 No re-deriva las matematicas: eso lo hace ``puente.py --verificar``.  Este
 script prueba integridad, forma y coherencia interna con un unico archivo.
@@ -50,7 +55,7 @@ import os
 import sys
 
 ESQUEMA = "RECIBO_UNIFICADO_CORPUS"
-VERSION = "0.9.0"
+VERSION = "0.10.0"
 INSTANCIAS = ["arbol_abierto", "ciclo_3_frustrado", "ciclo_4_consistente"]
 LENTES = [
     "algebra_fp",
@@ -776,6 +781,110 @@ def verificar(recibo):
     check("stanley_limites", isinstance(stanley.get("limites"), dict)
           and len(stanley.get("limites", {})) == 5)
     check("stanley_todas", stanley.get("todas") is True)
+
+    hochster = recibo.get("hochster_morse_complejo_y_ls")
+    check("hochster_presente", isinstance(hochster, dict),
+          type(hochster).__name__)
+    if not isinstance(hochster, dict):
+        hochster = {}
+    htestigos = {
+        "ciclo_3_frustrado": 3,
+        "esfera_2": 4,
+        "c3_join_c3": 6,
+        "rp2": 6,
+        "toro_7": 7,
+    }
+    hpdim = {
+        "ciclo_3_frustrado": {"Q": 1, "F_2": 1, "F_3": 1},
+        "esfera_2": {"Q": 1, "F_2": 1, "F_3": 1},
+        "c3_join_c3": {"Q": 2, "F_2": 2, "F_3": 2},
+        "rp2": {"Q": 3, "F_2": 4, "F_3": 3},
+        "toro_7": {"Q": 5, "F_2": 5, "F_3": 5},
+    }
+    hvector = {
+        "ciclo_3_frustrado": [1, 1, 0],
+        "esfera_2": [1, 0, 1, 0],
+        "c3_join_c3": [1, 0, 0, 1, 0, 0],
+        "rp2": [1, 1, 1, 0, 0, 0],
+        "toro_7": [1, 2, 1, 0, 0, 0, 0],
+    }
+    hbetti = {
+        "ciclo_3_frustrado": [0, 0, 1, 0],
+        "esfera_2": [0, 0, 0, 1, 0],
+        "c3_join_c3": [0, 0, 0, 0, 1, 0, 0],
+        "rp2": [0, 0, 0, 0, 0, 0, 0],
+        "toro_7": [0, 0, 2, 1, 0, 0, 0, 0],
+    }
+    hcopa = {
+        "ciclo_3_frustrado": {"Q": 1, "F_2": 1, "F_3": 1},
+        "esfera_2": {"Q": 1, "F_2": 1, "F_3": 1},
+        "c3_join_c3": {"Q": 1, "F_2": 1, "F_3": 1},
+        "rp2": {"Q": 0, "F_2": 2, "F_3": 0},
+        "toro_7": {"Q": 2, "F_2": 2, "F_3": 2},
+    }
+    for seccion in ("hochster", "morse", "copa"):
+        datos = hochster.get(seccion, {})
+        check("hochster_%s_cinco" % seccion, set(datos) == set(htestigos),
+              sorted(datos))
+    for clave in sorted(htestigos):
+        n = htestigos[clave]
+        hoc = hochster.get("hochster", {}).get(clave, {})
+        campos = hoc.get("campos", {})
+        check("%s: hochster_campos" % clave,
+              set(campos) == {"Q", "F_2", "F_3"}
+              and hoc.get("vertices") == n
+              and hoc.get("se_cumple") is True)
+        check("%s: hochster_pdim" % clave,
+              all(campos.get(etiqueta, {}).get("pdim") == esperado
+                  for etiqueta, esperado in hpdim[clave].items())
+              and hoc.get("pdim_max") == max(hpdim[clave].values()))
+        check("%s: hochster_identidad" % clave,
+              all(campo.get("identidad_ok") is True
+                  for campo in campos.values()))
+        mor = hochster.get("morse", {}).get(clave, {})
+        check("%s: morse_diferencial" % clave,
+              mor.get("d_cuadrado") is True
+              and mor.get("homologia_ok") is True
+              and mor.get("euler_ok") is True
+              and mor.get("se_cumple") is True)
+        check("%s: morse_holgura" % clave,
+              mor.get("vector_critico") == hvector[clave]
+              and mor.get("betti_Morse") == hbetti[clave])
+        cop = hochster.get("copa", {}).get(clave, {})
+        campos_cop = cop.get("campos", {})
+        check("%s: copa_campos" % clave,
+              set(campos_cop) == {"Q", "F_2", "F_3"}
+              and cop.get("cota_ok") is True
+              and cop.get("se_cumple") is True)
+        check("%s: copa_longitud" % clave,
+              all(campos_cop.get(etiqueta, {}).get("longitud") == esperado
+                  for etiqueta, esperado in hcopa[clave].items()))
+    rp2_mats = {
+        matriz.get("grado"): matriz.get("matriz")
+        for matriz in hochster.get("morse", {}).get(
+            "rp2", {}).get("matrices", [])
+    }
+    check("rp2: morse_z2",
+          rp2_mats.get(1) == [[0]] and rp2_mats.get(2) == [[2]])
+    check("rp2: hochster_dependiente", hochster.get(
+        "hochster", {}).get("rp2", {}).get(
+        "dependiente_del_cuerpo") is True)
+    check("rp2: copa_dependiente", hochster.get(
+        "copa", {}).get("rp2", {}).get(
+        "dependiente_del_cuerpo") is True)
+    check("toro: copa_dos", all(
+        campo.get("longitud") == 2
+        for campo in hochster.get("copa", {}).get(
+            "toro_7", {}).get("campos", {}).values()))
+    hleyes = hochster.get("leyes", {})
+    check("hochster_leyes_todas", hleyes.get("todas") is True)
+    for nombre in ("H_UNI_37", "H_UNI_38", "H_UNI_39", "H_UNI_40"):
+        ley = hleyes.get(nombre, {})
+        check("%s: se_cumple" % nombre, ley.get("se_cumple") is True)
+        check("%s: etiqueta" % nombre, ley.get("nombre") == nombre)
+    check("hochster_limites", isinstance(hochster.get("limites"), dict)
+          and len(hochster.get("limites", {})) == 5)
+    check("hochster_todas", hochster.get("todas") is True)
 
     consistencia = recibo.get("consistencia", {})
     afirmaciones = consistencia.get("afirmaciones", [])
