@@ -8,7 +8,7 @@ Estructura::
 
     {
       "esquema": "RECIBO_UNIFICADO_CORPUS",
-      "version": "0.5.0",
+      "version": "0.6.0",
       "sistema": {...},
       "instancias": {
          "ciclo_3_frustrado": {"lentes": {...}, "obstruccion": true},
@@ -29,6 +29,10 @@ Estructura::
          "testigos": {...}, "leyes": {"H_UNI_17": {...}, ...},
          "contraejemplo_dos_triangulos": {...}
       },
+      "joins_y_reparacion_secuencial": {
+         "testigos": {...}, "trayectorias": {...},
+         "leyes": {"H_UNI_21": {...}, ...}
+      },
       "consistencia": {"afirmaciones": [...], "todas": true},
       "sha256": "..."
     }
@@ -44,7 +48,10 @@ geometria: barras de la filtracion por tamano de coalicion y las leyes
 ``H_UNI_13``-``H_UNI_16``, de nuevo sin tocar ningun bloque previo.  El bloque
 ``dualidad_alexander`` (v0.5.0) anade el complejo dual, la dualidad homologica,
 la biyeccion de facetas, la identidad de Euler con signo y la ley de reparacion
-uniforme ``H_UNI_17``-``H_UNI_20``.
+uniforme ``H_UNI_17``-``H_UNI_20``.  El bloque
+``joins_y_reparacion_secuencial`` (v0.6.0) anade el algebra de joins
+simpliciales, la reparacion secuencial paso a paso, la identidad del f-vector
+dual y la ley de Euler del join ``H_UNI_21``-``H_UNI_24``.
 """
 
 from . import __version__
@@ -52,6 +59,7 @@ from . import algebra_fp, bellman_exacto, cohomologia_stokes, frontera_entera
 from . import (
     alexander,
     complejo_consistencia,
+    joins,
     juegos_kkt,
     orden_superior,
     persistencia,
@@ -326,6 +334,7 @@ def construir_recibo():
         "torre_obstruccion": complejo_consistencia.construir_torre(),
         "persistencia_consistencia": persistencia.construir_persistencia(),
         "dualidad_alexander": alexander.construir_dualidad(),
+        "joins_y_reparacion_secuencial": joins.construir_joins(),
     }
     cuerpo["consistencia"] = _consistencia(instancias)
     return sellar(cuerpo)

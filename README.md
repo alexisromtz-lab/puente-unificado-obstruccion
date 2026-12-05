@@ -1,11 +1,12 @@
 # Puente Unificado de Obstrucciones de Frontera
 
-**v0.5.0** — una misma obstrucción de frontera, vista por seis lentes exactas,
+**v0.6.0** — una misma obstrucción de frontera, vista por seis lentes exactas,
 con sus correcciones de orden superior (copa, Massey y Möbius ternario), su
 geometría (el complejo de consistencia y la torre de la obstrucción), su
-**progresión** (la persistencia exacta de la filtración por tamaño de coalición)
-y su **imagen dual**: la dualidad de Alexander, la conservación de Euler y la
-estabilidad de la reparación.
+**progresión** (la persistencia exacta de la filtración por tamaño de coalición),
+su **imagen dual** (la dualidad de Alexander, la conservación de Euler y la
+estabilidad de la reparación) y su **álgebra de composición**: el join
+simplicial, la reparación secuencial y la identidad del `f`-vector dual.
 
 Este repositorio es una *piedra de Rosetta ejecutable*: no afirma que seis teorías
 "se parezcan", sino que **calcula** un único sistema acoplado canónico y demuestra,
@@ -16,7 +17,7 @@ proyecciones del mismo hecho algebraico.
 - Cero `float`, cero red, cero reloj, cero dependencias externas.
 - Un recibo determinista `RECIBO_UNIFICADO_CORPUS.json` con sello SHA-256
   autorreferente y verificador autónomo independiente.
-- 353 pruebas, `--self-test` con 170 comprobaciones, verificador autónomo con 181.
+- 463 pruebas, `--self-test` con 195 comprobaciones, verificador autónomo con 253.
 
 ---
 
@@ -339,12 +340,33 @@ por la que `H_UNI_20` se enuncia bajo la hipótesis uniforme.
   `(n−2, n−1, n)`; `dof_topologico` baja de `1` a `0` y el coste de
   emparejamiento es `1`. Fuera de la hipótesis uniforme la ley falla: el
   contraejemplo de dos triángulos sube el dof de `1` a `2`.
+- **H_UNI_21 (Künneth del join):** para complejos `K_1` sobre `[n_1]` y `K_2`
+  sobre `[n_2]`,
+  `β̃_k(K_1 * K_2) = Σ_{i+j=k−1} β̃_i(K_1) β̃_j(K_2)`, con
+  `K_1 * K_2 = { A ⊔ (B + n_1) : A ∈ K_1, B ∈ K_2 }`. Además
+  `MinNoCaras(K_1*K_2) = MinNoCaras(K_1) ∪ (MinNoCaras(K_2)+n_1)` y, si ambos
+  factores son conexos y no vacíos, `dof(K_1*K_2) = dof(K_1)·dof(K_2)`.
+- **H_UNI_22 (reparación secuencial):** añadir una cara minimal no facial `M`
+  de tamaño `m ≥ 3` a `K` produce exactamente dos casos: si `[∂M] = 0` en
+  `H̃_{m−2}(K)`, entonces `β̃_{m−1}` sube en `1`; si `[∂M] ≠ 0`, entonces
+  `β̃_{m−2}` baja en `1`. Las demás Betti reducidas no cambian. Para `m = 2`
+  (arista) con frontera nula solo cambia `β̃_0` y el `dof` permanece igual.
+- **H_UNI_23 (identidad del `f`-vector dual):** para `K` propio sobre `[n]` y
+  `0 ≤ j ≤ n−2`,
+  `f_j(K*) + f_{n−2−j}(K) = C(n, j+1)`;
+  el caso `j = n−1` queda excluido porque `f_{n−1}(K) = 0` y la identidad
+  fallaría.
+- **H_UNI_24 (Euler multiplicativo del join):**
+  `χ̃(K_1 * K_2) = −χ̃(K_1) χ̃(K_2)`, y por iteración
+  `χ̃(K_1 * K_2 * K_3) = χ̃(K_1) χ̃(K_2) χ̃(K_3)`. El signo `−` es el
+  desplazamiento de grado del join, no un error.
 
 Las 15 afirmaciones de `v0.1.0` y las leyes `H_UNI_5`–`H_UNI_7` siguen intactas;
 `H_UNI_8`–`H_UNI_12` se suman en `torre_obstruccion["leyes"]`, `H_UNI_13`–`H_UNI_16`
-en `persistencia_consistencia["leyes"]` y `H_UNI_17`–`H_UNI_20` en
-`dualidad_alexander["leyes"]`, comprobadas tanto en el verificador como en el
-autónomo.
+en `persistencia_consistencia["leyes"]`, `H_UNI_17`–`H_UNI_20` en
+`dualidad_alexander["leyes"]` y `H_UNI_21`–`H_UNI_24` en
+`joins_y_reparacion_secuencial["leyes"]`, comprobadas tanto en el verificador
+como en el autónomo.
 
 ---
 
@@ -404,10 +426,11 @@ src/puente_unificado/
   complejo_consistencia.py  complejo K, polinomio de Mobius, torre H_UNI_8-12
   persistencia.py     barras exactas de la filtracion, leyes H_UNI_13-16
   alexander.py        complejo dual, Euler y reparacion, leyes H_UNI_17-20
+  joins.py            algebra de joins, reparacion secuencial, leyes H_UNI_21-24
   recibo.py           construcción y esquema del recibo
   verificador.py      verificación estructural y por recomputo
   cli.py              códigos de salida
-tests/                353 pruebas exactas
+tests/                463 pruebas exactas
 TEORIA_UNIFICADA.md   desarrollo matemático
 ```
 

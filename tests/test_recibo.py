@@ -129,21 +129,21 @@ class PruebasRecibo(unittest.TestCase):
             self.assertIn(requerido, nombres)
 
     def test_claves_v010_intactas(self):
-        # v0.5.0 anade ``dualidad_alexander`` sin tocar los bloques previos.
+        # v0.6.0 anade ``joins_y_reparacion_secuencial`` sin tocar lo previo.
         self.assertEqual(
             set(self.recibo),
             {"esquema", "version", "sistema", "instancias",
              "validacion_secundaria", "orden_superior", "torre_obstruccion",
              "persistencia_consistencia", "dualidad_alexander",
-             "consistencia", "sha256"},
+             "joins_y_reparacion_secuencial", "consistencia", "sha256"},
         )
         c3 = self.recibo["instancias"]["ciclo_3_frustrado"]["lentes"][
             "frontera_entera"]
         self.assertEqual(c3["delta_global"], 1)
         self.assertEqual(c3["invariantes_smith"], [1, 1, 2])
 
-    def test_version_cinco_cero(self):
-        self.assertEqual(self.recibo["version"], "0.5.0")
+    def test_version_seis_cero(self):
+        self.assertEqual(self.recibo["version"], "0.6.0")
 
     def test_bloque_torre_presente(self):
         torre = self.recibo["torre_obstruccion"]
@@ -212,6 +212,45 @@ class PruebasRecibo(unittest.TestCase):
         self.assertFalse(r["ok"])
         self.assertFalse(r["recomputo"]["ok"])
         self.assertFalse(r["estructura"]["ok"])
+
+
+    def test_bloque_joins_presente(self):
+        joins = self.recibo["joins_y_reparacion_secuencial"]
+        self.assertEqual(
+            set(joins["testigos"]),
+            {"c3_join_c3", "c3_join_c4", "c3_join_ternario",
+             "ternario_join_ternario", "c4_join_c4",
+             "c3_join_c3_join_c3"})
+        self.assertEqual(
+            set(joins["trayectorias"]),
+            {"ciclo_3_frustrado", "hipergrafo_ternario", "dos_triangulos",
+             "c3_join_c3", "c3_join_c4", "c3_join_ternario",
+             "ternario_join_ternario", "c3_join_c3_join_c3"})
+        self.assertTrue(joins["leyes"]["todas"])
+        self.assertTrue(joins["todas"])
+        for nombre in ("H_UNI_21", "H_UNI_22", "H_UNI_23", "H_UNI_24"):
+            self.assertTrue(joins["leyes"][nombre]["se_cumple"], nombre)
+
+    def test_estructura_comprueba_joins(self):
+        r = verificar_estructura(self.recibo)
+        nombres = {c["comprobacion"] for c in r["comprobaciones"]}
+        for requerido in ("joins_presente", "joins_seis_testigos",
+                          "joins_ocho_trayectorias",
+                          "H_UNI_21_se_cumple", "H_UNI_22_se_cumple",
+                          "H_UNI_23_se_cumple", "H_UNI_24_se_cumple",
+                          "joins_todas"):
+            self.assertIn(requerido, nombres)
+
+    def test_mutacion_joins_resellada_falla(self):
+        mutado = json.loads(json_canonico(self.recibo))
+        mutado["joins_y_reparacion_secuencial"]["testigos"]["c3_join_c3"][
+            "caras"] += 1
+        mutado = sellar(mutado)
+        self.assertTrue(verificar_sello(mutado))
+        r = verificar(mutado)
+        self.assertFalse(r["ok"])
+        self.assertFalse(r["recomputo"]["ok"])
+        self.assertTrue(r["estructura"]["ok"])
 
 
 class PruebasMutacion(unittest.TestCase):

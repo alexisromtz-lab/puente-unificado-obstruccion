@@ -385,6 +385,102 @@ def _estructura_dualidad(bloque):
     return comprobaciones
 
 
+def _estructura_joins(bloque):
+    """Comprueba las claves del bloque ``joins_y_reparacion_secuencial``."""
+    if not isinstance(bloque, dict):
+        return [_comprobacion("joins_presente", False, None)]
+    comprobaciones = [_comprobacion("joins_presente", True)]
+    testigos = bloque.get("testigos", {})
+    esperados = {
+        "c3_join_c3", "c3_join_c4", "c3_join_ternario",
+        "ternario_join_ternario", "c4_join_c4", "c3_join_c3_join_c3",
+    }
+    comprobaciones.append(_comprobacion(
+        "joins_seis_testigos", set(testigos) == esperados, sorted(testigos)))
+    betti_esperados = {
+        "c3_join_c3": [0, 0, 0, 0, 1, 0, 0],
+        "c3_join_c4": [0, 0, 0, 0, 0, 0, 0, 0],
+        "c3_join_ternario": [0, 0, 0, 0, 0, 1, 0, 0],
+        "ternario_join_ternario": [0, 0, 0, 0, 0, 0, 1, 0, 0],
+        "c4_join_c4": [0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "c3_join_c3_join_c3": [0, 0, 0, 0, 0, 0, 1, 0, 0, 0],
+    }
+    for clave in sorted(esperados):
+        datos = testigos.get(clave, {})
+        n = datos.get("vertices")
+        beta = datos.get("betti_reducida", [])
+        comprobaciones.append(_comprobacion(
+            "%s: join_vertices" % clave, isinstance(n, int) and n > 0, n))
+        comprobaciones.append(_comprobacion(
+            "%s: join_betti" % clave, beta == betti_esperados[clave], beta))
+        comprobaciones.append(_comprobacion(
+            "%s: join_kuneth" % clave,
+            datos.get("kuneth") == beta and datos.get("kuneth_ok") is True))
+        comprobaciones.append(_comprobacion(
+            "%s: join_minimales" % clave,
+            datos.get("minimales_ok") is True
+            and datos.get("minimales_no_caras")
+            == datos.get("minimales_esperados")))
+        comprobaciones.append(_comprobacion(
+            "%s: join_euler" % clave, datos.get("euler_ok") is True))
+        comprobaciones.append(_comprobacion(
+            "%s: join_dof" % clave, datos.get("dof_multiplicativo") is True))
+        comprobaciones.append(_comprobacion(
+            "%s: join_se_cumple" % clave, datos.get("se_cumple") is True))
+
+    trayectorias = bloque.get("trayectorias", {})
+    esperadas_tray = {
+        "ciclo_3_frustrado", "hipergrafo_ternario", "dos_triangulos",
+        "c3_join_c3", "c3_join_c4", "c3_join_ternario",
+        "ternario_join_ternario", "c3_join_c3_join_c3",
+    }
+    comprobaciones.append(_comprobacion(
+        "joins_ocho_trayectorias", set(trayectorias) == esperadas_tray,
+        sorted(trayectorias)))
+    for clave in sorted(esperadas_tray):
+        datos = trayectorias.get(clave, {})
+        trayecto = datos.get("trayectoria", [])
+        pasos = datos.get("pasos", [])
+        comprobaciones.append(_comprobacion(
+            "%s: reparacion_pasos" % clave,
+            datos.get("se_cumple") is True
+            and len(trayecto) == len(datos.get("minimales", [])) + 1
+            and len(pasos) == len(datos.get("minimales", []))
+            and trayecto[0] == datos.get("dof_inicial")
+            and trayecto[-1] == datos.get("dof_final")))
+        comprobaciones.append(_comprobacion(
+            "%s: reparacion_local" % clave,
+            all(
+                p.get("betti_despues") == p.get("betti_predicha")
+                and p.get("dof_despues") == p.get("dof_predicho")
+                and p.get("delta_dof")
+                == p.get("dof_despues") - p.get("dof_antes")
+                for p in pasos
+            )))
+
+    leyes = bloque.get("leyes", {})
+    comprobaciones.append(_comprobacion(
+        "joins_leyes_todas", leyes.get("todas") is True))
+    for nombre in ("H_UNI_21", "H_UNI_22", "H_UNI_23", "H_UNI_24"):
+        ley = leyes.get(nombre, {})
+        comprobaciones.append(_comprobacion(
+            "%s_se_cumple" % nombre, ley.get("se_cumple") is True))
+        comprobaciones.append(_comprobacion(
+            "%s_etiqueta" % nombre, ley.get("nombre") == nombre))
+
+    limites = bloque.get("limites", {})
+    comprobaciones.append(_comprobacion(
+        "joins_limites_cinco",
+        set(limites) == {
+            "dof_es_persistente", "reparacion_una_cara", "kunnet_sobre_Q",
+            "f_vector_propio", "euler_join_no_vacio",
+        },
+        sorted(limites)))
+    comprobaciones.append(_comprobacion(
+        "joins_todas", bloque.get("todas") is True))
+    return comprobaciones
+
+
 def verificar_estructura(recibo):
     comprobaciones = []
     comprobaciones.append(_comprobacion(
@@ -445,6 +541,8 @@ def verificar_estructura(recibo):
         _estructura_persistencia(recibo.get("persistencia_consistencia")))
     comprobaciones.extend(
         _estructura_dualidad(recibo.get("dualidad_alexander")))
+    comprobaciones.extend(
+        _estructura_joins(recibo.get("joins_y_reparacion_secuencial")))
 
     return {
         "ok": all(c["se_cumple"] for c in comprobaciones),
@@ -815,6 +913,60 @@ def self_test():
     for nombre in ("H_UNI_17", "H_UNI_18", "H_UNI_19", "H_UNI_20"):
         check(nombre, ax_leyes[nombre]["se_cumple"])
     check("alexander_todas", dualidad["todas"])
+
+    # --- joins y reparacion secuencial (v0.6.0) --------------------------
+    from . import joins as jn
+
+    base = jn._complejos_base()
+    n3, caras3 = base["ciclo_3_frustrado"]
+    nt, carast = base["hipergrafo_ternario"]
+    n33, caras33 = jn.join_simplicial(n3, caras3, n3, caras3)
+    check("join_vertices", n33 == 6)
+    check("join_caras_incluye_vacio", 0 in caras33)
+    check("join_C3_C3_betti", jn._betti(n33, caras33) == [0, 0, 0, 0, 1, 0, 0])
+    check("join_C3_C3_kuneth",
+          jn._betti(n33, caras33)
+          == jn._kuneth(n3, jn._betti(n3, caras3),
+                        n3, jn._betti(n3, caras3)))
+    check("join_C3_C3_minimales",
+          jn._minimales(n33, caras33) == [7, 56])
+    check("join_C3_C3_euler", jn._euler(n33, caras33) == -1)
+    check("join_C3_C3_dof", ax._dof(jn._barras(n33, caras33)) == 1)
+
+    n3t, caras3t = jn.join_simplicial(n3, caras3, nt, carast)
+    check("join_C3_ternario_betti",
+          jn._betti(n3t, caras3t) == [0, 0, 0, 0, 0, 1, 0, 0])
+    check("join_C3_ternario_euler", jn._euler(n3t, caras3t) == 1)
+
+    ntt, carastt = jn.join_simplicial(nt, carast, nt, carast)
+    check("join_ternario_ternario_betti",
+          jn._betti(ntt, carastt) == [0, 0, 0, 0, 0, 0, 1, 0, 0])
+    check("join_ternario_ternario_euler", jn._euler(ntt, carastt) == -1)
+
+    t3 = jn.trayectoria_reparacion_secundaria(n3, caras3)
+    check("reparacion_C3_trayectoria", t3["trayectoria"] == [1, 0])
+    check("reparacion_C3_se_cumple", t3["se_cumple"])
+    t33 = jn.trayectoria_reparacion_secundaria(n33, caras33)
+    check("reparacion_C3_C3_trayectoria", t33["trayectoria"] == [1, 2, 3])
+    check("reparacion_C3_C3_se_cumple", t33["se_cumple"])
+    tdos = jn.trayectoria_reparacion_secundaria(
+        *jn._caras_de_instancia(ax._dos_triangulos()))
+    check("reparacion_dos_triangulos_trayectoria",
+          tdos["trayectoria"] == [1, 2, 3])
+    check("reparacion_dos_triangulos_suben",
+          all(p["delta_dof"] == 1 for p in tdos["pasos"]))
+
+    f_dual = jn.ley_f_vector_dual()
+    check("f_vector_dual_C3",
+          f_dual["testigos"]["ciclo_3_frustrado"]["pares"][0]["suma"] == 3)
+    check("f_vector_dual_todas", f_dual["se_cumple"])
+
+    bloque_joins = jn.construir_joins()
+    jn_leyes = bloque_joins["leyes"]
+    check("joins_leyes_todas", jn_leyes["todas"])
+    for nombre in ("H_UNI_21", "H_UNI_22", "H_UNI_23", "H_UNI_24"):
+        check(nombre, jn_leyes[nombre]["se_cumple"])
+    check("joins_todas", bloque_joins["todas"])
 
     return {
         "ok": all(c["se_cumple"] for c in comprobaciones),

@@ -69,11 +69,12 @@ def _mutar(recibo):
     """Devuelve una copia alterada y **re-sellada**: el sello es valido para
     el cuerpo falso, de modo que solo el recomputo matematico lo detecta.
 
-    Se alteran cinco capas: una lente primaria de ``v0.1.0``, un testigo del
+    Se alteran seis capas: una lente primaria de ``v0.1.0``, un testigo del
     bloque ``orden_superior`` de ``v0.2.0``, la ``torre_obstruccion`` de
-    ``v0.3.0``, la ``persistencia_consistencia`` de ``v0.4.0`` y la
-    ``dualidad_alexander`` de ``v0.5.0``.  El sello re-hecho es correcto, asi
-    que la unica defensa posible es recalcular las matematicas.
+    ``v0.3.0``, la ``persistencia_consistencia`` de ``v0.4.0``, la
+    ``dualidad_alexander`` de ``v0.5.0`` y el bloque
+    ``joins_y_reparacion_secuencial`` de ``v0.6.0``.  El sello re-hecho es
+    correcto, asi que la unica defensa posible es recalcular las matematicas.
     """
     copia = json.loads(json_canonico(recibo))
     objetivo = copia["instancias"]["ciclo_3_frustrado"]["lentes"][
@@ -97,16 +98,22 @@ def _mutar(recibo):
     dualidad["testigos"]["hipergrafo_ternario"]["euler"][
         "diferencia"] = 1
     dualidad["contraejemplo_dos_triangulos"]["dof_inicial"] = 0
+    joins = copia["joins_y_reparacion_secuencial"]
+    joins["testigos"]["c3_join_c3"]["caras"] += 1
+    joins["trayectorias"]["ciclo_3_frustrado"]["pasos"][0]["tamano"] = 99
+    joins["leyes"]["H_UNI_21"]["testigos"]["c3_join_c3"]["kuneth"][4] = 2
+    joins["leyes"]["H_UNI_24"]["testigos"]["c3_join_c3"][
+        "euler_esperada"] = 0
     return sellar(copia)
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(
         prog="puente.py",
-        description="Puente unificado de obstrucciones de frontera (v0.5.0).",
+        description="Puente unificado de obstrucciones de frontera (v0.6.0).",
     )
     parser.add_argument("--self-test", action="store_true",
-                        help="prueba las identidades de las seis lentes, la torre, la persistencia y la dualidad")
+                        help="prueba las identidades de las seis lentes, la torre, la persistencia, la dualidad y los joins")
     parser.add_argument("--generar", nargs="?", const=NOMBRE_POR_DEFECTO,
                         default=None, metavar="RUTA",
                         help="genera el recibo sellado (por defecto %s)"

@@ -679,7 +679,175 @@ parte del mismo bloque.
 
 ---
 
-## 11. Determinismo y verificabilidad
+## 11. Álgebra de joins y reparación secuencial (`v0.6.0`)
+
+`v0.5.0` estudió un complejo aislado y su dual. `v0.6.0` estudia cómo se
+**componen** dos complejos y cómo cambia la homología cuando se repara un fallo
+cada vez.
+
+> **Definición 11.1 (join simplicial).** Para complejos `K_1` sobre `[n_1]` y
+> `K_2` sobre `[n_2]`, con vértices disjuntos,
+> `K_1 * K_2 = { A ⊔ (B + n_1) : A ∈ K_1, B ∈ K_2 }`
+> sobre `[n_1+n_2]`, donde `B + n_1 = { b + n_1 : b ∈ B }`.
+
+El join es asociativo salvo el desplazamiento canónico de vértices y contiene la
+cara vacía porque ambos factores la contienen. Su dimensión es
+`dim K_1 + dim K_2 + 1`.
+
+> **Teorema 11.1 (Künneth del join, `H_UNI_21`).** Sobre `Q` y para todo grado
+> `k`,
+> `β̃_k(K_1 * K_2) = Σ_{i+j=k−1} β̃_i(K_1) β̃_j(K_2)`.
+
+*Demostración.* Es la fórmula de Künneth para la homología reducida del join.
+Geométricamente, `K_1 * K_2` es la suspensión iterada de `K_1` sobre cada
+símplice de `K_2`; algebraicamente, el complejo de cadenas reducido del join es
+el producto tensorial desplazado de los complejos de cadenas reducidos. Sobre un
+cuerpo, `H̃_{k}(C_1 ⊗ C_2) ≅ ⊕_{i+j=k} H̃_i(C_1) ⊗ H̃_j(C_2)`; el desplazamiento
+`k = i+j+1` proviene de la suspensión. ∎
+
+> **Corolario 11.1 (minimales y dof).** Las caras minimales no faciales del join
+> son
+> `MinNoCaras(K_1 * K_2) = MinNoCaras(K_1) ∪ (MinNoCaras(K_2) + n_1)`.
+> Si ambos factores son conexos y no vacíos,
+> `dof(K_1 * K_2) = dof(K_1) · dof(K_2)`.
+
+*Demostración.* Un subconjunto `A ⊔ (B+n_1)` es una cara del join exactamente
+cuando `A ∈ K_1` y `B ∈ K_2`; por tanto un no-facial es minimal exactamente
+cuando lo es uno de sus dos factores y el otro es vacío. Para el `dof`, los
+Betti positivos se convolucionan sin cancelación (todos los productos son
+enteros no negativos), de modo que la suma de Betti positivos se multiplica.
+∎
+
+La segunda parte exige factores conexos: un factor con `β̃_0 > 0` aporta
+componentes que el join convierte en suspensiones, y la lectura de `dof` como
+suma de Betti positivos deja de coincidir con el producto ingenuo. El bloque
+registra esa hipótesis como límite.
+
+### 11.1 Reparación secuencial
+
+> **Teorema 11.2 (reparación secuencial, `H_UNI_22`).** Sea `M` una cara minimal
+> no facial de `K`, de tamaño `m ≥ 3`, y sea `K' = K ∪ {M}`. Entonces:
+> 1. si la clase `[∂M] ∈ H̃_{m−2}(K)` es nula,
+>    `β̃_{m−1}(K') = β̃_{m−1}(K) + 1` y las demás Betti no cambian;
+> 2. si `[∂M] ≠ 0`, `β̃_{m−2}(K') = β̃_{m−2}(K) − 1` y las demás Betti no
+>    cambian.
+>
+> Para `m = 2` con `[∂M] ≠ 0` solo baja `β̃_0` en `1`; el `dof` no cambia.
+
+*Demostración.* Como `M` es minimal no facial, `∂M ⊆ K`, de modo que
+`K' = K ∪ M` es un complejo y `M` es un símplice pegado por su frontera. La
+homología relativa del par `(K', K)` es la de `(M, ∂M)`, que por escisión es
+`H̃_q(K', K) ≅ H̃_{q−1}(∂M)`. Para `m ≥ 3`, `∂M ≅ S^{m−2}` y
+`H̃_{q−1}(∂M) = Z` solo en `q = m−1`. La sucesión larga exacta del par es
+```
+… → H̃_{m−1}(K) → H̃_{m−1}(K') → Z → H̃_{m−2}(K) → H̃_{m−2}(K') → 0.
+```
+Si `[∂M] = 0`, la aplicación `Z → H̃_{m−2}(K)` es nula, luego
+`H̃_{m−1}(K') ≅ H̃_{m−1}(K) ⊕ Z` y `H̃_{m−2}` no cambia. Si `[∂M] ≠ 0`, esa
+aplicación es inyectiva, luego `β̃_{m−2}` baja en `1` y `H̃_{m−1}` no cambia.
+Para `m = 2`, `∂M = S^0` y el grado relativo es `1`; la sucesión exacta da el
+enunciado, y como `dof` solo cuenta grados `i ≥ 1`, una arista que une dos
+componentes no altera el `dof`. ∎
+
+> **Advertencia 11.1 (`K ∪ {M}` no es un factor reparado).** Añadir una sola
+> cara minimal no facial no es completar el join con un símplice. En
+> `K = ∂Δ² * ∂Δ² ≅ S³`, el primer paso añade `{0,1,2}` pero no las caras
+> `{0,1,2} × B` del join completo; el resultado es `S³ ∨ S²`, con `dof` de `1` a
+> `2`, no un espacio contráctil. Completar el factor sería un join con `Δ²`, que
+> sí es contráctil. Esta distinción es la razón por la que `H_UNI_22` se enuncia
+> paso a paso y no como una reparación global.
+
+> **Teorema 11.3 (identidad del `f`-vector dual, `H_UNI_23`).** Para `K` propio
+> sobre `[n]` y `0 ≤ j ≤ n−2`,
+> `f_j(K*) + f_{n−2−j}(K) = C(n, j+1)`.
+
+*Demostración.* `f_j(K*)` cuenta los subconjuntos `S ⊆ [n]` de tamaño `j+1`
+tales que `S ∈ K*`, es decir, `T = [n]\S ∉ K`. Hay `C(n,j+1)` subconjuntos `S`
+de ese tamaño; los que no están en `K*` son exactamente aquellos con `T ∈ K`,
+y `T` tiene tamaño `n−j−1`, es decir, dimensión `n−j−2`. Su número es
+`f_{n−2−j}(K)`. ∎
+
+El caso `j = n−1` se excluye: `S = [n]` no está nunca en `K*` porque `∅ ∈ K`,
+mientras que el miembro derecho valdría `C(n,n) − f_{−1}(K) = 1`.
+
+> **Teorema 11.4 (Euler multiplicativo del join, `H_UNI_24`).** Para factores no
+> vacíos,
+> `χ̃(K_1 * K_2) = −χ̃(K_1) χ̃(K_2)`,
+> y por asociatividad `χ̃(K_1 * K_2 * K_3) = χ̃(K_1) χ̃(K_2) χ̃(K_3)`.
+
+*Demostración.* Por el Teorema 11.1 y la definición de Euler reducida,
+```
+χ̃(K_1*K_2) = Σ_k (−1)^k β̃_k(K_1*K_2)
+            = Σ_{i,j} (−1)^{i+j+1} β̃_i(K_1) β̃_j(K_2)
+            = −(Σ_i (−1)^i β̃_i(K_1))(Σ_j (−1)^j β̃_j(K_2))
+            = −χ̃(K_1) χ̃(K_2).
+```
+La iteración usa que el join es asociativo y que `−(−x)(−y) = −xy`. ∎
+
+### 11.2 Testigos y trayectorias
+
+| Join | `n` | `f`-vector | `β̃` | `χ̃` |
+|---|---|---|---|---|
+| `C_3 * C_3` | 6 | `[6,15,18,9,0,0]` | `[0,0,0,0,1,0,0]` | `−1` |
+| `C_3 * C_4` | 7 | `[7,21,34,31,15,3,0]` | `0` | `0` |
+| `C_3 * tern` | 7 | `[7,21,34,30,12,0,0]` | `[0,0,0,0,0,1,0,0]` | `1` |
+| `tern * tern` | 8 | `[8,28,56,68,48,16,0,0]` | `[0,0,0,0,0,0,1,0,0]` | `−1` |
+| `C_4 * C_4` | 8 | `[8,28,56,70,56,28,8,1]` | `0` | `0` |
+| `C_3 * C_3 * C_3` | 9 | `[9,36,81,108,81,27,0,0,0]` | `[0,0,0,0,0,0,1,0,0,0]` | `−1` |
+
+La trayectoria de `dof` al añadir los minimales no faciales en orden
+`(tamaño, máscara)` es:
+
+| Complejo | `dof` por paso |
+|---|---|
+| `C_3` | `[1,0]` |
+| `tern` | `[1,0]` |
+| `dos_triangulos` | `[1,2,3]` |
+| `C_3*C_3` | `[1,2,3]` |
+| `C_3*C_4` | `[0,1]` |
+| `C_3*tern` | `[1,2,3]` |
+| `tern*tern` | `[1,2,3]` |
+| `C_3*C_3*C_3` | `[1,2,3,4]` |
+
+En `C_3` y `tern` la única cara ausente es `[n]`, su frontera no es nula y la
+reparación mata la clase de grado `n−2` (caso 2). En los joins con dos o más
+minimales, cada `M` es una esfera `∂M` que ya es frontera, de modo que cada paso
+**crea** una clase nueva de grado `m−1` (caso 1) y el `dof` sube en `1`.
+`C_3*C_4` es contráctil y su único minimal crea una clase que muere al completar
+el simplex; el `dof` pasa de `0` a `1`.
+
+### 11.3 Leyes `H_UNI_21`–`H_UNI_24` y límites
+
+- **H_UNI_21 (Künneth del join).** `β̃_k(K_1*K_2) = Σ_{i+j=k−1} β̃_i β̃_j`;
+  minimales aditivos y `dof` multiplicativo para factores conexos.
+- **H_UNI_22 (reparación secuencial).** Si `[∂M] = 0`, sube `β̃_{m−1}`; si no,
+  baja `β̃_{m−2}`; las demás Betti no cambian.
+- **H_UNI_23 (`f`-vector dual).** `f_j(K*) + f_{n−2−j}(K) = C(n,j+1)` para
+  `0 ≤ j ≤ n−2` y `K` propio.
+- **H_UNI_24 (Euler del join).** `χ̃(K_1*K_2) = −χ̃(K_1)χ̃(K_2)`.
+
+Límites registrados honestamente:
+
+1. `dof` cuenta barras esenciales positivas de la filtración por tamaño; en estos
+   testigos coincide con la suma de Betti reducidos positivos, no con un único
+   Betti de grado fijo.
+2. Cada paso de reparación añade **una sola** cara `M`; no añade las caras
+   `M × B` del join completo. Por eso `K ∪ {M}` puede no ser contráctil aunque
+   completar el factor sí lo sea.
+3. `H_UNI_21` se verifica sobre `Q` y en los testigos listados; no se afirma nada
+   sobre torsión.
+4. `H_UNI_23` exige `K` propio; los símplices completos se registran como no
+   aplicables.
+5. `H_UNI_24` exige factores no vacíos; el join con el complejo vacío queda fuera
+   del enunciado.
+
+Estas cuatro leyes viven en el bloque aditivo
+`joins_y_reparacion_secuencial`, que no altera ninguna clave de
+`v0.1.0`–`v0.5.0`.
+
+---
+
+## 12. Determinismo y verificabilidad
 
 El recibo se serializa con JSON canónico (claves ordenadas, sin espacios, ASCII),
 se sella con SHA-256 sobre el cuerpo sin el campo `sha256`, y se verifica en dos
@@ -697,7 +865,7 @@ solo la biblioteca estándar.
 
 ---
 
-## 12. Resumen de magnitudes exactas
+## 13. Resumen de magnitudes exactas
 
 ```
 C_3:  det A = 2,  SNF (1,1,2),  torsión Z/2,  Δ = 1,
@@ -740,6 +908,20 @@ S³:    β̃(K) [0,0,0,0,1,0,0], β̃(K*) [0,1,0,0,0,0,0], χ̃(K) = -1, χ̃(K*
        Reparar una de sus dos caras minimales no faciales: dof 1 -> 2.
 Reparación uniforme: C_3 y tern: esencial (n-2, n-1, ∞) -> finita (n-2, n-1, n),
        dof 1 -> 0, coste 1.
+
+Joins (f-vector, Betti reducidos, Euler reducida):
+C_3*C_3:   f [6,15,18,9,0,0],      β̃ [0,0,0,0,1,0,0],      χ̃ = -1,
+           minimales [7,56],        trayectoria dof [1,2,3].
+C_3*C_4:   f [7,21,34,31,15,3,0],  β̃ 0,                    χ̃ = 0,
+           minimales [7],           trayectoria dof [0,1].
+C_3*tern:  f [7,21,34,30,12,0,0],  β̃ [0,0,0,0,0,1,0,0],    χ̃ = 1,
+           minimales [7,120],       trayectoria dof [1,2,3].
+tern*tern: f [8,28,56,68,48,16,0,0], β̃ [0,0,0,0,0,0,1,0,0], χ̃ = -1,
+           minimales [15,240],      trayectoria dof [1,2,3].
+C_4*C_4:   f [8,28,56,70,56,28,8,1], β̃ 0,                   χ̃ = 0, minimales [].
+C_3^3:     f [9,36,81,108,81,27,0,0,0], β̃ [0,0,0,0,0,0,1,0,0,0], χ̃ = -1,
+           minimales [7,56,448],    trayectoria dof [1,2,3,4].
+Secuencial: C_3 y tern [1,0]; dos_triangulos [1,2,3]; C_3*C_4 [0,1].
 ```
 
 Todas las cantidades son `int` o `Fraction`; ninguna es `float`.

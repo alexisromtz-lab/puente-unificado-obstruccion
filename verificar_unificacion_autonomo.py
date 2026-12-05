@@ -23,6 +23,9 @@ Comprueba, sin importar el paquete:
 9. El bloque ``dualidad_alexander`` (v0.5.0): complejo dual, dualidad
    homologica, biyeccion de facetas, Euler reducida con signo, reparacion
    uniforme y las leyes ``H_UNI_17``-``H_UNI_20``.
+10. El bloque ``joins_y_reparacion_secuencial`` (v0.6.0): algebra de joins,
+    trayectorias de reparacion paso a paso, f-vector dual y Euler del join,
+    con las leyes ``H_UNI_21``-``H_UNI_24``.
 
 No re-deriva las matematicas: eso lo hace ``puente.py --verificar``.  Este
 script prueba integridad, forma y coherencia interna con un unico archivo.
@@ -34,7 +37,7 @@ import os
 import sys
 
 ESQUEMA = "RECIBO_UNIFICADO_CORPUS"
-VERSION = "0.5.0"
+VERSION = "0.6.0"
 INSTANCIAS = ["arbol_abierto", "ciclo_3_frustrado", "ciclo_4_consistente"]
 LENTES = [
     "algebra_fp",
@@ -402,6 +405,90 @@ def verificar(recibo):
                   for r in contraejemplo.get("reparaciones", [])),
           contraejemplo.get("dof_inicial"))
     check("dualidad_todas", dualidad.get("todas") is True)
+
+    joins = recibo.get("joins_y_reparacion_secuencial")
+    check("joins_presente", isinstance(joins, dict), type(joins).__name__)
+    if not isinstance(joins, dict):
+        joins = {}
+    jtestigos = joins.get("testigos", {})
+    jesperados = {
+        "c3_join_c3", "c3_join_c4", "c3_join_ternario",
+        "ternario_join_ternario", "c4_join_c4", "c3_join_c3_join_c3",
+    }
+    check("joins_seis_testigos", set(jtestigos) == jesperados,
+          sorted(jtestigos))
+    jbetti = {
+        "c3_join_c3": [0, 0, 0, 0, 1, 0, 0],
+        "c3_join_c4": [0, 0, 0, 0, 0, 0, 0, 0],
+        "c3_join_ternario": [0, 0, 0, 0, 0, 1, 0, 0],
+        "ternario_join_ternario": [0, 0, 0, 0, 0, 0, 1, 0, 0],
+        "c4_join_c4": [0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "c3_join_c3_join_c3": [0, 0, 0, 0, 0, 0, 1, 0, 0, 0],
+    }
+    for clave in sorted(jesperados):
+        j = jtestigos.get(clave, {})
+        n = j.get("vertices")
+        beta = j.get("betti_reducida", [])
+        estructura = (
+            isinstance(n, int)
+            and len(beta) == n + 1
+            and len(j.get("f_vector", [])) == n
+        )
+        check("%s: join_estructura" % clave, estructura,
+              (n, len(beta), len(j.get("f_vector", []))))
+        if not estructura:
+            continue
+        check("%s: join_betti" % clave, beta == jbetti[clave], beta)
+        check("%s: join_kuneth" % clave,
+              j.get("kuneth") == beta and j.get("kuneth_ok") is True)
+        check("%s: join_minimales" % clave,
+              j.get("minimales_ok") is True
+              and j.get("minimales_no_caras")
+              == j.get("minimales_esperados"))
+        check("%s: join_euler" % clave,
+              j.get("euler_ok") is True
+              and j.get("euler_reducida") == j.get("euler_esperada"))
+        check("%s: join_dof" % clave, j.get("dof_multiplicativo") is True)
+        check("%s: join_se_cumple" % clave, j.get("se_cumple") is True)
+
+    jtrayectorias = joins.get("trayectorias", {})
+    jtray_esperadas = {
+        "ciclo_3_frustrado", "hipergrafo_ternario", "dos_triangulos",
+        "c3_join_c3", "c3_join_c4", "c3_join_ternario",
+        "ternario_join_ternario", "c3_join_c3_join_c3",
+    }
+    check("joins_ocho_trayectorias",
+          set(jtrayectorias) == jtray_esperadas, sorted(jtrayectorias))
+    for clave in sorted(jtray_esperadas):
+        t = jtrayectorias.get(clave, {})
+        trayecto = t.get("trayectoria", [])
+        pasos = t.get("pasos", [])
+        minimos = t.get("minimales", [])
+        check("%s: reparacion_estructura" % clave,
+              len(trayecto) == len(minimos) + 1
+              and len(pasos) == len(minimos)
+              and trayecto[:1] == [t.get("dof_inicial")]
+              and trayecto[-1:] == [t.get("dof_final")],
+              (len(trayecto), len(minimos), len(pasos)))
+        check("%s: reparacion_local" % clave,
+              t.get("se_cumple") is True
+              and all(
+                  p.get("betti_despues") == p.get("betti_predicha")
+                  and p.get("dof_despues") == p.get("dof_predicho")
+                  and p.get("delta_dof")
+                  == p.get("dof_despues") - p.get("dof_antes")
+                  for p in pasos
+              ))
+
+    leyes_joins = joins.get("leyes", {})
+    check("joins_leyes_todas", leyes_joins.get("todas") is True)
+    for nombre in ("H_UNI_21", "H_UNI_22", "H_UNI_23", "H_UNI_24"):
+        ley = leyes_joins.get(nombre, {})
+        check("%s: se_cumple" % nombre, ley.get("se_cumple") is True)
+        check("%s: etiqueta" % nombre, ley.get("nombre") == nombre)
+    check("joins_limites", isinstance(joins.get("limites"), dict)
+          and len(joins.get("limites", {})) == 5)
+    check("joins_todas", joins.get("todas") is True)
 
     consistencia = recibo.get("consistencia", {})
     afirmaciones = consistencia.get("afirmaciones", [])
