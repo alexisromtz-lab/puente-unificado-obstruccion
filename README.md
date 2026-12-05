@@ -1,6 +1,6 @@
 # Puente Unificado de Obstrucciones de Frontera
 
-**v0.10.0** — una misma obstrucción de frontera, vista por seis lentes exactas,
+**v0.11.0** — una misma obstrucción de frontera, vista por seis lentes exactas,
 con sus correcciones de orden superior (copa, Massey y Möbius ternario), su
 geometría (el complejo de consistencia y la torre de la obstrucción), su
 **progresión** (la persistencia exacta de la filtración por tamaño de coalición),
@@ -11,10 +11,13 @@ simplicial, la reparación secuencial y la identidad del `f`-vector dual) y su
 `h`-vector de Stanley–Reisner, la dualidad de Alexander con dos corrimientos,
 la cohomología por coeficientes universales y el `h`-polinomio multiplicativo,
 su **lectura polinómica y discreta**: el ideal de Stanley–Reisner, el criterio
-de Reisner sobre varios cuerpos y el campo de Morse discreto dual, y su
+de Reisner sobre varios cuerpos y el campo de Morse discreto dual, su
 **resolución libre y su categoría**: los Betti bigraduados de Hochster, el
 complejo diferencial de Morse con torsión y la longitud de copa que acota la
-categoría de Lusternik–Schnirelmann.
+categoría de Lusternik–Schnirelmann, y su **profundidad y colapsabilidad**:
+Auslander–Buchsbaum, la dualidad de Terai–Eagon–Reiner, el colapso de Whitehead
+frente a la compresión de Forman–Morse y los coeficientes universales con su
+salto modular.
 
 Este repositorio es una *piedra de Rosetta ejecutable*: no afirma que seis teorías
 "se parezcan", sino que **calcula** un único sistema acoplado canónico y demuestra,
@@ -25,7 +28,7 @@ proyecciones del mismo hecho algebraico.
 - Cero `float`, cero red, cero reloj, cero dependencias externas.
 - Un recibo determinista `RECIBO_UNIFICADO_CORPUS.json` con sello SHA-256
   autorreferente y verificador autónomo independiente.
-- 806 pruebas, `--self-test` con 348 comprobaciones, verificador autónomo con 503.
+- 898 pruebas, `--self-test` con 372 comprobaciones, verificador autónomo con 576.
 
 ---
 
@@ -560,7 +563,84 @@ Las cuatro leyes `H_UNI_37`–`H_UNI_40` viven en el bloque aditivo
 
 ---
 
-## 11. Hipótesis del puente
+## 11. Auslander–Buchsbaum, Terai y colapso (`v0.11.0`)
+
+`v0.10.0` midió la resolución libre. `v0.11.0` extrae la **profundidad** del
+anillo de Stanley–Reisner, la **colapsabilidad** de Whitehead y la relación
+entre homología entera y modular. Trabaja sobre los mismos cinco testigos y
+añade la bola sólida `Δ³` (15 caras no vacías) para el colapso.
+
+**Auslander–Buchsbaum** convierte la profundidad en una resta:
+
+```
+depth(S / I_K) + pdim(S / I_K) = n,
+δ_CM = (dim K + 1) − depth,
+reg_k(k[K]) = max { j − i : β_{i,j} ≠ 0 },
+reg_k(I_K) = reg_k(k[K]) + 1.
+```
+
+La **dualidad de Terai** afirma `pdim(S / I_K) = reg_k(I_{K*})`, y su forma
+**Eagon–Reiner** certifica la equivalencia
+
+```
+δ_CM = 0  ⇔  reg_k(I_{K*}) = n − dim K − 1.
+```
+
+| testigo | `pdim` Q/F₂/F₃ | `depth` Q/F₂/F₃ | `δ_CM` Q/F₂/F₃ | `reg(I_K*)` Q/F₂/F₃ |
+|---|---|---|---|---|
+| `C_3` | 1/1/1 | 2/2/2 | 0/0/0 | 1/1/1 |
+| `∂Δ³` | 1/1/1 | 3/3/3 | 0/0/0 | 1/1/1 |
+| `C_3 * C_3` | 2/2/2 | 4/4/4 | 0/0/0 | 2/2/2 |
+| `RP²` | 3/**4**/3 | 3/**2**/3 | 0/**1**/0 | 3/**4**/3 |
+| `T²` | 5/5/5 | 2/2/2 | 1/1/1 | 5/5/5 |
+
+`RP²` es Cohen–Macaulay sobre `Q` y `F_3` pero no sobre `F_2`; el toro minimal
+no lo es sobre ningún cuerpo. Terai y Eagon–Reiner se cumplen en los quince
+pares (testigo, cuerpo).
+
+El **colapso elemental de Whitehead** elimina un par `τ ⊂ σ` con `σ` faceta y
+`τ = σ \ {v}` contenida en una única faceta. El núcleo irreducible conserva la
+homología y la característica de Euler, y cumple
+
+```
+|K| ≥ |K_core| ≥ Σ_k c_k ≥ Σ_k β_k,
+```
+
+con `c_k` las celdas críticas del campo de Morse canónico de Forman.
+
+| testigo | `|K|` | `|K_core|` | colapsos | `Σc_k` | `Σβ_k` |
+|---|---|---|---|---|
+| `C_3` | 6 | 6 | 0 | 2 | 2 |
+| `∂Δ³` | 14 | 14 | 0 | 2 | 2 |
+| `C_3 * C_3` | 48 | 48 | 0 | 2 | 2 |
+| `RP²` | 31 | 31 | 0 | 3 | 1 |
+| `T²` | 42 | 42 | 0 | 4 | 4 |
+| `Δ³` | 15 | 1 | **7** | 1 | 1 |
+
+La bola colapsa a un vértice; la esfera, `RP²` y el toro son su propio núcleo.
+
+Los **coeficientes universales** dan, para cada primo `p`,
+
+```
+β_k(F_p) = β_k(Q) + #{d ∈ T_k : p|d} + #{d ∈ T_{k−1} : p|d},
+```
+
+certificado para `p = 2` y `p = 3`. El salto modular
+`Δpdim_p = pdim(F_p) − pdim(Q)` es siempre no negativo y solo vale `1` en `RP²`
+con `p = 2`, donde `T_1 = [2]` produce `β_*(F_2) = [1,1,1,0,0,0]` frente a
+`[1,0,0,0,0,0]` sobre `Q` y `F_3`.
+
+Límites registrados: Terai se aplica solo a complejos propios (no al símplex
+completo); para `Δ³` se certifican Auslander–Buchsbaum y `δ_CM`, no el dual. El
+colapso es determinista con el orden declarado y el núcleo puede depender del
+orden en complejos generales, aunque en los testigos es canónico. No se
+construye la resolución minimal completa. Las cuatro leyes `H_UNI_41`–`H_UNI_44`
+viven en el bloque aditivo `auslander_terai_uct_y_colapso`, que no altera
+ninguna clave anterior.
+
+---
+
+## 12. Hipótesis del puente
 
 - **H_UNI_1 (misma familia):** las seis lentes se calculan sobre la misma matriz
   de incidencia y el mismo vector de holonomía.
@@ -658,7 +738,7 @@ el autónomo.
 
 ---
 
-## 12. Grados de libertad
+## 13. Grados de libertad
 
 El sistema tiene `k` variables `x_i` y `k` restricciones. Para `C_3` el sistema es
 cuadrado con `det A = 2`, sin grados de libertad racionales: la solución es única
@@ -671,7 +751,7 @@ reaparece como clase topológica esencial de `K` (`dof_algebraico + dof_topologi
 
 ---
 
-## 13. Uso
+## 14. Uso
 
 ```bash
 # Pruebas
@@ -697,7 +777,7 @@ Dos emisiones consecutivas son **byte a byte idénticas** (`cmp` RC 0).
 
 ---
 
-## 14. Estructura
+## 15. Estructura
 
 ```
 puente.py                          lanzador de la CLI
@@ -719,10 +799,11 @@ src/puente_unificado/
   cohomologia_entera.py  UCT entera, reparacion-Alexander, h-polinomio H_UNI_29-32
   morse_reisner.py    ideal de Stanley-Reisner, Reisner y Morse H_UNI_33-36
   hochster_morse.py   Hochster, Morse diferencial y copa H_UNI_37-40
+  auslander_terai.py  Auslander-Buchsbaum, Terai, colapso y UCT H_UNI_41-44
   recibo.py           construcción y esquema del recibo
   verificador.py      verificación estructural y por recomputo
   cli.py              códigos de salida
-tests/                806 pruebas exactas
+tests/                898 pruebas exactas
 TEORIA_UNIFICADA.md   desarrollo matemático
 ```
 

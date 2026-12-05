@@ -69,15 +69,16 @@ def _mutar(recibo):
     """Devuelve una copia alterada y **re-sellada**: el sello es valido para
     el cuerpo falso, de modo que solo el recomputo matematico lo detecta.
 
-    Se alteran diez capas: una lente primaria de ``v0.1.0``, un testigo del
+    Se alteran once capas: una lente primaria de ``v0.1.0``, un testigo del
     bloque ``orden_superior`` de ``v0.2.0``, la ``torre_obstruccion`` de
     ``v0.3.0``, la ``persistencia_consistencia`` de ``v0.4.0``, la
     ``dualidad_alexander`` de ``v0.5.0``, el bloque
     ``joins_y_reparacion_secuencial`` de ``v0.6.0``, el bloque
     ``torsion_y_h_vector_dual`` de ``v0.7.0``, el bloque
     ``cohomologia_uct_y_h_algebra`` de ``v0.8.0``, el bloque
-    ``stanley_reisner_y_morse`` de ``v0.9.0`` y el bloque
-    ``hochster_morse_complejo_y_ls`` de ``v0.10.0``.  El sello re-hecho es
+    ``stanley_reisner_y_morse`` de ``v0.9.0``, el bloque
+    ``hochster_morse_complejo_y_ls`` de ``v0.10.0`` y el bloque
+    ``auslander_terai_uct_y_colapso`` de ``v0.11.0``.  El sello re-hecho es
     correcto, asi que la unica defensa posible es recalcular las matematicas.
     """
     copia = json.loads(json_canonico(recibo))
@@ -130,16 +131,21 @@ def _mutar(recibo):
     hochster["morse"]["rp2"]["d_cuadrado"] = False
     hochster["copa"]["toro_7"]["campos"]["Q"]["longitud"] = 1
     hochster["leyes"]["H_UNI_37"]["se_cumple"] = False
+    auslander = copia["auslander_terai_uct_y_colapso"]
+    auslander["auslander_terai"]["rp2"]["campos"]["F_2"]["delta_cm"] = 0
+    auslander["colapso"]["disco_3"]["colapsos"] = 0
+    auslander["uct"]["rp2"]["campos"]["F_2"]["salto_pdim"] = 0
+    auslander["leyes"]["H_UNI_41"]["se_cumple"] = False
     return sellar(copia)
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(
         prog="puente.py",
-        description="Puente unificado de obstrucciones de frontera (v0.10.0).",
+        description="Puente unificado de obstrucciones de frontera (v0.11.0).",
     )
     parser.add_argument("--self-test", action="store_true",
-                        help="prueba las seis lentes, la torre, la persistencia, la dualidad, los joins, la homologia entera, Stanley-Reisner/Morse y Hochster/Morse/copa")
+                        help="prueba las seis lentes, la torre, la persistencia, la dualidad, los joins, la homologia entera, Stanley-Reisner/Morse, Hochster/Morse/copa y Auslander-Terai/colapso/UCT")
     parser.add_argument("--generar", nargs="?", const=NOMBRE_POR_DEFECTO,
                         default=None, metavar="RUTA",
                         help="genera el recibo sellado (por defecto %s)"

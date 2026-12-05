@@ -102,7 +102,7 @@ class Base(unittest.TestCase):
 
 class PruebasUtilidades(Base):
     def test_version(self):
-        self.assertEqual(__version__, "0.10.0")
+        self.assertEqual(__version__, "0.11.0")
 
     def test_bits(self):
         self.assertEqual(mr._bits(0), 0)
@@ -462,7 +462,7 @@ class PruebasIntegracion(Base):
         from puente_unificado.recibo import construir_recibo
         recibo = construir_recibo()
         self.assertIn("stanley_reisner_y_morse", recibo)
-        self.assertEqual(recibo["version"], "0.10.0")
+        self.assertEqual(recibo["version"], "0.11.0")
         self.assertTrue(recibo["stanley_reisner_y_morse"]["todas"])
 
     def test_verificador_estructura(self):

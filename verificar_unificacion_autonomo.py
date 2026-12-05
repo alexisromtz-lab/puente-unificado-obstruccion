@@ -44,6 +44,12 @@ Comprueba, sin importar el paquete:
     ``F_3``, complejo diferencial de Morse por V-caminos con homologia
     entera, producto copa y cota de Lusternik-Schnirelmann, con las leyes
     ``H_UNI_37``-``H_UNI_40``.
+15. El bloque ``auslander_terai_uct_y_colapso`` (v0.11.0): Auslander-Buchsbaum
+    con profundidad y deficiencia de Cohen-Macaulay, dualidad de Terai y
+    equivalencia de Eagon-Reiner sobre ``Q``, ``F_2`` y ``F_3``, colapso
+    determinista de Whitehead frente a la compresion de Forman-Morse y
+    coeficientes universales con el salto modular de ``pdim``, con las leyes
+    ``H_UNI_41``-``H_UNI_44``.
 
 No re-deriva las matematicas: eso lo hace ``puente.py --verificar``.  Este
 script prueba integridad, forma y coherencia interna con un unico archivo.
@@ -55,7 +61,7 @@ import os
 import sys
 
 ESQUEMA = "RECIBO_UNIFICADO_CORPUS"
-VERSION = "0.10.0"
+VERSION = "0.11.0"
 INSTANCIAS = ["arbol_abierto", "ciclo_3_frustrado", "ciclo_4_consistente"]
 LENTES = [
     "algebra_fp",
@@ -885,6 +891,167 @@ def verificar(recibo):
     check("hochster_limites", isinstance(hochster.get("limites"), dict)
           and len(hochster.get("limites", {})) == 5)
     check("hochster_todas", hochster.get("todas") is True)
+
+    auslander = recibo.get("auslander_terai_uct_y_colapso")
+    check("auslander_presente", isinstance(auslander, dict),
+          type(auslander).__name__)
+    if not isinstance(auslander, dict):
+        auslander = {}
+    atestigos = {
+        "ciclo_3_frustrado": 3,
+        "esfera_2": 4,
+        "c3_join_c3": 6,
+        "rp2": 6,
+        "toro_7": 7,
+    }
+    apdim = {
+        "ciclo_3_frustrado": {"Q": 1, "F_2": 1, "F_3": 1},
+        "esfera_2": {"Q": 1, "F_2": 1, "F_3": 1},
+        "c3_join_c3": {"Q": 2, "F_2": 2, "F_3": 2},
+        "rp2": {"Q": 3, "F_2": 4, "F_3": 3},
+        "toro_7": {"Q": 5, "F_2": 5, "F_3": 5},
+    }
+    adcm = {
+        "ciclo_3_frustrado": {"Q": 0, "F_2": 0, "F_3": 0},
+        "esfera_2": {"Q": 0, "F_2": 0, "F_3": 0},
+        "c3_join_c3": {"Q": 0, "F_2": 0, "F_3": 0},
+        "rp2": {"Q": 0, "F_2": 1, "F_3": 0},
+        "toro_7": {"Q": 1, "F_2": 1, "F_3": 1},
+    }
+    apdim_dual = {
+        "ciclo_3_frustrado": {"Q": 3, "F_2": 3, "F_3": 3},
+        "esfera_2": {"Q": 4, "F_2": 4, "F_3": 4},
+        "c3_join_c3": {"Q": 5, "F_2": 5, "F_3": 5},
+        "rp2": {"Q": 3, "F_2": 4, "F_3": 3},
+        "toro_7": {"Q": 4, "F_2": 4, "F_3": 4},
+    }
+    areg_dual = {
+        "ciclo_3_frustrado": {"Q": 1, "F_2": 1, "F_3": 1},
+        "esfera_2": {"Q": 1, "F_2": 1, "F_3": 1},
+        "c3_join_c3": {"Q": 2, "F_2": 2, "F_3": 2},
+        "rp2": {"Q": 3, "F_2": 4, "F_3": 3},
+        "toro_7": {"Q": 5, "F_2": 5, "F_3": 5},
+    }
+    acolapso = {
+        "ciclo_3_frustrado": (6, 6, 0, 2, 2),
+        "esfera_2": (14, 14, 0, 2, 2),
+        "c3_join_c3": (48, 48, 0, 2, 2),
+        "rp2": (31, 31, 0, 3, 1),
+        "toro_7": (42, 42, 0, 4, 4),
+        "disco_3": (15, 1, 7, 1, 1),
+    }
+    auct = {
+        "ciclo_3_frustrado": ([1, 1, 0], [1, 1, 0], [1, 1, 0], 0, 0),
+        "esfera_2": ([1, 0, 1, 0], [1, 0, 1, 0], [1, 0, 1, 0], 0, 0),
+        "c3_join_c3": ([1, 0, 0, 1, 0, 0], [1, 0, 0, 1, 0, 0],
+                       [1, 0, 0, 1, 0, 0], 0, 0),
+        "rp2": ([1, 0, 0, 0, 0, 0], [1, 1, 1, 0, 0, 0],
+                [1, 0, 0, 0, 0, 0], 1, 0),
+        "toro_7": ([1, 2, 1, 0, 0, 0, 0], [1, 2, 1, 0, 0, 0, 0],
+                   [1, 2, 1, 0, 0, 0, 0], 0, 0),
+    }
+    for seccion, esperado in (
+            ("auslander_terai", set(atestigos)),
+            ("uct", set(atestigos)),
+            ("colapso", set(acolapso))):
+        datos = auslander.get(seccion, {})
+        check("auslander_%s_testigos" % seccion,
+              set(datos) == esperado, sorted(datos))
+    for clave in sorted(atestigos):
+        n = atestigos[clave]
+        aus = auslander.get("auslander_terai", {}).get(clave, {})
+        campos = aus.get("campos", {})
+        check("%s: auslander_campos" % clave,
+              set(campos) == {"Q", "F_2", "F_3"}
+              and aus.get("vertices") == n
+              and aus.get("aplica_dual") is True
+              and aus.get("se_cumple") is True)
+        check("%s: auslander_buchsbaum" % clave,
+              all(campos.get(etiqueta, {}).get(
+                  "auslander_buchsbaum") is True
+                  and campos[etiqueta].get("pdim", 0)
+                  + campos[etiqueta].get("depth", 0) == n
+                  for etiqueta in ("Q", "F_2", "F_3")))
+        check("%s: auslander_pdim" % clave,
+              all(campos.get(etiqueta, {}).get("pdim") == esperado
+                  for etiqueta, esperado in apdim[clave].items()))
+        check("%s: auslander_delta_cm" % clave,
+              all(campos.get(etiqueta, {}).get("delta_cm") == esperado
+                  for etiqueta, esperado in adcm[clave].items()))
+        check("%s: auslander_terai" % clave,
+              all(campos.get(etiqueta, {}).get("terai") is True
+                  and campos[etiqueta].get("pdim")
+                  == areg_dual[clave][etiqueta]
+                  for etiqueta in ("Q", "F_2", "F_3")))
+        check("%s: auslander_pdim_dual" % clave,
+              all(campos.get(etiqueta, {}).get("pdim_dual") == esperado
+                  for etiqueta, esperado in apdim_dual[clave].items()))
+        check("%s: auslander_eagon_reiner" % clave,
+              all(campos.get(etiqueta, {}).get(
+                  "eagon_reiner") is True
+                  for etiqueta in ("Q", "F_2", "F_3")))
+
+        col = auslander.get("colapso", {}).get(clave, {})
+        caras, nucleo, pasos, morse, betti = acolapso[clave]
+        check("%s: colapso_conteos" % clave,
+              col.get("vertices") == n
+              and col.get("caras") == caras
+              and col.get("nucleo") == nucleo
+              and col.get("colapsos") == pasos
+              and col.get("morse_suma") == morse
+              and col.get("betti_suma") == betti
+              and col.get("cadena") == [caras, nucleo, morse, betti])
+        check("%s: colapso_jerarquia" % clave,
+              col.get("nucleo_irreducible") is True
+              and col.get("conservacion_euler") is True
+              and col.get("homologia_preservada") is True
+              and col.get("cadena_ok") is True
+              and col.get("se_cumple") is True)
+
+        u = auslander.get("uct", {}).get(clave, {})
+        campos_u = u.get("campos", {})
+        bq, b2, b3, s2, s3 = auct[clave]
+        check("%s: uct_betti" % clave,
+              u.get("vertices") == n
+              and u.get("betti_Q") == bq
+              and campos_u.get("F_2", {}).get("betti_F_p") == b2
+              and campos_u.get("F_3", {}).get("betti_F_p") == b3
+              and u.get("se_cumple") is True)
+        check("%s: uct_salto" % clave,
+              campos_u.get("F_2", {}).get("salto_pdim") == s2
+              and campos_u.get("F_3", {}).get("salto_pdim") == s3
+              and all(campo.get("uct_ok") is True
+                      for campo in campos_u.values()))
+
+    check("rp2: auslander_f2_no_cm",
+          auslander.get("auslander_terai", {}).get(
+              "rp2", {}).get("campos", {}).get(
+              "F_2", {}).get("delta_cm") == 1
+          and auslander.get("auslander_terai", {}).get(
+              "rp2", {}).get("campos", {}).get(
+              "Q", {}).get("delta_cm") == 0)
+    check("disco_3: colapso_total",
+          auslander.get("colapso", {}).get(
+              "disco_3", {}).get("colapsos") == 7
+          and auslander.get("colapso", {}).get(
+              "disco_3", {}).get("nucleo") == 1)
+    salto_positivo = {
+        "%s:%s" % (nombre, etiqueta)
+        for nombre, datos in auslander.get("uct", {}).items()
+        for etiqueta, campo in datos.get("campos", {}).items()
+        if campo.get("salto_pdim", 0) > 0
+    }
+    check("uct_salto_solo_rp2_f2", salto_positivo == {"rp2:F_2"},
+          sorted(salto_positivo))
+    aleyes = auslander.get("leyes", {})
+    check("auslander_leyes_todas", aleyes.get("todas") is True)
+    for nombre in ("H_UNI_41", "H_UNI_42", "H_UNI_43", "H_UNI_44"):
+        ley = aleyes.get(nombre, {})
+        check("%s: se_cumple" % nombre, ley.get("se_cumple") is True)
+        check("%s: etiqueta" % nombre, ley.get("nombre") == nombre)
+    check("auslander_limites", isinstance(auslander.get("limites"), dict)
+          and len(auslander.get("limites", {})) == 5)
+    check("auslander_todas", auslander.get("todas") is True)
 
     consistencia = recibo.get("consistencia", {})
     afirmaciones = consistencia.get("afirmaciones", [])

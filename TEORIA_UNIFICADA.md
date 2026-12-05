@@ -1406,7 +1406,175 @@ cuatro leyes se verifican en cinco testigos, con el toro minimal de 7 vértices 
 
 ---
 
-## 16. Determinismo y verificabilidad
+## 16. Auslander–Buchsbaum, Terai, colapso de Whitehead y UCT (`v0.11.0`)
+
+La capa `v0.11.0` cierra el paso de la homología combinatoria a la **profundidad**
+del anillo de Stanley–Reisner, a la **colapsabilidad** de Whitehead y a la
+relación entre homología entera y homología módulo `p`. Trabaja sobre los cinco
+testigos de `v0.10.0` y añade la bola sólida `Δ³` (4 vértices, 15 caras no
+vacías) para el colapso. Todo es `int` puro: cero `float`, cero red, cero reloj.
+
+### 16.1 Teorema 16.1 (Auslander–Buchsbaum y dualidad de Terai)
+
+Sea `S = k[x_1,…,x_n]`, `I_K` el ideal de Stanley–Reisner y `d = dim K`. La
+fórmula de **Auslander–Buchsbaum** para el anillo de Stanley–Reisner es
+
+```
+depth(S / I_K) + pdim(S / I_K) = n,
+```
+
+donde `pdim` es la profundidad proyectiva de `v0.10.0`. Se define la
+**deficiencia de Cohen–Macaulay**
+
+```
+δ_CM = (d + 1) − depth(S / I_K),
+```
+
+de modo que `K` es Cohen–Macaulay sobre `k` si y solo si `δ_CM = 0`. La
+**regularidad** del anillo y del ideal son
+
+```
+reg_k(k[K]) = max { j − i : β_{i,j}(S / I_K) ≠ 0 },
+reg_k(I_K)  = reg_k(k[K]) + 1.
+```
+
+La **dualidad de Terai** afirma
+
+```
+pdim(S / I_K) = reg_k(I_{K*}),
+```
+
+con `K* = { S : [n] \ S ∉ K }` el dual de Alexander. La implementación certifica
+también la forma simétrica `pdim(S / I_{K*}) = reg_k(I_K)`. Las tablas exactas
+por testigo y cuerpo son:
+
+```
+testigo            d  n   pdim Q/F_2/F_3   depth Q/F_2/F_3   δ_CM Q/F_2/F_3
+C_3                1  3   1/1/1             2/2/2             0/0/0
+∂Δ³                2  4   1/1/1             3/3/3             0/0/0
+C_3 * C_3          3  6   2/2/2             4/4/4             0/0/0
+RP²                2  6   3/4/3             3/2/3             0/1/0
+T²                 2  7   5/5/5             2/2/2             1/1/1
+
+testigo            reg_k(K) Q/F_2/F_3   reg_k(I_K) Q/F_2/F_3   pdim(K*) Q/F_2/F_3
+C_3                2/2/2                3/3/3                  3/3/3
+∂Δ³                3/3/3                4/4/4                  4/4/4
+C_3 * C_3          4/4/4                5/5/5                  5/5/5
+RP²                2/3/2                3/4/3                  3/4/3
+T²                 3/3/3                4/4/4                  4/4/4
+```
+
+Terai y su forma simétrica se cumplen en los quince pares (testigo, cuerpo):
+`pdim(K) = reg(I_{K*})` y `pdim(K*) = reg(I_K)`.
+
+### 16.2 Teorema 16.2 (Eagon–Reiner y dependencia del cuerpo)
+
+La forma **Eagon–Reiner** de la dualidad de Terai es la equivalencia exacta
+
+```
+δ_CM(K) = 0  ⇔  reg_k(I_{K*}) = n − d − 1.
+```
+
+El valor `n − d − 1` es el mínimo posible de la regularidad del dual y se
+alcanza exactamente cuando `K` es Cohen–Macaulay. La tabla de la derecha es
+
+```
+testigo    n−d−1   reg(I_{K*}) Q/F_2/F_3   δ_CM=0 ⇔ reg=mínimo
+C_3         1       1/1/1                   sí
+∂Δ³         1       1/1/1                   sí
+C_3 * C_3   2       2/2/2                   sí
+RP²         3       3/4/3                   sí
+T²          4       5/5/5                   sí
+```
+
+`RP²` separa los cuerpos: es Cohen–Macaulay sobre `Q` y `F_3` (`δ_CM = 0`,
+`reg(I_{K*}) = 3`) pero no sobre `F_2` (`δ_CM = 1`, `reg(I_{K*}) = 4`). El toro
+minimal no es Cohen–Macaulay sobre ningún cuerpo (`δ_CM = 1` y
+`reg(I_{K*}) = 5 > 4`). La equivalencia se cumple en los tres cuerpos de los
+cinco testigos.
+
+### 16.3 Teorema 16.3 (colapso de Whitehead y compresión de Forman–Morse)
+
+Un **colapso elemental de Whitehead** elimina un par `τ ⊂ σ` con `σ` faceta y
+`τ = σ \ {v}` una cara de codimensión uno contenida en una única faceta. El
+algoritmo es determinista: recorre las facetas por `(tamaño, máscara)` y los
+vértices en orden creciente. El **núcleo irreducible** `K_core` es el complejo
+que queda cuando no existe ningún par colapsable. Se certifica la conservación
+de la característica de Euler y la cadena de compresión
+
+```
+|K| ≥ |K_core| ≥ Σ_k c_k ≥ Σ_k β_k,
+```
+
+donde `c_k` son las celdas críticas del campo de Morse canónico de Forman
+(`H_UNI_35`/`H_UNI_38`) y `β_k` los Betti ordinarios. Los valores exactos son:
+
+```
+testigo    |K|   |K_core|   colapsos   Σc_k   Σβ_k   Euler
+C_3         6       6          0         2      2      0
+∂Δ³        14      14          0         2      2      2
+C_3 * C_3  48      48          0         2      2      0
+RP²        31      31          0         3      1      1
+T²         42      42          0         4      4      0
+Δ³         15       1          7         1      1      1
+```
+
+La bola sólida `Δ³` colapsa en 7 pasos a un único vértice: `15 → 1`. La esfera,
+`RP²` y el toro no admiten ningún colapso elemental y son su propio núcleo. En
+todos los casos el núcleo es irreducible, la homología se preserva y la cadena
+`|K| ≥ |K_core| ≥ Σc_k ≥ Σβ_k` se cumple.
+
+### 16.4 Teorema 16.4 (coeficientes universales y cierre aditivo)
+
+Si `T_k` es la torsión de `H_k(K; Z)` (los factores de Smith `> 1` de
+`d_{k+1}`), el teorema de coeficientes universales da, para cada primo `p`,
+
+```
+β_k(K; F_p) = β_k(K; Q)
+               + #{ d ∈ T_k     : p | d }
+               + #{ d ∈ T_{k−1} : p | d }.
+```
+
+Se certifica para `p = 2` y `p = 3` en los cinco testigos. Además el **salto
+modular** de la profundidad proyectiva
+
+```
+Δpdim_p = pdim(F_p) − pdim(Q)
+```
+
+es siempre no negativo. En los testigos solo es `1` para `RP²` con `p = 2`,
+donde `T_1 = [2]` crea un sumando de torsión que sobrevive módulo `2`:
+
+```
+testigo    β_* Q / F_2 / F_3                          Δpdim F_2 / F_3
+C_3        [1,1,0] / [1,1,0] / [1,1,0]                0 / 0
+∂Δ³        [1,0,1,0] / [1,0,1,0] / [1,0,1,0]          0 / 0
+C_3 * C_3  [1,0,0,1,0,0] ×3                            0 / 0
+RP²        [1,0,0,0,0,0] / [1,1,1,0,0,0] / [1,0,0,0,0,0]  1 / 0
+T²         [1,2,1,0,0,0,0] ×3                          0 / 0
+```
+
+El bloque `auslander_terai_uct_y_colapso` solo **añade** claves al recibo: no
+reescribe ningún bloque de `v0.1.0`–`v0.10.0`; `auslander_terai` y `uct` cubren
+los cinco testigos propios y `colapso` cubre esos cinco más `Δ³`; no contiene
+`float` ni rutas absolutas. Las cuatro leyes son:
+
+- `H_UNI_41`: Auslander–Buchsbaum, Terai y regularidad;
+- `H_UNI_42`: colapso de Whitehead y jerarquía con Forman–Morse;
+- `H_UNI_43`: coeficientes universales y salto modular de `pdim`;
+- `H_UNI_44`: cierre aditivo y verificación estructural exacta.
+
+Límites registrados: la dualidad de Terai se aplica solo a complejos propios (no
+al símplex completo); para `Δ³` se certifican Auslander–Buchsbaum y `δ_CM`, no el
+dual. El colapso es determinista con el orden declarado y el núcleo irreducible
+puede depender del orden en complejos generales, aunque en los testigos es
+canónico. No se construye la resolución libre minimal completa: `pdim`, `depth`
+y regularidad se calculan a partir de los Betti bigraduados de Hochster. Las
+leyes se verifican en cinco testigos propios y en `Δ³` para el colapso.
+
+---
+
+## 17. Determinismo y verificabilidad
 
 El recibo se serializa con JSON canónico (claves ordenadas, sin espacios, ASCII),
 se sella con SHA-256 sobre el cuerpo sin el campo `sha256`, y se verifica en dos
@@ -1424,7 +1592,7 @@ solo la biblioteca estándar.
 
 ---
 
-## 17. Resumen de magnitudes exactas
+## 18. Resumen de magnitudes exactas
 
 ```
 C_3:  det A = 2,  SNF (1,1,2),  torsión Z/2,  Δ = 1,
@@ -1523,6 +1691,23 @@ RP^2:      Hochster Q/F_3 hasta (3,5,6), F_2 anade (3,6,1),(4,6,1);
 T^2:       Hochster (0,0,1),(1,3,21),(2,4,49),(3,5,42),(4,6,14),(4,7,1),(5,7,2);
            pdim 5/5/5; Morse d_1 [[0,0]], d_2 [[0],[0]]; cup 2/2/2.
            f [7,21,14], dim 2, h [1,4,10,-1], NO-CM en Q/F_2/F_3.
+
+Auslander-Buchsbaum, Terai, colapso y UCT (v0.11.0), por cuerpo Q/F_2/F_3:
+C_3:       pdim 1/1/1; depth 2/2/2; delta_CM 0/0/0; reg(I_K*) 1/1/1;
+           colapso 6->6; Morse 2, Betti 2; UCT [1,1,0] en los tres.
+esfera_2:  pdim 1/1/1; depth 3/3/3; delta_CM 0/0/0; reg(I_K*) 1/1/1;
+           colapso 14->14; Morse 2, Betti 2; UCT [1,0,1,0].
+c3_join_c3: pdim 2/2/2; depth 4/4/4; delta_CM 0/0/0; reg(I_K*) 2/2/2;
+           colapso 48->48; Morse 2, Betti 2; UCT [1,0,0,1,0,0].
+RP^2:      pdim 3/4/3; depth 3/2/3; delta_CM 0/1/0; reg(I_K*) 3/4/3;
+           colapso 31->31; Morse 3, Betti 1;
+           UCT Q [1,0,0,0,0,0], F_2 [1,1,1,0,0,0], F_3 [1,0,0,0,0,0];
+           salto pdim 1 solo en F_2 (T_1 = [2]).
+T^2:       pdim 5/5/5; depth 2/2/2; delta_CM 1/1/1; reg(I_K*) 5/5/5;
+           colapso 42->42; Morse 4, Betti 4; UCT [1,2,1,0,0,0,0].
+Delta^3:   pdim 0/0/0; depth 4/4/4; delta_CM 0/0/0; no propio (sin dual);
+           colapso 15->1 en 7 pasos; Morse 1, Betti 1; Euler 1.
+           Terai y Eagon-Reiner se cumplen en los cinco testigos propios.
 ```
 
 Todas las cantidades son `int` o `Fraction`; ninguna es `float`.

@@ -128,8 +128,8 @@ class PruebasRecibo(unittest.TestCase):
                           "torre_cuatro_testigos", "torre_leyes_todas"):
             self.assertIn(requerido, nombres)
 
-    def test_claves_v010_intactas(self):
-        # v0.10.0 anade ``hochster_morse_complejo_y_ls`` sin tocar lo previo.
+    def test_claves_v011_intactas(self):
+        # v0.11.0 anade ``auslander_terai_uct_y_colapso`` sin tocar lo previo.
         self.assertEqual(
             set(self.recibo),
             {"esquema", "version", "sistema", "instancias",
@@ -138,6 +138,7 @@ class PruebasRecibo(unittest.TestCase):
              "joins_y_reparacion_secuencial", "torsion_y_h_vector_dual",
              "cohomologia_uct_y_h_algebra", "stanley_reisner_y_morse",
              "hochster_morse_complejo_y_ls",
+             "auslander_terai_uct_y_colapso",
              "consistencia", "sha256"},
         )
         c3 = self.recibo["instancias"]["ciclo_3_frustrado"]["lentes"][
@@ -146,7 +147,7 @@ class PruebasRecibo(unittest.TestCase):
         self.assertEqual(c3["invariantes_smith"], [1, 1, 2])
 
     def test_version_diez_cero(self):
-        self.assertEqual(self.recibo["version"], "0.10.0")
+        self.assertEqual(self.recibo["version"], "0.11.0")
 
     def test_bloque_torre_presente(self):
         torre = self.recibo["torre_obstruccion"]

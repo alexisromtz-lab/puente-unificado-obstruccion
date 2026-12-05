@@ -8,7 +8,7 @@ Estructura::
 
     {
       "esquema": "RECIBO_UNIFICADO_CORPUS",
-      "version": "0.10.0",
+      "version": "0.11.0",
       "sistema": {...},
       "instancias": {
          "ciclo_3_frustrado": {"lentes": {...}, "obstruccion": true},
@@ -50,6 +50,10 @@ Estructura::
          "hochster": {...}, "morse": {...}, "copa": {...},
          "leyes": {"H_UNI_37": {...}, ...}
       },
+      "auslander_terai_uct_y_colapso": {
+         "auslander_terai": {...}, "colapso": {...}, "uct": {...},
+         "leyes": {"H_UNI_41": {...}, ...}
+      },
       "consistencia": {"afirmaciones": [...], "todas": true},
       "sha256": "..."
     }
@@ -84,13 +88,19 @@ vectores criticos reducidos ``H_UNI_33``-``H_UNI_36``.  El bloque
 ``hochster_morse_complejo_y_ls`` (v0.10.0) anade la formula de Hochster con
 los Betti bigraduados y la profundidad proyectiva, el complejo diferencial
 de Morse por V-caminos con su homologia entera, la longitud de copa y la
-cota de Lusternik-Schnirelmann ``H_UNI_37``-``H_UNI_40``.
+cota de Lusternik-Schnirelmann ``H_UNI_37``-``H_UNI_40``.  El bloque
+``auslander_terai_uct_y_colapso`` (v0.11.0) anade Auslander-Buchsbaum con
+profundidad y deficiencia de Cohen-Macaulay, la dualidad de Terai y la
+equivalencia de Eagon-Reiner, el colapso determinista de Whitehead frente a
+la compresion de Forman-Morse y los coeficientes universales con el salto
+modular de la profundidad proyectiva ``H_UNI_41``-``H_UNI_44``.
 """
 
 from . import __version__
 from . import algebra_fp, bellman_exacto, cohomologia_stokes, frontera_entera
 from . import (
     alexander,
+    auslander_terai,
     cohomologia_entera,
     complejo_consistencia,
     hochster_morse,
@@ -379,6 +389,8 @@ def construir_recibo():
             morse_reisner.construir_stanley_reisner(),
         "hochster_morse_complejo_y_ls":
             hochster_morse.construir_hochster_morse(),
+        "auslander_terai_uct_y_colapso":
+            auslander_terai.construir_auslander_terai(),
     }
     cuerpo["consistencia"] = _consistencia(instancias)
     return sellar(cuerpo)

@@ -810,6 +810,192 @@ _HM_BETTI = {
     "toro_7": [0, 0, 2, 1, 0, 0, 0, 0],
 }
 
+_AT_TESTIGOS = dict(_HM_TESTIGOS)
+
+_AT_PDIM = {
+    "ciclo_3_frustrado": {"Q": 1, "F_2": 1, "F_3": 1},
+    "esfera_2": {"Q": 1, "F_2": 1, "F_3": 1},
+    "c3_join_c3": {"Q": 2, "F_2": 2, "F_3": 2},
+    "rp2": {"Q": 3, "F_2": 4, "F_3": 3},
+    "toro_7": {"Q": 5, "F_2": 5, "F_3": 5},
+}
+
+_AT_DCM = {
+    "ciclo_3_frustrado": {"Q": 0, "F_2": 0, "F_3": 0},
+    "esfera_2": {"Q": 0, "F_2": 0, "F_3": 0},
+    "c3_join_c3": {"Q": 0, "F_2": 0, "F_3": 0},
+    "rp2": {"Q": 0, "F_2": 1, "F_3": 0},
+    "toro_7": {"Q": 1, "F_2": 1, "F_3": 1},
+}
+
+_AT_PDIM_DUAL = {
+    "ciclo_3_frustrado": {"Q": 3, "F_2": 3, "F_3": 3},
+    "esfera_2": {"Q": 4, "F_2": 4, "F_3": 4},
+    "c3_join_c3": {"Q": 5, "F_2": 5, "F_3": 5},
+    "rp2": {"Q": 3, "F_2": 4, "F_3": 3},
+    "toro_7": {"Q": 4, "F_2": 4, "F_3": 4},
+}
+
+_AT_REG_DUAL = {
+    "ciclo_3_frustrado": {"Q": 1, "F_2": 1, "F_3": 1},
+    "esfera_2": {"Q": 1, "F_2": 1, "F_3": 1},
+    "c3_join_c3": {"Q": 2, "F_2": 2, "F_3": 2},
+    "rp2": {"Q": 3, "F_2": 4, "F_3": 3},
+    "toro_7": {"Q": 5, "F_2": 5, "F_3": 5},
+}
+
+_AT_COLAPSO = {
+    "ciclo_3_frustrado": (6, 6, 0, 2, 2),
+    "esfera_2": (14, 14, 0, 2, 2),
+    "c3_join_c3": (48, 48, 0, 2, 2),
+    "rp2": (31, 31, 0, 3, 1),
+    "toro_7": (42, 42, 0, 4, 4),
+    "disco_3": (15, 1, 7, 1, 1),
+}
+
+_AT_UCT = {
+    "ciclo_3_frustrado": ([1, 1, 0], [1, 1, 0], [1, 1, 0], 0, 0),
+    "esfera_2": ([1, 0, 1, 0], [1, 0, 1, 0], [1, 0, 1, 0], 0, 0),
+    "c3_join_c3": ([1, 0, 0, 1, 0, 0], [1, 0, 0, 1, 0, 0],
+                   [1, 0, 0, 1, 0, 0], 0, 0),
+    "rp2": ([1, 0, 0, 0, 0, 0], [1, 1, 1, 0, 0, 0],
+            [1, 0, 0, 0, 0, 0], 1, 0),
+    "toro_7": ([1, 2, 1, 0, 0, 0, 0], [1, 2, 1, 0, 0, 0, 0],
+               [1, 2, 1, 0, 0, 0, 0], 0, 0),
+}
+
+
+def _estructura_auslander(bloque):
+    """Comprueba las claves del bloque ``auslander_terai_uct_y_colapso``."""
+    if not isinstance(bloque, dict):
+        return [_comprobacion("auslander_presente", False, None)]
+    comprobaciones = [_comprobacion("auslander_presente", True)]
+    testigos = set(_AT_TESTIGOS)
+    colapso_testigos = set(_AT_COLAPSO)
+
+    auslander = bloque.get("auslander_terai", {})
+    colapso = bloque.get("colapso", {})
+    uct = bloque.get("uct", {})
+    for nombre, seccion, esperado in (
+            ("auslander", auslander, testigos),
+            ("uct", uct, testigos),
+            ("colapso", colapso, colapso_testigos)):
+        comprobaciones.append(_comprobacion(
+            "auslander_%s_testigos" % nombre,
+            set(seccion) == esperado, sorted(seccion)))
+
+    for clave in sorted(testigos):
+        n = _AT_TESTIGOS[clave]
+        aus = auslander.get(clave, {})
+        campos = aus.get("campos", {})
+        comprobaciones.append(_comprobacion(
+            "%s: auslander_campos" % clave,
+            set(campos) == {"Q", "F_2", "F_3"}
+            and aus.get("vertices") == n
+            and aus.get("aplica_dual") is True
+            and aus.get("se_cumple") is True))
+        comprobaciones.append(_comprobacion(
+            "%s: auslander_buchsbaum" % clave,
+            all(campos.get(etiqueta, {}).get("auslander_buchsbaum") is True
+                and campos[etiqueta]["pdim"] + campos[etiqueta]["depth"] == n
+                for etiqueta in ("Q", "F_2", "F_3"))))
+        comprobaciones.append(_comprobacion(
+            "%s: auslander_pdim" % clave,
+            all(campos.get(etiqueta, {}).get("pdim") == esperado
+                for etiqueta, esperado in _AT_PDIM[clave].items())))
+        comprobaciones.append(_comprobacion(
+            "%s: auslander_delta_cm" % clave,
+            all(campos.get(etiqueta, {}).get("delta_cm") == esperado
+                for etiqueta, esperado in _AT_DCM[clave].items())))
+        comprobaciones.append(_comprobacion(
+            "%s: auslander_terai" % clave,
+            all(campos.get(etiqueta, {}).get("terai") is True
+                and campos[etiqueta]["pdim"]
+                == _AT_REG_DUAL[clave][etiqueta]
+                for etiqueta in ("Q", "F_2", "F_3"))))
+        comprobaciones.append(_comprobacion(
+            "%s: auslander_dual_pdim" % clave,
+            all(campos.get(etiqueta, {}).get("pdim_dual") == esperado
+                for etiqueta, esperado in _AT_PDIM_DUAL[clave].items())))
+        comprobaciones.append(_comprobacion(
+            "%s: auslander_eagon_reiner" % clave,
+            all(campos.get(etiqueta, {}).get("eagon_reiner") is True
+                for etiqueta in ("Q", "F_2", "F_3"))))
+
+        col = colapso.get(clave, {})
+        caras, nucleo, pasos, morse, betti = _AT_COLAPSO[clave]
+        comprobaciones.append(_comprobacion(
+            "%s: colapso_conteos" % clave,
+            col.get("vertices") == n
+            and col.get("caras") == caras
+            and col.get("nucleo") == nucleo
+            and col.get("colapsos") == pasos
+            and col.get("morse_suma") == morse
+            and col.get("betti_suma") == betti
+            and col.get("cadena") == [caras, nucleo, morse, betti]))
+        comprobaciones.append(_comprobacion(
+            "%s: colapso_jerarquia" % clave,
+            col.get("nucleo_irreducible") is True
+            and col.get("conservacion_euler") is True
+            and col.get("homologia_preservada") is True
+            and col.get("cadena_ok") is True
+            and col.get("se_cumple") is True))
+
+        u = uct.get(clave, {})
+        campos_u = u.get("campos", {})
+        bq, b2, b3, s2, s3 = _AT_UCT[clave]
+        comprobaciones.append(_comprobacion(
+            "%s: uct_betti" % clave,
+            u.get("vertices") == n
+            and u.get("betti_Q") == bq
+            and campos_u.get("F_2", {}).get("betti_F_p") == b2
+            and campos_u.get("F_3", {}).get("betti_F_p") == b3
+            and u.get("se_cumple") is True))
+        comprobaciones.append(_comprobacion(
+            "%s: uct_salto" % clave,
+            campos_u.get("F_2", {}).get("salto_pdim") == s2
+            and campos_u.get("F_3", {}).get("salto_pdim") == s3
+            and all(campo.get("uct_ok") is True
+                    for campo in campos_u.values())))
+
+    comprobaciones.append(_comprobacion(
+        "rp2: auslander_f2_no_cm",
+        auslander.get("rp2", {}).get("campos", {}).get(
+            "F_2", {}).get("delta_cm") == 1
+        and auslander.get("rp2", {}).get("campos", {}).get(
+            "Q", {}).get("delta_cm") == 0))
+    comprobaciones.append(_comprobacion(
+        "disco_3: colapso_total",
+        colapso.get("disco_3", {}).get("colapsos") == 7
+        and colapso.get("disco_3", {}).get("nucleo") == 1))
+    salto_positivo = {
+        "%s:%s" % (nombre, etiqueta)
+        for nombre, datos in uct.items()
+        for etiqueta, campo in datos.get("campos", {}).items()
+        if campo.get("salto_pdim", 0) > 0
+    }
+    comprobaciones.append(_comprobacion(
+        "uct_salto_solo_rp2_f2", salto_positivo == {"rp2:F_2"},
+        sorted(salto_positivo)))
+
+    leyes = bloque.get("leyes", {})
+    comprobaciones.append(_comprobacion(
+        "auslander_leyes_todas", leyes.get("todas") is True))
+    for nombre in ("H_UNI_41", "H_UNI_42", "H_UNI_43", "H_UNI_44"):
+        ley = leyes.get(nombre, {})
+        comprobaciones.append(_comprobacion(
+            "%s_se_cumple" % nombre, ley.get("se_cumple") is True))
+        comprobaciones.append(_comprobacion(
+            "%s_etiqueta" % nombre, ley.get("nombre") == nombre))
+    comprobaciones.append(_comprobacion(
+        "auslander_limites",
+        isinstance(bloque.get("limites"), dict)
+        and len(bloque.get("limites", {})) == 5,
+        sorted(bloque.get("limites", {}))))
+    comprobaciones.append(_comprobacion(
+        "auslander_todas", bloque.get("todas") is True))
+    return comprobaciones
+
 
 def _estructura_stanley_reisner(bloque):
     """Comprueba las claves del bloque ``stanley_reisner_y_morse``."""
@@ -1087,6 +1273,8 @@ def verificar_estructura(recibo):
         _estructura_stanley_reisner(recibo.get("stanley_reisner_y_morse")))
     comprobaciones.extend(
         _estructura_hochster(recibo.get("hochster_morse_complejo_y_ls")))
+    comprobaciones.extend(
+        _estructura_auslander(recibo.get("auslander_terai_uct_y_colapso")))
 
     return {
         "ok": all(c["se_cumple"] for c in comprobaciones),
@@ -1674,6 +1862,64 @@ def self_test():
     for nombre in ("H_UNI_37", "H_UNI_38", "H_UNI_39", "H_UNI_40"):
         check(nombre, hm_leyes[nombre]["se_cumple"])
     check("hm_todas", bloque_hm["todas"])
+
+    # --- Auslander-Buchsbaum, Terai, colapso y UCT (v0.11.0) -------------
+    from . import auslander_terai as at
+
+    for nombre, (n, _, facetas) in at.testigos().items():
+        aus = at.auditar_auslander_terai_duality(facetas, n)
+        check("%s_auslander" % nombre,
+              aus["vertices"] == n
+              and aus["aplica_dual"] is True
+              and aus["se_cumple"] is True
+              and all(campo["pdim"] == _AT_PDIM[nombre][etiqueta]
+                      and campo["delta_cm"] == _AT_DCM[nombre][etiqueta]
+                      and campo["pdim_dual"]
+                      == _AT_PDIM_DUAL[nombre][etiqueta]
+                      and campo["reg_ideal_dual"]
+                      == _AT_REG_DUAL[nombre][etiqueta]
+                      and campo["auslander_buchsbaum"] is True
+                      and campo["terai"] is True
+                      and campo["eagon_reiner"] is True
+                      for etiqueta, campo in aus["campos"].items()))
+        uct = at.auditar_coeficientes_universales(facetas, n)
+        esperado_uct = _AT_UCT[nombre]
+        check("%s_uct" % nombre,
+              uct["betti_Q"] == esperado_uct[0]
+              and uct["campos"]["F_2"]["betti_F_p"] == esperado_uct[1]
+              and uct["campos"]["F_3"]["betti_F_p"] == esperado_uct[2]
+              and uct["campos"]["F_2"]["salto_pdim"] == esperado_uct[3]
+              and uct["campos"]["F_3"]["salto_pdim"] == esperado_uct[4]
+              and uct["se_cumple"] is True)
+
+    for nombre, (n, _, facetas) in at.testigos_colapso().items():
+        col = at.jerarquia_colapso_whitehead_morse(facetas, n)
+        caras, nucleo, pasos, morse, betti = _AT_COLAPSO[nombre]
+        check("%s_colapso" % nombre,
+              col["caras"] == caras
+              and col["nucleo"] == nucleo
+              and col["colapsos"] == pasos
+              and col["morse_suma"] == morse
+              and col["betti_suma"] == betti
+              and col["cadena"] == [caras, nucleo, morse, betti]
+              and col["se_cumple"] is True)
+
+    rp2_aus = at.auditar_auslander_terai_duality(
+        at.testigos()["rp2"][2], at.testigos()["rp2"][0])
+    check("rp2_auslander_f2_no_cm",
+          rp2_aus["campos"]["F_2"]["delta_cm"] == 1
+          and rp2_aus["campos"]["Q"]["delta_cm"] == 0
+          and rp2_aus["campos"]["F_2"]["pdim"] == 4)
+    check("disco_3_colapso_total",
+          at.jerarquia_colapso_whitehead_morse(
+              at._disco_3()[2], at._disco_3()[0])["colapsos"] == 7)
+
+    bloque_at = at.construir_auslander_terai()
+    at_leyes = bloque_at["leyes"]
+    check("at_leyes_todas", at_leyes["todas"])
+    for nombre in ("H_UNI_41", "H_UNI_42", "H_UNI_43", "H_UNI_44"):
+        check(nombre, at_leyes[nombre]["se_cumple"])
+    check("at_todas", bloque_at["todas"])
 
     return {
         "ok": all(c["se_cumple"] for c in comprobaciones),
