@@ -8,7 +8,7 @@ Estructura::
 
     {
       "esquema": "RECIBO_UNIFICADO_CORPUS",
-      "version": "0.8.0",
+      "version": "0.9.0",
       "sistema": {...},
       "instancias": {
          "ciclo_3_frustrado": {"lentes": {...}, "obstruccion": true},
@@ -41,6 +41,11 @@ Estructura::
          "cohomologias": {...}, "conmutatividad": {...},
          "h_algebra": {...}, "leyes": {"H_UNI_29": {...}, ...}
       },
+      "stanley_reisner_y_morse": {
+         "ideales": {...}, "hilbert": {...}, "reisner": {...},
+         "morse": {...}, "dualidad": {...}, "flag": {...},
+         "leyes": {"H_UNI_33": {...}, ...}
+      },
       "consistencia": {"afirmaciones": [...], "todas": true},
       "sha256": "..."
     }
@@ -67,7 +72,11 @@ corrimientos ``H_UNI_25``-``H_UNI_28``.  El bloque
 ``cohomologia_uct_y_h_algebra`` (v0.8.0) anade la conmutatividad entre
 reparar y dualizar, la cohomologia entera por coeficientes universales y el
 algebra multiplicativa del h-polinomio bajo el join, con el cierre de
-coherencia ``H_UNI_29``-``H_UNI_32``.
+coherencia ``H_UNI_29``-``H_UNI_32``.  El bloque ``stanley_reisner_y_morse``
+(v0.9.0) anade el ideal de Stanley-Reisner y la identidad de Hilbert-Poincare,
+el criterio de Reisner sobre tres cuerpos con la clasificacion flag, el campo
+de Morse discreto canonico de Forman y la dualidad Morse-Alexander de los
+vectores criticos reducidos ``H_UNI_33``-``H_UNI_36``.
 """
 
 from . import __version__
@@ -78,6 +87,7 @@ from . import (
     complejo_consistencia,
     joins,
     juegos_kkt,
+    morse_reisner,
     orden_superior,
     persistencia,
     torsion,
@@ -356,6 +366,8 @@ def construir_recibo():
         "torsion_y_h_vector_dual": torsion.construir_torsion(),
         "cohomologia_uct_y_h_algebra":
             cohomologia_entera.construir_cohomologia(),
+        "stanley_reisner_y_morse":
+            morse_reisner.construir_stanley_reisner(),
     }
     cuerpo["consistencia"] = _consistencia(instancias)
     return sellar(cuerpo)

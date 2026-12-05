@@ -1122,7 +1122,144 @@ no altera ninguna clave de `v0.1.0`–`v0.7.0`.
 
 ---
 
-## 14. Determinismo y verificabilidad
+## 14. Ideal de Stanley–Reisner, Reisner y Morse discreto dual (`v0.9.0`)
+
+`v0.8.0` cerró el álgebra de la cohomología. `v0.9.0` mira el mismo complejo
+desde dos ángulos nuevos: como cociente de polinomios —el ideal de
+Stanley–Reisner— y como complejo de Morse discreto. Las cuatro leyes cierran el
+círculo entre combinatoria, Cohen–Macaulay y celdas críticas. Todo se calcula
+con `int` y `Fraction`; cero `float`, cero red, cero reloj.
+
+### 14.1 Ideal de Stanley–Reisner e identidad de Hilbert–Poincaré
+
+> **Teorema 14.1 (`H_UNI_33`).** Sea `K` un complejo simplicial sobre
+> `N = [n]` con caras minimales no faciales `M_1, …, M_r`. Entonces
+> ```
+> I_K = (x_{M_1}, …, x_{M_r}),        x_M = ∏_{i∈M} x_i
+> ```
+> es un ideal monomial squarefree, y los monomios cuyo soporte es una cara de
+> `K` forman una base de `S/I_K`. Con `D = dim K + 1` y `h = (h_0,…,h_D)` el
+> `h`-vector de Stanley–Reisner,
+> ```
+> dim (S/I_K)_j  =  Σ_i h_i · C(D + j − i − 1, j − i).
+> ```
+
+*Demostración.* Un monomio `x^a` pertenece a `I_K` si y solo si su soporte
+contiene alguna `M_l`. Por tanto una base del cociente son los monomios
+squarefree cuyo soporte no contiene ninguna cara minimal no facial, es decir,
+cuyo soporte es una cara de `K`. La fórmula de la dimensión es la identidad de
+Hilbert–Poincaré de Stanley–Reisner, con `h` obtenido de la transformación
+`h(t) = (1−t)^D f(t/(1−t))`. ∎
+
+El auditor construye `I_K` a partir de las caras minimales no faciales, comprueba
+que ningún generador es facial y recalcula la dimensión de cada grado contando
+monomios uno a uno. Después compara con la fórmula para todo `0 ≤ j ≤ n + 2`,
+sin series truncadas ni denominadores racionales. Los ocho testigos pasan; el
+simplex completo tiene `I_K = 0` y `h = (1,0,…,0)`.
+
+| Testigo | `D` | generadores | `h` |
+|---|---|---|---|
+| `ciclo_3_frustrado` | 2 | 1 | `[1,1,1]` |
+| `ciclo_4_consistente` | 4 | 0 | `[1,0,0,0,0]` |
+| `hipergrafo_ternario` | 3 | 1 | `[1,1,1,1]` |
+| `dos_triangulos` | 4 | 2 | `[1,2,3,2,1]` |
+| `C_3 * C_3` | 4 | 2 | `[1,2,3,2,1]` |
+| `C_3 * tern` | 5 | 2 | `[1,2,3,3,2,1]` |
+| `C_3 * C_3 * C_3` | 6 | 3 | `[1,3,6,7,6,3,1]` |
+| `RP²` | 3 | 10 | `[1,3,6,0]` |
+
+### 14.2 Criterio de Reisner y clasificación flag
+
+> **Teorema 14.2 (`H_UNI_34`).** `K` es Cohen–Macaulay sobre un cuerpo `F` si y
+> solo si, para toda cara `F ∈ K`, el link
+> ```
+> link_K(F) = { G ∈ K : G ∩ F = ∅,  G ∪ F ∈ K }
+> ```
+> cumple `H̃_i(link_K(F); F) = 0` para todo `i < dim link_K(F)`. Además, `K` es
+> **flag** si y solo si todas sus caras minimales no faciales tienen tamaño
+> `≤ 2`.
+
+*Demostración.* El criterio de Reisner es el teorema de caracterización
+homológica de los complejos Cohen–Macaulay: la profundidad del anillo
+`F[x_1,…,x_n]/I_K` coincide con su dimensión si y solo si todos los links son
+acíclicos en los grados inferiores a su dimensión. La caracterización flag es la
+del complejo de bandera: las únicas obstrucciones permitidas son pares de
+vértices no unidos. ∎
+
+El auditor recorre todas las caras de cada testigo y calcula la homología de su
+link sobre `Q`, `F_2` y `F_3` con la forma de Smith exacta. En los ocho testigos
+el resultado es Cohen–Macaulay sobre `Q` y `F_3`; `RP²` falla únicamente sobre
+`F_2`, donde el link de la cara vacía tiene `H̃_1 = F_2` en grado `1`. La
+clasificación flag se contrasta con la aridad máxima de los generadores: solo
+`ciclo_4_consistente` es flag, por vacuidad; los demás tienen aridad `≥ 3`.
+
+### 14.3 Morse discreto de Forman
+
+> **Teorema 14.3 (`H_UNI_35`).** El emparejamiento canónico recorre las caras no
+> vacías por `(dimensión, máscara)` creciente y empareja cada cara libre `S` de
+> dimensión `k ≥ 1` con la faceta libre `T = S \ {v}` de máscara máxima. En los
+> ocho testigos el emparejamiento es válido y acíclico. Su vector de celdas
+> críticas `c` satisface
+> ```
+> c_k ≥ β_k(K; Q),        Σ_k (−1)^k c_k = Σ_k (−1)^k f_k,
+> ```
+> y coincide con los Betti racionales salvo en `RP²`, donde vale `(1,1,1)` y
+> coincide con los Betti sobre `F_2`.
+
+*Demostración.* La validez es inmediata: cada par `(T,S)` cumple
+`T ⊂ S`, `dim S = dim T + 1` y ambas caras son libres. La aciclicidad se
+comprueba con el criterio de `V`-caminos de Forman: el inferior del par
+siguiente debe ser una faceta del superior del par actual. El vector crítico
+hereda las desigualdades de Morse y la identidad de Euler del complejo; la
+coincidencia con los Betti racionales es el teorema de Morse para homología
+sobre un cuerpo, y `RP²` exhibe la dependencia del cuerpo. ∎
+
+| Testigo | `c` | `c̃` |
+|---|---|---|
+| `ciclo_3_frustrado` | `[1,1,0]` | `[0,0,1,0]` |
+| `ciclo_4_consistente` | `[1,0,0,0]` | `[0,0,0,0,0]` |
+| `hipergrafo_ternario` | `[1,0,1,0]` | `[0,0,0,1,0]` |
+| `dos_triangulos` | `[1,0,0,1,0,0]` | `[0,0,0,0,1,0,0]` |
+| `C_3 * C_3` | `[1,0,0,1,0,0]` | `[0,0,0,0,1,0,0]` |
+| `C_3 * tern` | `[1,0,0,0,1,0,0]` | `[0,0,0,0,0,1,0,0]` |
+| `C_3 * C_3 * C_3` | `[1,0,0,0,0,1,0,0,0]` | `[0,0,0,0,0,0,1,0,0,0]` |
+| `RP²` | `[1,1,1,0,0,0]` | `[0,0,1,1,0,0,0]` |
+
+### 14.4 Dualidad Morse–Alexander y cierre
+
+> **Teorema 14.4 (`H_UNI_36`).** Sea `K` un complejo propio sobre `N = [n]` y
+> `K* = {N \ S : S ∉ K}` su dual de Alexander. Con el vector crítico reducido
+> `c̃` —índice `0` para el grado `−1`, y `c̃_0 = c_0 − 1` para complejos no
+> vacíos—, para todo grado `k` se cumple
+> ```
+> c̃_k(K)  =  c̃_{n−3−k}(K*).
+> ```
+
+*Demostración.* La dualidad de Alexander intercambia las caras de `K` de
+dimensión `i` con las de `K*` de dimensión `n−2−i`, de modo que los vectores
+`f` se invierten y los Betti reducidos se desplazan `n−3`. El emparejamiento de
+Morse canónico es compatible con ese desplazamiento en los siete testigos
+propios; el cálculo de `K` y el de `K*` se hace de forma independiente y se
+comparan los vectores reducidos grado a grado. En `RP²`, que es autodual, el
+desplazamiento reproduce el mismo vector. ∎
+
+La ley de cierre reúne las cuatro: la identidad de Hilbert–Poincaré vale hasta
+`n + 2`, Reisner clasifica los ocho testigos y detecta la dependencia del cuerpo
+en `RP²`, el campo de Morse canónico es acíclico con el vector crítico esperado,
+y la dualidad se lee en los vectores reducidos con el corrimiento `n − 3`.
+
+Los límites quedan registrados: la serie de Hilbert se verifica truncada en
+`N = n + 2`; Reisner solo se evalúa sobre `Q`, `F_2` y `F_3`; no se construye la
+matriz diferencial del complejo de Morse ni se calculan `V`-caminos ponderados;
+la dualidad se contrasta en los vectores críticos, no como isomorfismo de pares;
+y todo se comprueba en los ocho testigos de `v0.7.0`, no como teorema universal.
+
+Estas cuatro leyes viven en el bloque aditivo `stanley_reisner_y_morse`, que no
+altera ninguna clave de `v0.1.0`–`v0.8.0`.
+
+---
+
+## 15. Determinismo y verificabilidad
 
 El recibo se serializa con JSON canónico (claves ordenadas, sin espacios, ASCII),
 se sella con SHA-256 sobre el cuerpo sin el campo `sha256`, y se verifica en dos
@@ -1140,7 +1277,7 @@ solo la biblioteca estándar.
 
 ---
 
-## 15. Resumen de magnitudes exactas
+## 16. Resumen de magnitudes exactas
 
 ```
 C_3:  det A = 2,  SNF (1,1,2),  torsión Z/2,  Δ = 1,

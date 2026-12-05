@@ -69,13 +69,14 @@ def _mutar(recibo):
     """Devuelve una copia alterada y **re-sellada**: el sello es valido para
     el cuerpo falso, de modo que solo el recomputo matematico lo detecta.
 
-    Se alteran ocho capas: una lente primaria de ``v0.1.0``, un testigo del
+    Se alteran nueve capas: una lente primaria de ``v0.1.0``, un testigo del
     bloque ``orden_superior`` de ``v0.2.0``, la ``torre_obstruccion`` de
     ``v0.3.0``, la ``persistencia_consistencia`` de ``v0.4.0``, la
     ``dualidad_alexander`` de ``v0.5.0``, el bloque
     ``joins_y_reparacion_secuencial`` de ``v0.6.0``, el bloque
-    ``torsion_y_h_vector_dual`` de ``v0.7.0`` y el bloque
-    ``cohomologia_uct_y_h_algebra`` de ``v0.8.0``.  El sello re-hecho es
+    ``torsion_y_h_vector_dual`` de ``v0.7.0``, el bloque
+    ``cohomologia_uct_y_h_algebra`` de ``v0.8.0`` y el bloque
+    ``stanley_reisner_y_morse`` de ``v0.9.0``.  El sello re-hecho es
     correcto, asi que la unica defensa posible es recalcular las matematicas.
     """
     copia = json.loads(json_canonico(recibo))
@@ -117,16 +118,22 @@ def _mutar(recibo):
     cohomologia["h_algebra"]["productos"]["c3_join_c3"][
         "multiplicativo"] = False
     cohomologia["leyes"]["H_UNI_30"]["se_cumple"] = False
+    stanley = copia["stanley_reisner_y_morse"]
+    stanley["hilbert"]["ciclo_3_frustrado"]["identidad_ok"] = False
+    stanley["reisner"]["rp2"]["cm_F2"] = True
+    stanley["morse"]["c3_join_c3"]["vector_critico"][3] = 2
+    stanley["dualidad"]["rp2"]["se_cumple"] = False
+    stanley["leyes"]["H_UNI_34"]["se_cumple"] = False
     return sellar(copia)
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(
         prog="puente.py",
-        description="Puente unificado de obstrucciones de frontera (v0.8.0).",
+        description="Puente unificado de obstrucciones de frontera (v0.9.0).",
     )
     parser.add_argument("--self-test", action="store_true",
-                        help="prueba las seis lentes, la torre, la persistencia, la dualidad, los joins y la homologia entera")
+                        help="prueba las seis lentes, la torre, la persistencia, la dualidad, los joins, la homologia entera y Stanley-Reisner/Morse")
     parser.add_argument("--generar", nargs="?", const=NOMBRE_POR_DEFECTO,
                         default=None, metavar="RUTA",
                         help="genera el recibo sellado (por defecto %s)"

@@ -737,6 +737,150 @@ def _estructura_cohomologia(bloque):
     return comprobaciones
 
 
+_SR_TESTIGOS = {
+    "ciclo_3_frustrado": 3,
+    "ciclo_4_consistente": 4,
+    "hipergrafo_ternario": 4,
+    "dos_triangulos": 6,
+    "c3_join_c3": 6,
+    "c3_join_ternario": 7,
+    "c3_join_c3_join_c3": 9,
+    "rp2": 6,
+}
+
+_SR_FLAG = {
+    "ciclo_3_frustrado": False,
+    "ciclo_4_consistente": True,
+    "hipergrafo_ternario": False,
+    "dos_triangulos": False,
+    "c3_join_c3": False,
+    "c3_join_ternario": False,
+    "c3_join_c3_join_c3": False,
+    "rp2": False,
+}
+
+_SR_CRITICO = {
+    "ciclo_3_frustrado": [1, 1, 0],
+    "ciclo_4_consistente": [1, 0, 0, 0],
+    "hipergrafo_ternario": [1, 0, 1, 0],
+    "dos_triangulos": [1, 0, 0, 1, 0, 0],
+    "c3_join_c3": [1, 0, 0, 1, 0, 0],
+    "c3_join_ternario": [1, 0, 0, 0, 1, 0, 0],
+    "c3_join_c3_join_c3": [1, 0, 0, 0, 0, 1, 0, 0, 0],
+    "rp2": [1, 1, 1, 0, 0, 0],
+}
+
+
+def _estructura_stanley_reisner(bloque):
+    """Comprueba las claves del bloque ``stanley_reisner_y_morse``."""
+    if not isinstance(bloque, dict):
+        return [_comprobacion("stanley_reisner_presente", False, None)]
+    comprobaciones = [_comprobacion("stanley_reisner_presente", True)]
+    testigos = set(_SR_TESTIGOS)
+
+    ideales = bloque.get("ideales", {})
+    hilbert = bloque.get("hilbert", {})
+    reisner = bloque.get("reisner", {})
+    morse = bloque.get("morse", {})
+    dualidad = bloque.get("dualidad", {})
+    flag = bloque.get("flag", {})
+    for nombre, seccion in (
+            ("ideales", ideales), ("hilbert", hilbert),
+            ("reisner", reisner), ("morse", morse),
+            ("dualidad", dualidad), ("flag", flag)):
+        comprobaciones.append(_comprobacion(
+            "stanley_reisner_%s_ocho" % nombre,
+            set(seccion) == testigos, sorted(seccion)))
+
+    for clave in sorted(testigos):
+        n = _SR_TESTIGOS[clave]
+        ideal = ideales.get(clave, {})
+        comprobaciones.append(_comprobacion(
+            "%s: ideal_minimal" % clave,
+            ideal.get("vertices") == n
+            and ideal.get("minimales_ok") is True
+            and ideal.get("aridad_maxima")
+            == max(ideal.get("tamanos", [0]), default=0)))
+        comprobaciones.append(_comprobacion(
+            "%s: ideal_flag" % clave,
+            ideal.get("es_flag") == _SR_FLAG[clave]
+            and flag.get(clave, {}).get("es_flag") == _SR_FLAG[clave]))
+
+        hil = hilbert.get(clave, {})
+        comprobaciones.append(_comprobacion(
+            "%s: hilbert_poincare" % clave,
+            hil.get("vertices") == n
+            and hil.get("N") == n + 2
+            and len(hil.get("grados", [])) == n + 3
+            and hil.get("identidad_ok") is True
+            and hil.get("h_ok") is True
+            and hil.get("se_cumple") is True))
+
+        rei = reisner.get(clave, {})
+        comprobaciones.append(_comprobacion(
+            "%s: reisner_cuerpos" % clave,
+            rei.get("cm_Q") is True
+            and rei.get("cm_F3") is True
+            and rei.get("cm_F2") is (clave != "rp2")
+            and rei.get("dependiente_del_cuerpo") is (clave == "rp2")
+            and rei.get("se_cumple") is True))
+        if clave == "rp2":
+            fallo = rei.get("primer_fallo") or {}
+            comprobaciones.append(_comprobacion(
+                "rp2: fallo_F2",
+                fallo.get("campo") == "F_2"
+                and fallo.get("betti") == 1
+                and fallo.get("grado") == 1))
+
+        mor = morse.get(clave, {})
+        comprobaciones.append(_comprobacion(
+            "%s: morse_valido" % clave,
+            mor.get("emparejamiento_valido") is True
+            and mor.get("aciclico") is True
+            and mor.get("morse_ok") is True
+            and mor.get("se_cumple") is True))
+        comprobaciones.append(_comprobacion(
+            "%s: morse_vector_critico" % clave,
+            mor.get("vector_critico") == _SR_CRITICO[clave],
+            mor.get("vector_critico")))
+        comprobaciones.append(_comprobacion(
+            "%s: morse_campo" % clave,
+            mor.get("coincide_Q") is (clave != "rp2")
+            and mor.get("coincide_F2") is True,
+            (mor.get("coincide_Q"), mor.get("coincide_F2"))))
+
+        dua = dualidad.get(clave, {})
+        comprobaciones.append(_comprobacion(
+            "%s: dualidad_morse_alexander" % clave,
+            dua.get("aplica") is (clave != "ciclo_4_consistente")
+            and dua.get("se_cumple") is True
+            and (not dua.get("aplica")
+                 or len(dua.get("vector_K", [])) == n + 1)))
+        if dua.get("aplica"):
+            comprobaciones.append(_comprobacion(
+                "%s: dualidad_grados" % clave,
+                all(g.get("se_cumple") is True
+                    for g in dua.get("grados", []))))
+
+    leyes = bloque.get("leyes", {})
+    comprobaciones.append(_comprobacion(
+        "stanley_reisner_leyes_todas", leyes.get("todas") is True))
+    for nombre in ("H_UNI_33", "H_UNI_34", "H_UNI_35", "H_UNI_36"):
+        ley = leyes.get(nombre, {})
+        comprobaciones.append(_comprobacion(
+            "%s_se_cumple" % nombre, ley.get("se_cumple") is True))
+        comprobaciones.append(_comprobacion(
+            "%s_etiqueta" % nombre, ley.get("nombre") == nombre))
+    comprobaciones.append(_comprobacion(
+        "stanley_reisner_limites",
+        isinstance(bloque.get("limites"), dict)
+        and len(bloque.get("limites", {})) == 5,
+        sorted(bloque.get("limites", {}))))
+    comprobaciones.append(_comprobacion(
+        "stanley_reisner_todas", bloque.get("todas") is True))
+    return comprobaciones
+
+
 def verificar_estructura(recibo):
     comprobaciones = []
     comprobaciones.append(_comprobacion(
@@ -803,6 +947,8 @@ def verificar_estructura(recibo):
         _estructura_torsion(recibo.get("torsion_y_h_vector_dual")))
     comprobaciones.extend(
         _estructura_cohomologia(recibo.get("cohomologia_uct_y_h_algebra")))
+    comprobaciones.extend(
+        _estructura_stanley_reisner(recibo.get("stanley_reisner_y_morse")))
 
     return {
         "ok": all(c["se_cumple"] for c in comprobaciones),
@@ -1304,6 +1450,44 @@ def self_test():
           bloque_cohomologia["h_algebra"]["unidad_join"]["iguales"])
     check("cohomologia_h_multiplicativo",
           bloque_cohomologia["h_algebra"]["productos_ok"])
+
+    # --- Stanley-Reisner, Reisner y Morse (v0.9.0) -----------------------
+    from . import morse_reisner as mr
+
+    complejos_sr = ts._complejos_torsion()
+    check("sr_ocho_testigos", set(complejos_sr) == set(_SR_TESTIGOS))
+    for nombre, (n, caras) in complejos_sr.items():
+        hil = mr.auditar_hilbert(n, caras)
+        check("%s_hilbert" % nombre,
+              hil["N"] == n + 2
+              and hil["identidad_ok"] is True
+              and hil["h_ok"] is True
+              and hil["se_cumple"] is True)
+        rei = mr.auditar_reisner(n, caras)
+        check("%s_reisner_Q" % nombre, rei["cm_Q"] is True)
+        check("%s_reisner_F3" % nombre, rei["cm_F3"] is True)
+        check("%s_reisner_F2" % nombre,
+              rei["cm_F2"] is (nombre != "rp2"))
+        check("%s_flag" % nombre,
+              mr.auditar_flag(n, caras)["es_flag"] is _SR_FLAG[nombre])
+        mor = mr.morse_discreto_forman(caras, n)
+        check("%s_morse_valido" % nombre,
+              mor["emparejamiento_valido"] is True
+              and mor["aciclico"] is True
+              and mor["morse_ok"] is True)
+        check("%s_morse_critico" % nombre,
+              mor["vector_critico"] == _SR_CRITICO[nombre])
+        dua = mr.auditar_dualidad_morse_alexander(nombre, n, caras)
+        check("%s_morse_alexander" % nombre, dua["se_cumple"] is True)
+        check("%s_morse_autodual" % nombre,
+              dua.get("autodual", False) == (nombre == "rp2"))
+
+    bloque_sr = mr.construir_stanley_reisner()
+    sr_leyes = bloque_sr["leyes"]
+    check("sr_leyes_todas", sr_leyes["todas"])
+    for nombre in ("H_UNI_33", "H_UNI_34", "H_UNI_35", "H_UNI_36"):
+        check(nombre, sr_leyes[nombre]["se_cumple"])
+    check("sr_todas", bloque_sr["todas"])
 
     return {
         "ok": all(c["se_cumple"] for c in comprobaciones),

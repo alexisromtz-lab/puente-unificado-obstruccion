@@ -34,6 +34,11 @@ Comprueba, sin importar el paquete:
     reparar y dualizar, cohomologia entera por coeficientes universales y
     algebra multiplicativa del h-polinomio bajo el join, con las leyes
     ``H_UNI_29``-``H_UNI_32``.
+13. El bloque ``stanley_reisner_y_morse`` (v0.9.0): ideal de Stanley-Reisner
+    e identidad de Hilbert-Poincare, criterio de Reisner sobre ``Q``, ``F_2``
+    y ``F_3`` con la clasificacion flag, campo de Morse discreto canonico y
+    dualidad Morse-Alexander de los vectores criticos, con las leyes
+    ``H_UNI_33``-``H_UNI_36``.
 
 No re-deriva las matematicas: eso lo hace ``puente.py --verificar``.  Este
 script prueba integridad, forma y coherencia interna con un unico archivo.
@@ -45,7 +50,7 @@ import os
 import sys
 
 ESQUEMA = "RECIBO_UNIFICADO_CORPUS"
-VERSION = "0.8.0"
+VERSION = "0.9.0"
 INSTANCIAS = ["arbol_abierto", "ciclo_3_frustrado", "ciclo_4_consistente"]
 LENTES = [
     "algebra_fp",
@@ -690,6 +695,87 @@ def verificar(recibo):
     check("cohomologia_limites", isinstance(cohomologia.get("limites"), dict)
           and len(cohomologia.get("limites", {})) == 5)
     check("cohomologia_todas", cohomologia.get("todas") is True)
+
+    stanley = recibo.get("stanley_reisner_y_morse")
+    check("stanley_reisner_presente", isinstance(stanley, dict),
+          type(stanley).__name__)
+    if not isinstance(stanley, dict):
+        stanley = {}
+    svertices = {
+        "ciclo_3_frustrado": 3,
+        "ciclo_4_consistente": 4,
+        "hipergrafo_ternario": 4,
+        "dos_triangulos": 6,
+        "c3_join_c3": 6,
+        "c3_join_ternario": 7,
+        "c3_join_c3_join_c3": 9,
+        "rp2": 6,
+    }
+    sflag = {
+        "ciclo_3_frustrado": False,
+        "ciclo_4_consistente": True,
+        "hipergrafo_ternario": False,
+        "dos_triangulos": False,
+        "c3_join_c3": False,
+        "c3_join_ternario": False,
+        "c3_join_c3_join_c3": False,
+        "rp2": False,
+    }
+    scrito = {
+        "ciclo_3_frustrado": [1, 1, 0],
+        "ciclo_4_consistente": [1, 0, 0, 0],
+        "hipergrafo_ternario": [1, 0, 1, 0],
+        "dos_triangulos": [1, 0, 0, 1, 0, 0],
+        "c3_join_c3": [1, 0, 0, 1, 0, 0],
+        "c3_join_ternario": [1, 0, 0, 0, 1, 0, 0],
+        "c3_join_c3_join_c3": [1, 0, 0, 0, 0, 1, 0, 0, 0],
+        "rp2": [1, 1, 1, 0, 0, 0],
+    }
+    for seccion in ("ideales", "hilbert", "reisner", "morse",
+                    "dualidad", "flag"):
+        datos = stanley.get(seccion, {})
+        check("stanley_%s_ocho" % seccion, set(datos) == tesperados,
+              sorted(datos))
+    for clave in sorted(tesperados):
+        n = svertices[clave]
+        ideal = stanley.get("ideales", {}).get(clave, {})
+        check("%s: stanley_ideal" % clave,
+              ideal.get("vertices") == n
+              and ideal.get("minimales_ok") is True
+              and ideal.get("es_flag") == sflag[clave])
+        hil = stanley.get("hilbert", {}).get(clave, {})
+        check("%s: stanley_hilbert" % clave,
+              hil.get("N") == n + 2
+              and len(hil.get("grados", [])) == n + 3
+              and hil.get("identidad_ok") is True
+              and hil.get("h_ok") is True
+              and hil.get("se_cumple") is True)
+        rei = stanley.get("reisner", {}).get(clave, {})
+        check("%s: stanley_reisner" % clave,
+              rei.get("cm_Q") is True
+              and rei.get("cm_F3") is True
+              and rei.get("cm_F2") is (clave != "rp2")
+              and rei.get("dependiente_del_cuerpo") is (clave == "rp2")
+              and rei.get("se_cumple") is True)
+        mor = stanley.get("morse", {}).get(clave, {})
+        check("%s: stanley_morse" % clave,
+              mor.get("emparejamiento_valido") is True
+              and mor.get("aciclico") is True
+              and mor.get("morse_ok") is True
+              and mor.get("vector_critico") == scrito[clave])
+        dua = stanley.get("dualidad", {}).get(clave, {})
+        check("%s: stanley_morse_alexander" % clave,
+              dua.get("aplica") is (clave != "ciclo_4_consistente")
+              and dua.get("se_cumple") is True)
+    slejes = stanley.get("leyes", {})
+    check("stanley_leyes_todas", slejes.get("todas") is True)
+    for nombre in ("H_UNI_33", "H_UNI_34", "H_UNI_35", "H_UNI_36"):
+        ley = slejes.get(nombre, {})
+        check("%s: se_cumple" % nombre, ley.get("se_cumple") is True)
+        check("%s: etiqueta" % nombre, ley.get("nombre") == nombre)
+    check("stanley_limites", isinstance(stanley.get("limites"), dict)
+          and len(stanley.get("limites", {})) == 5)
+    check("stanley_todas", stanley.get("todas") is True)
 
     consistencia = recibo.get("consistencia", {})
     afirmaciones = consistencia.get("afirmaciones", [])

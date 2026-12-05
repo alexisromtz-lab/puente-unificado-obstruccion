@@ -1,6 +1,6 @@
 # Puente Unificado de Obstrucciones de Frontera
 
-**v0.8.0** — una misma obstrucción de frontera, vista por seis lentes exactas,
+**v0.9.0** — una misma obstrucción de frontera, vista por seis lentes exactas,
 con sus correcciones de orden superior (copa, Massey y Möbius ternario), su
 geometría (el complejo de consistencia y la torre de la obstrucción), su
 **progresión** (la persistencia exacta de la filtración por tamaño de coalición),
@@ -9,7 +9,9 @@ estabilidad de la reparación), su **álgebra de composición** (el join
 simplicial, la reparación secuencial y la identidad del `f`-vector dual) y su
 **estructura entera**: la homología con torsión vía la forma de Smith, el
 `h`-vector de Stanley–Reisner, la dualidad de Alexander con dos corrimientos,
-la cohomología por coeficientes universales y el `h`-polinomio multiplicativo.
+la cohomología por coeficientes universales y el `h`-polinomio multiplicativo,
+y su **lectura polinómica y discreta**: el ideal de Stanley–Reisner, el criterio
+de Reisner sobre varios cuerpos y el campo de Morse discreto dual.
 
 Este repositorio es una *piedra de Rosetta ejecutable*: no afirma que seis teorías
 "se parezcan", sino que **calcula** un único sistema acoplado canónico y demuestra,
@@ -20,7 +22,7 @@ proyecciones del mismo hecho algebraico.
 - Cero `float`, cero red, cero reloj, cero dependencias externas.
 - Un recibo determinista `RECIBO_UNIFICADO_CORPUS.json` con sello SHA-256
   autorreferente y verificador autónomo independiente.
-- 651 pruebas, `--self-test` con 235 comprobaciones, verificador autónomo con 391.
+- 722 pruebas, `--self-test` con 314 comprobaciones, verificador autónomo con 449.
 
 ---
 
@@ -427,7 +429,80 @@ solo para el join, y verificación en testigos finitos.
 
 ---
 
-## 9. Hipótesis del puente
+## 9. Ideal de Stanley–Reisner, Reisner y Morse discreto dual (`v0.9.0`)
+
+`v0.8.0` cerró el álgebra de la cohomología. `v0.9.0` mira el mismo complejo
+desde dos ángulos nuevos: como cociente de polinomios —el ideal de
+Stanley–Reisner— y como complejo de Morse discreto. Las cuatro leyes cierran el
+círculo entre combinatoria, Cohen–Macaulay y celdas críticas.
+
+> **Teorema 9.1 (ideal de Stanley–Reisner, `H_UNI_33`).** Si `K` tiene caras
+> minimales no faciales `M_1, …, M_r`, entonces
+> ```
+> I_K = (x_{M_1}, …, x_{M_r}),        x_M = ∏_{i∈M} x_i
+> ```
+> es un ideal monomial squarefree, y una base de `S/I_K` son los monomios cuyo
+> soporte es una cara de `K`. Con `D = dim K + 1` y `h = (h_0,…,h_D)` el
+> `h`-vector de Stanley–Reisner,
+> ```
+> dim (S/I_K)_j  =  Σ_i h_i · C(D + j − i − 1, j − i).
+> ```
+> El auditor cuenta los monomios directamente y compara con la fórmula para
+> todo `0 ≤ j ≤ n + 2`, sin series truncadas ni denominadores racionales.
+
+> **Teorema 9.2 (criterio de Reisner, `H_UNI_34`).** `K` es Cohen–Macaulay
+> sobre un cuerpo `F` si y solo si, para toda cara `F ∈ K`, el link
+> ```
+> link_K(F) = { G ∈ K : G ∩ F = ∅,  G ∪ F ∈ K }
+> ```
+> cumple `H̃_i(link_K(F); F) = 0` para todo `i < dim link_K(F)`. Se evalúa
+> sobre `Q`, `F_2` y `F_3`. En los ocho testigos todos son CM sobre `Q` y `F_3`;
+> `RP²` falla solo sobre `F_2`, donde el link vacío tiene `H̃_1 = F_2`.
+> Un complejo es **flag** si y solo si todas sus caras minimales no faciales
+> tienen tamaño `≤ 2`; el simplex completo lo es por vacuidad.
+
+> **Teorema 9.3 (Morse discreto de Forman, `H_UNI_35`).** El emparejamiento
+> canónico recorre las caras por `(dimensión, máscara)` creciente y empareja
+> cada cara libre de dimensión `k ≥ 1` con la faceta libre de dimensión `k−1`
+> de máscara máxima (borra el vértice mínimo). En los ocho testigos es válido y
+> acíclico. Su vector de celdas críticas `c` satisface las desigualdades de
+> Morse y la identidad de Euler, y coincide con los Betti racionales salvo en
+> `RP²`, donde vale `(1,1,1)` y coincide con los Betti sobre `F_2`.
+
+> **Teorema 9.4 (dualidad Morse–Alexander, `H_UNI_36`).** Con el vector crítico
+> reducido `c̃` —índice `0` = grado `−1`, y `c̃_0 = c_0 − 1` para complejos no
+> vacíos—, para todo complejo propio `K` y todo grado `k`,
+> ```
+> c̃_k(K)  =  c̃_{n−3−k}(K*).
+> ```
+> El emparejamiento de `K` y el de `K*` se calculan de forma independiente; el
+> complemento no induce un pushforward literal de pares, solo el corrimiento de
+> los vectores críticos.
+
+| Testigo | generadores | flag | CM `Q`/`F_2`/`F_3` | `c` | `c̃` |
+|---|---|---|---|---|---|
+| `ciclo_3_frustrado` | 1 | no | sí/sí/sí | `[1,1,0]` | `[0,0,1,0]` |
+| `ciclo_4_consistente` | 0 | **sí** | sí/sí/sí | `[1,0,0,0]` | `[0,0,0,0,0]` |
+| `hipergrafo_ternario` | 1 | no | sí/sí/sí | `[1,0,1,0]` | `[0,0,0,1,0]` |
+| `dos_triangulos` | 2 | no | sí/sí/sí | `[1,0,0,1,0,0]` | `[0,0,0,0,1,0,0]` |
+| `C_3 * C_3` | 2 | no | sí/sí/sí | `[1,0,0,1,0,0]` | `[0,0,0,0,1,0,0]` |
+| `C_3 * tern` | 2 | no | sí/sí/sí | `[1,0,0,0,1,0,0]` | `[0,0,0,0,0,1,0,0]` |
+| `C_3 * C_3 * C_3` | 3 | no | sí/sí/sí | `[1,0,0,0,0,1,0,0,0]` | `[0,0,0,0,0,0,1,0,0,0]` |
+| `RP²` | 10 | no | sí/**no**/sí | `[1,1,1,0,0,0]` | `[0,0,1,1,0,0,0]` |
+
+La ley de cierre `H_UNI_36` reúne las cuatro: la identidad de Hilbert–Poincaré
+vale hasta `n + 2`, Reisner clasifica los ocho testigos y detecta la dependencia
+del cuerpo en `RP²`, el campo de Morse canónico es acíclico con el vector crítico
+esperado, y la dualidad de Alexander se lee en los vectores reducidos con el
+corrimiento `n − 3`. Límites registrados: la serie de Hilbert se verifica
+truncada; Reisner solo se evalúa sobre `Q`, `F_2` y `F_3`; no se construye la
+matriz diferencial del complejo de Morse ni se calculan `V`-caminos ponderados;
+la dualidad se contrasta en los vectores, no como isomorfismo de pares; y todo se
+comprueba en los ocho testigos, no como teorema universal.
+
+---
+
+## 10. Hipótesis del puente
 
 - **H_UNI_1 (misma familia):** las seis lentes se calculan sobre la misma matriz
   de incidencia y el mismo vector de holonomía.
@@ -518,12 +593,14 @@ Las 15 afirmaciones de `v0.1.0` y las leyes `H_UNI_5`–`H_UNI_7` siguen intacta
 en `persistencia_consistencia["leyes"]`, `H_UNI_17`–`H_UNI_20` en
 `dualidad_alexander["leyes"]`, `H_UNI_21`–`H_UNI_24` en
 `joins_y_reparacion_secuencial["leyes"]` y `H_UNI_25`–`H_UNI_28` en
-`torsion_y_h_vector_dual["leyes"]`, comprobadas tanto en el verificador como en
+`torsion_y_h_vector_dual["leyes"]`, `H_UNI_29`–`H_UNI_32` en
+`cohomologia_uct_y_h_algebra["leyes"]` y `H_UNI_33`–`H_UNI_36` en
+`stanley_reisner_y_morse["leyes"]`, comprobadas tanto en el verificador como en
 el autónomo.
 
 ---
 
-## 10. Grados de libertad
+## 11. Grados de libertad
 
 El sistema tiene `k` variables `x_i` y `k` restricciones. Para `C_3` el sistema es
 cuadrado con `det A = 2`, sin grados de libertad racionales: la solución es única
@@ -536,7 +613,7 @@ reaparece como clase topológica esencial de `K` (`dof_algebraico + dof_topologi
 
 ---
 
-## 11. Uso
+## 12. Uso
 
 ```bash
 # Pruebas
@@ -562,7 +639,7 @@ Dos emisiones consecutivas son **byte a byte idénticas** (`cmp` RC 0).
 
 ---
 
-## 12. Estructura
+## 13. Estructura
 
 ```
 puente.py                          lanzador de la CLI
@@ -582,6 +659,7 @@ src/puente_unificado/
   joins.py            algebra de joins, reparacion secuencial, leyes H_UNI_21-24
   torsion.py          homologia entera de Smith, h-vector, dualidad H_UNI_25-28
   cohomologia_entera.py  UCT entera, reparacion-Alexander, h-polinomio H_UNI_29-32
+  morse_reisner.py    ideal de Stanley-Reisner, Reisner y Morse H_UNI_33-36
   recibo.py           construcción y esquema del recibo
   verificador.py      verificación estructural y por recomputo
   cli.py              códigos de salida
