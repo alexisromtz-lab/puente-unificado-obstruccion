@@ -1,7 +1,8 @@
 # Puente Unificado de Obstrucciones de Frontera
 
-**v0.2.0** — una misma obstrucción de frontera, vista por seis lentes exactas,
-más sus correcciones de orden superior (copa, Massey y Möbius ternario).
+**v0.3.0** — una misma obstrucción de frontera, vista por seis lentes exactas,
+con sus correcciones de orden superior (copa, Massey y Möbius ternario) y su
+geometría: el complejo de consistencia y la torre de la obstrucción.
 
 Este repositorio es una *piedra de Rosetta ejecutable*: no afirma que seis teorías
 "se parezcan", sino que **calcula** un único sistema acoplado canónico y demuestra,
@@ -12,7 +13,7 @@ proyecciones del mismo hecho algebraico.
 - Cero `float`, cero red, cero reloj, cero dependencias externas.
 - Un recibo determinista `RECIBO_UNIFICADO_CORPUS.json` con sello SHA-256
   autorreferente y verificador autónomo independiente.
-- 191 pruebas, `--self-test` con 79 comprobaciones, verificador autónomo con 65.
+- 251 pruebas, `--self-test` con 115 comprobaciones, verificador autónomo con 109.
 
 ---
 
@@ -139,7 +140,52 @@ intermedios se anulan siempre. Esto es `H_UNI_6`.
 
 ---
 
-## 4. Hipótesis del puente
+## 4. El complejo de consistencia (`v0.3.0`)
+
+`v0.3.0` no añade testigos: **reinterpreta** la familia canónica. Para cada
+subconjunto `S ⊆ N`, el subsistema inducido por `S` es consistente o no; como la
+consistencia es hereditaria hacia abajo, las coaliciones consistentes forman un
+complejo simplicial `K` sobre `N`, el **complejo de consistencia**. Sin cambiar
+ningún dato de `v0.1.0` ni de `v0.2.0`, el recibo gana un bloque aditivo
+`torre_obstruccion`.
+
+| Testigo | `K` | `f`-vector | Betti sobre `Q` | Forma |
+|---|---|---|---|---|
+| `ciclo_3_frustrado` | `∂Δ²` | `[3,3,0]` | `[1,1,0]` | esfera `S¹` |
+| `ciclo_4_consistente` | `Δ³` completo | `[4,6,4,1]` | `[1,0,0,0]` | contráctil |
+| `arbol_abierto` | `Δ²` completo | `[3,3,1]` | `[1,0,0]` | contráctil |
+| `hipergrafo_ternario` | `∂Δ³` | `[4,6,4,0]` | `[1,0,1,0]` | esfera `S²` |
+
+Cuando todas las coaliciones propias cierran y solo falla `N`, `K` es la frontera
+del simplex, `K = ∂Δ^{n−1} ≅ S^{n−2}`. Su clase fundamental en grado `n−2` es la
+**forma geométrica** de la obstrucción: `C_3` da `S¹` y el ternario da `S²`.
+
+La transformada de Möbius / dividendos de Harsanyi tiene una lectura topológica
+exacta, verificada para **todas** las coaliciones:
+
+```
+μ(S) = (−1)^{|S|} · (1 − χ(K[S]))
+```
+
+donde `K[S]` es el subcomplejo inducido. El **polinomio de obstrucción**
+`P(t) = Σ_S μ(S) t^{|S|}` cumple `P(1) = v(N)`: vale `1` si el sistema global
+cierra y `0` si no. Para los testigos donde solo falla el total, `P(t) = 1 − t^n`
+y su grado es el orden de interacción (`3` para `C_3`, `4` para el ternario).
+
+La **torre** acopla las tres capas y conserva el grado de libertad:
+
+```
+dof_algebraico + dof_topologico = 1
+```
+
+El grado de libertad colectivo se realiza o bien en el espacio de soluciones
+racionales (`C_4`, árbol), o bien como clase topológica esencial del complejo
+(`C_3`, ternario). Además `Δ = orden_torsión − 1`. La obstrucción es la sombra
+topológica de un grado de libertad que no puede realizarse algebraicamente.
+
+---
+
+## 5. Hipótesis del puente
 
 - **H_UNI_1 (misma familia):** las seis lentes se calculan sobre la misma matriz
   de incidencia y el mismo vector de holonomía.
@@ -157,13 +203,25 @@ intermedios se anulan siempre. Esto es `H_UNI_6`.
 - **H_UNI_7 (Bondareva–KKT primal–dual):** la identidad primal–dual, la holgura
   media igual al máximo, la complementariedad y la estacionariedad se cumplen, con
   holgura pitagórica exacta; `core = ∅ ⇔ ε* > 0`.
+- **H_UNI_8 (Möbius–Euler):** `μ(S) = (−1)^{|S|}(1 − χ(K[S]))` para toda coalición;
+  el orden es el mayor grado con dividendo no nulo.
+- **H_UNI_9 (polinomio de obstrucción):** `P(1) = v(N)`; si solo falla el total,
+  `P(t) = 1 − t^n` y su grado es el orden de interacción.
+- **H_UNI_10 (forma esférica):** si solo falla `N`, `K = ∂Δ^{n−1} ≅ S^{n−2}`; su
+  clase fundamental en grado `n−2` es la forma geométrica de la obstrucción.
+- **H_UNI_11 (progresión de aridad):** la obstrucción nace al alcanzar la aridad
+  máxima; el umbral `k*` es la mayor aridad y el orden vale `k* + 1`.
+- **H_UNI_12 (conservación del grado de libertad):**
+  `dof_algebraico + dof_topologico = 1`, con `dof_topologico = 1` exactamente
+  cuando hay obstrucción, y `Δ = orden_torsión − 1`.
 
-Las 15 afirmaciones de `v0.1.0` siguen intactas; `H_UNI_5`–`H_UNI_7` se suman en
-el bloque `leyes` y se comprueban tanto en el verificador como en el autónomo.
+Las 15 afirmaciones de `v0.1.0` y las leyes `H_UNI_5`–`H_UNI_7` siguen intactas;
+`H_UNI_8`–`H_UNI_12` se suman en `torre_obstruccion["leyes"]` y se comprueban
+tanto en el verificador como en el autónomo.
 
 ---
 
-## 5. Grados de libertad
+## 6. Grados de libertad
 
 El sistema tiene `k` variables `x_i` y `k` restricciones. Para `C_3` el sistema es
 cuadrado con `det A = 2`, sin grados de libertad racionales: la solución es única
@@ -171,10 +229,12 @@ cuadrado con `det A = 2`, sin grados de libertad racionales: la solución es ún
 núcleo `(1,-1,1,-1)`), que se manifiesta como dos testigos booleanos. Para el
 árbol, `rango A = 2` y también hay 1 grado de libertad. La obstrucción aparece
 exactamente cuando el grado de libertad racional no contiene ningún punto entero.
+La torre de `v0.3.0` cierra el argumento: ese grado de libertad no se pierde,
+reaparece como clase topológica esencial de `K` (`dof_algebraico + dof_topologico = 1`).
 
 ---
 
-## 6. Uso
+## 7. Uso
 
 ```bash
 # Pruebas
@@ -200,7 +260,7 @@ Dos emisiones consecutivas son **byte a byte idénticas** (`cmp` RC 0).
 
 ---
 
-## 7. Estructura
+## 8. Estructura
 
 ```
 puente.py                          lanzador de la CLI
@@ -214,10 +274,11 @@ src/puente_unificado/
   juegos_kkt.py       Shapley, Banzhaf, nucleolo, least core, KKT
   bellman_exacto.py   DP, ventana rodante, residuales
   orden_superior.py   RP^2, Borromeo, ternario y leyes H_UNI_5-7
+  complejo_consistencia.py  complejo K, polinomio de Mobius, torre H_UNI_8-12
   recibo.py           construcción y esquema del recibo
   verificador.py      verificación estructural y por recomputo
   cli.py              códigos de salida
-tests/                191 pruebas exactas
+tests/                251 pruebas exactas
 TEORIA_UNIFICADA.md   desarrollo matemático
 ```
 

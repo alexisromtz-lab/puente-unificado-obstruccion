@@ -15,6 +15,8 @@ Comprueba, sin importar el paquete:
 5. Ausencia de ``float`` y de rutas locales en el texto del recibo.
 6. El bloque ``orden_superior`` (v0.2.0): testigos RP^2, Borromeo y
    ternario, y las tres leyes cruzadas ``H_UNI_5``-``H_UNI_7``.
+7. El bloque ``torre_obstruccion`` (v0.3.0): complejo de consistencia,
+   polinomio de Mobius y las leyes ``H_UNI_8``-``H_UNI_12``.
 
 No re-deriva las matematicas: eso lo hace ``puente.py --verificar``.  Este
 script prueba integridad, forma y coherencia interna con un unico archivo.
@@ -26,7 +28,7 @@ import os
 import sys
 
 ESQUEMA = "RECIBO_UNIFICADO_CORPUS"
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 INSTANCIAS = ["arbol_abierto", "ciclo_3_frustrado", "ciclo_4_consistente"]
 LENTES = [
     "algebra_fp",
@@ -148,6 +150,73 @@ def verificar(recibo):
     check("leyes_todas", leyes.get("todas") is True)
     for nombre in ("H_UNI_5", "H_UNI_6", "H_UNI_7"):
         ley = leyes.get(nombre, {})
+        check("%s: se_cumple" % nombre, ley.get("se_cumple") is True)
+        check("%s: etiqueta" % nombre, ley.get("nombre") == nombre)
+
+    torre = recibo.get("torre_obstruccion")
+    check("torre_obstruccion_presente", isinstance(torre, dict),
+          type(torre).__name__)
+    if not isinstance(torre, dict):
+        torre = {}
+    testigos = torre.get("testigos", {})
+    esperados = {
+        "ciclo_3_frustrado", "ciclo_4_consistente", "arbol_abierto",
+        "hipergrafo_ternario",
+    }
+    check("torre_cuatro_testigos", set(testigos) == esperados,
+          sorted(testigos))
+    for clave in sorted(esperados):
+        t = testigos.get(clave, {})
+        n = t.get("vertices")
+        pol = t.get("polinomio", {})
+        alg = t.get("algebraico", {})
+        top = t.get("topologico", {})
+        betti = top.get("betti", [])
+        check("%s: torre_orden" % clave,
+              isinstance(n, int) and pol.get("grado") == t.get("orden"),
+              (pol.get("grado"), t.get("orden")))
+        check("%s: torre_dof" % clave,
+              alg.get("dof") is not None and top.get("dof") is not None
+              and alg.get("dof") + top.get("dof") == 1,
+              (alg.get("dof"), top.get("dof")))
+        check("%s: torre_dof_topologico" % clave,
+              isinstance(n, int) and len(betti) == n
+              and top.get("dof") == (betti[n - 2] if n >= 2 else 0),
+              betti)
+        check("%s: torre_mobius_euler" % clave,
+              t.get("mobius_euler", {}).get("coinciden") is True)
+        check("%s: torre_polinomio_1" % clave,
+              pol.get("evaluacion_1")
+              == (0 if t.get("obstruccion") else 1),
+              pol.get("evaluacion_1"))
+
+    c3t = testigos.get("ciclo_3_frustrado", {})
+    check("torre_C3_f_vector",
+          c3t.get("topologico", {}).get("f_vector") == [3, 3, 0])
+    check("torre_C3_betti",
+          c3t.get("topologico", {}).get("betti") == [1, 1, 0])
+    check("torre_C3_orden_3", c3t.get("orden") == 3)
+    check("torre_C3_polinomio",
+          c3t.get("polinomio", {}).get("coeficientes") == [1, 0, 0, -1])
+    c4t = testigos.get("ciclo_4_consistente", {})
+    check("torre_C4_simplex",
+          c4t.get("topologico", {}).get("es_simplex_completo") is True)
+    check("torre_C4_polinomio_constante",
+          c4t.get("polinomio", {}).get("coeficientes") == [1, 0, 0, 0, 0])
+    tt = testigos.get("hipergrafo_ternario", {})
+    check("torre_ternario_f_vector",
+          tt.get("topologico", {}).get("f_vector") == [4, 6, 4, 0])
+    check("torre_ternario_betti",
+          tt.get("topologico", {}).get("betti") == [1, 0, 1, 0])
+    check("torre_ternario_orden_4", tt.get("orden") == 4)
+    check("torre_ternario_umbral_3", tt.get("umbral_aridad") == 3)
+    check("torre_ternario_polinomio",
+          tt.get("polinomio", {}).get("coeficientes") == [1, 0, 0, 0, -1])
+
+    leyes_torre = torre.get("leyes", {})
+    check("torre_leyes_todas", leyes_torre.get("todas") is True)
+    for nombre in ("H_UNI_8", "H_UNI_9", "H_UNI_10", "H_UNI_11", "H_UNI_12"):
+        ley = leyes_torre.get(nombre, {})
         check("%s: se_cumple" % nombre, ley.get("se_cumple") is True)
         check("%s: etiqueta" % nombre, ley.get("nombre") == nombre)
 

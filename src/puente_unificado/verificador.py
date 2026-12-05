@@ -101,6 +101,62 @@ def _estructura_orden_superior(bloque):
     return comprobaciones
 
 
+def _estructura_torre(bloque):
+    """Comprueba las claves del bloque ``torre_obstruccion`` (v0.3.0)."""
+    if not isinstance(bloque, dict):
+        return [_comprobacion("torre_obstruccion_presente", False, None)]
+    comprobaciones = [_comprobacion("torre_obstruccion_presente", True)]
+    testigos = bloque.get("testigos", {})
+    esperados = {
+        "ciclo_3_frustrado", "ciclo_4_consistente", "arbol_abierto",
+        "hipergrafo_ternario",
+    }
+    comprobaciones.append(_comprobacion(
+        "torre_cuatro_testigos", set(testigos) == esperados,
+        sorted(testigos)))
+    for clave in sorted(esperados):
+        t = testigos.get(clave, {})
+        n = t.get("vertices")
+        pol = t.get("polinomio", {})
+        alg = t.get("algebraico", {})
+        top = t.get("topologico", {})
+        betti = top.get("betti", [])
+        dof_alg = alg.get("dof")
+        dof_top = top.get("dof")
+        comprobaciones.append(_comprobacion(
+            "%s: torre_orden_polinomio" % clave,
+            isinstance(n, int) and pol.get("grado") == t.get("orden"),
+            (pol.get("grado"), t.get("orden"))))
+        comprobaciones.append(_comprobacion(
+            "%s: torre_conserva_dof" % clave,
+            isinstance(dof_alg, int) and isinstance(dof_top, int)
+            and dof_alg + dof_top == 1,
+            (dof_alg, dof_top)))
+        comprobaciones.append(_comprobacion(
+            "%s: torre_dof_topologico_en_grado_n_2" % clave,
+            isinstance(n, int) and len(betti) == n
+            and dof_top == (betti[n - 2] if n >= 2 else 0),
+            betti))
+        comprobaciones.append(_comprobacion(
+            "%s: torre_mobius_euler" % clave,
+            t.get("mobius_euler", {}).get("coinciden") is True,
+            t.get("mobius_euler")))
+        comprobaciones.append(_comprobacion(
+            "%s: torre_polinomio_1" % clave,
+            pol.get("evaluacion_1") == (0 if t.get("obstruccion") else 1),
+            pol.get("evaluacion_1")))
+    leyes = bloque.get("leyes", {})
+    comprobaciones.append(_comprobacion(
+        "torre_leyes_todas", leyes.get("todas") is True))
+    for nombre in ("H_UNI_8", "H_UNI_9", "H_UNI_10", "H_UNI_11", "H_UNI_12"):
+        ley = leyes.get(nombre, {})
+        comprobaciones.append(_comprobacion(
+            "%s_se_cumple" % nombre, ley.get("se_cumple") is True))
+        comprobaciones.append(_comprobacion(
+            "%s_etiqueta" % nombre, ley.get("nombre") == nombre))
+    return comprobaciones
+
+
 def verificar_estructura(recibo):
     comprobaciones = []
     comprobaciones.append(_comprobacion(
@@ -156,6 +212,7 @@ def verificar_estructura(recibo):
         ))
 
     comprobaciones.extend(_estructura_orden_superior(recibo.get("orden_superior")))
+    comprobaciones.extend(_estructura_torre(recibo.get("torre_obstruccion")))
 
     return {
         "ok": all(c["se_cumple"] for c in comprobaciones),
@@ -360,6 +417,74 @@ def self_test():
     check("H_UNI_6", leyes["H_UNI_6"]["se_cumple"])
     check("H_UNI_7", leyes["H_UNI_7"]["se_cumple"])
     check("leyes_todas", leyes["todas"])
+
+    # --- complejo de consistencia y torre (v0.3.0) -----------------------
+    from . import complejo_consistencia as cc
+
+    c3 = fam["ciclo_3_frustrado"]
+    c4 = fam["ciclo_4_consistente"]
+    arb = fam["arbol_abierto"]
+    tern = hipergrafo_ternario()
+
+    comp3 = cc.complejo_de_consistencia(c3)
+    check("complejo_C3_f_vector", comp3["f_vector"] == [3, 3, 0])
+    check("complejo_C3_betti", comp3["betti"] == [1, 1, 0])
+    check("complejo_C3_no_simplex", not comp3["es_simplex_completo"])
+    check("complejo_C3_euler_0", comp3["euler"] == 0)
+    check("complejo_C4_simplex", cc.complejo_de_consistencia(c4)[
+        "es_simplex_completo"])
+    check("complejo_arbol_simplex", cc.complejo_de_consistencia(arb)[
+        "es_simplex_completo"])
+    comp_tern = cc.complejo_de_consistencia(tern)
+    check("complejo_ternario_f_vector", comp_tern["f_vector"] == [4, 6, 4, 0])
+    check("complejo_ternario_betti", comp_tern["betti"] == [1, 0, 1, 0])
+
+    pol3 = cc.polinomio_obstruccion(c3)
+    check("polinomio_C3_1_0_0_m1", pol3["coeficientes"] == [1, 0, 0, -1])
+    check("polinomio_C3_grado_3", pol3["grado"] == 3)
+    check("polinomio_C3_forma_binomio", pol3["forma"] == "binomio 1 - t^3")
+    check("polinomio_C4_constante",
+          cc.polinomio_obstruccion(c4)["coeficientes"] == [1, 0, 0, 0, 0])
+    pol_tern = cc.polinomio_obstruccion(tern)
+    check("polinomio_ternario_1_0_0_0_m1",
+          pol_tern["coeficientes"] == [1, 0, 0, 0, -1])
+    check("polinomio_ternario_grado_4", pol_tern["grado"] == 4)
+
+    for clave, inst in (("ciclo_3_frustrado", c3),
+                        ("ciclo_4_consistente", c4),
+                        ("arbol_abierto", arb),
+                        ("hipergrafo_ternario", tern)):
+        check("%s_mobius_euler" % clave,
+              cc.mobius_topologico(inst)["coinciden"])
+
+    t3 = cc.torre(c3)
+    check("torre_C3_esfera", t3["topologico"]["es_esfera"])
+    check("torre_C3_grado_homologico_1",
+          t3["topologico"]["grado_homologico"] == 1)
+    check("torre_C3_dof_suma_1",
+          t3["algebraico"]["dof"] + t3["topologico"]["dof"] == 1)
+    check("torre_C3_umbral_2", t3["umbral_aridad"] == 2)
+    check("torre_C3_orden_3", t3["orden"] == 3)
+
+    t4 = cc.torre(c4)
+    check("torre_C4_contratil", t4["topologico"]["es_simplex_completo"])
+    check("torre_C4_dof_suma_1",
+          t4["algebraico"]["dof"] + t4["topologico"]["dof"] == 1)
+    check("torre_arbol_umbral_none",
+          cc.torre(arb)["umbral_aridad"] is None)
+
+    tt = cc.torre(tern)
+    check("torre_ternario_esfera", tt["topologico"]["es_esfera"])
+    check("torre_ternario_grado_homologico_2",
+          tt["topologico"]["grado_homologico"] == 2)
+    check("torre_ternario_umbral_3", tt["umbral_aridad"] == 3)
+    check("torre_ternario_orden_4", tt["orden"] == 4)
+
+    torre = cc.construir_torre()
+    torre_leyes = torre["leyes"]
+    check("torre_todas", torre_leyes["todas"])
+    for nombre in ("H_UNI_8", "H_UNI_9", "H_UNI_10", "H_UNI_11", "H_UNI_12"):
+        check(nombre, torre_leyes[nombre]["se_cumple"])
 
     return {
         "ok": all(c["se_cumple"] for c in comprobaciones),

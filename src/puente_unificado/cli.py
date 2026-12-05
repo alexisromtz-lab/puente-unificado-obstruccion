@@ -70,7 +70,8 @@ def _mutar(recibo):
     el cuerpo falso, de modo que solo el recomputo matematico lo detecta.
 
     Se alteran dos capas: una lente primaria de ``v0.1.0`` y un testigo del
-    bloque ``orden_superior`` de ``v0.2.0``.  El sello re-hecho es correcto,
+    bloque ``orden_superior`` de ``v0.2.0`` y la ``torre_obstruccion`` de
+    ``v0.3.0``.  El sello re-hecho es correcto,
     asi que la unica defensa posible es recalcular las matematicas.
     """
     copia = json.loads(json_canonico(recibo))
@@ -79,13 +80,17 @@ def _mutar(recibo):
     objetivo["delta_global"] = 0
     copia["orden_superior"]["rp2"]["copa_no_nula"] = False
     copia["orden_superior"]["ternario"]["orden_torsion"] = 1
+    copia["torre_obstruccion"]["testigos"]["ciclo_3_frustrado"][
+        "topologico"]["betti"] = [1, 0, 0]
+    copia["torre_obstruccion"]["testigos"]["hipergrafo_ternario"][
+        "polinomio"]["grado"] = 0
     return sellar(copia)
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(
         prog="puente.py",
-        description="Puente unificado de obstrucciones de frontera (v0.2.0).",
+        description="Puente unificado de obstrucciones de frontera (v0.3.0).",
     )
     parser.add_argument("--self-test", action="store_true",
                         help="prueba las identidades de las seis lentes y del orden superior")

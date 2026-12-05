@@ -8,7 +8,7 @@ Estructura::
 
     {
       "esquema": "RECIBO_UNIFICADO_CORPUS",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "sistema": {...},
       "instancias": {
          "ciclo_3_frustrado": {"lentes": {...}, "obstruccion": true},
@@ -19,6 +19,9 @@ Estructura::
          "rp2": {...}, "borromeo": {...}, "ternario": {...},
          "leyes": {"H_UNI_5": {...}, "H_UNI_6": {...}, "H_UNI_7": {...}}
       },
+      "torre_obstruccion": {
+         "testigos": {...}, "leyes": {"H_UNI_8": {...}, ...}
+      },
       "consistencia": {"afirmaciones": [...], "todas": true},
       "sha256": "..."
     }
@@ -26,12 +29,14 @@ Estructura::
 Cada lente expone solo invariantes exactos y banderas verificables; los
 detalles completos viven en los modulos y en el verificador.  El bloque
 ``orden_superior`` (v0.2.0) conserva intactas todas las claves de v0.1.0 y
-anade los testigos secundarios.
+anade los testigos secundarios.  El bloque ``torre_obstruccion`` (v0.3.0)
+anade la geometria del complejo de consistencia, el polinomio de Mobius y la
+conservacion del grado de libertad, sin tocar los bloques anteriores.
 """
 
 from . import __version__
 from . import algebra_fp, bellman_exacto, cohomologia_stokes, frontera_entera
-from . import juegos_kkt, orden_superior
+from . import complejo_consistencia, juegos_kkt, orden_superior
 from .exacto import sellar
 from .sistema import familia, juego_capacidad
 
@@ -299,6 +304,7 @@ def construir_recibo():
         "instancias": instancias,
         "validacion_secundaria": validacion,
         "orden_superior": orden_superior.construir_orden_superior(),
+        "torre_obstruccion": complejo_consistencia.construir_torre(),
     }
     cuerpo["consistencia"] = _consistencia(instancias)
     return sellar(cuerpo)

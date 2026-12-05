@@ -260,7 +260,7 @@ lentes miden.
 
 ---
 
-## 7. Orden superior: la torre de obstrucciones (v0.2.0)
+## 7. Orden superior: correcciones secundarias (v0.2.0)
 
 Las seis lentes de las secciones 1–6 detectan la obstrucción **primaria** de `H^1`.
 `v0.2.0` conserva intacta esa familia y añade tres testigos donde la corrección es
@@ -386,7 +386,132 @@ Ambas se detectan con el mismo juego de consistencia, cuyo grado de Möbius mide
 
 ---
 
-## 8. Determinismo y verificabilidad
+## 8. El complejo de consistencia y la torre (v0.3.0)
+
+Las secciones 1–7 describen la obstrucción como clase, torsión o interacción de
+orden superior. La sección 8 la describe como **forma**: no añade instancias,
+reinterpreta las mismas cuatro.
+
+### 8.1 El complejo `K`
+
+Para `S ⊆ N`, sea `v(S) = 1` si el subsistema inducido por `S` es consistente y
+`0` si no. La consistencia es **hereditaria hacia abajo**: si `S` cierra y `T ⊆ S`,
+toda solución de `S` restringida a `T` resuelve las restricciones contenidas en
+`T`. Por tanto
+
+```
+K = { S ⊆ N : v(S) = 1 }
+```
+
+es un complejo simplicial, el **complejo de consistencia**. Su `f`-vector cuenta
+caras por dimensión y su homologación sobre `Q` se calcula con los rangos exactos
+de las matrices de frontera orientadas.
+
+| Testigo | `K` | `f`-vector | Betti sobre `Q` |
+|---|---|---|---|
+| `C_3` | `∂Δ²` | `[3,3,0]` | `[1,1,0]` |
+| `C_4` | `Δ³` | `[4,6,4,1]` | `[1,0,0,0]` |
+| árbol | `Δ²` | `[3,3,1]` | `[1,0,0]` |
+| ternario | `∂Δ³` | `[4,6,4,0]` | `[1,0,1,0]` |
+
+Los casos consistentes dan el simplex completo, que es contráctil. Los casos
+obstruidos dan la frontera de un simplex, que es una esfera.
+
+### 8.2 Teorema de Möbius–Euler
+
+> **Teorema 8.1.** Para toda coalición `S`,
+> `μ(S) = (−1)^{|S|+1} χ̃(K[S]) = (−1)^{|S|}(1 − χ(K[S]))`,
+> donde `K[S]` es el subcomplejo inducido y `χ̃` la Euler reducida.
+
+*Demostración.* Por inversión de Möbius,
+`μ(S) = Σ_{T⊆S} (−1)^{|S|−|T|} v(T)`. Como `v(T) = 1` exactamente en las caras
+`T ∈ K[S]`, se tiene
+`μ(S) = (−1)^{|S|} Σ_{T∈K[S]} (−1)^{|T|}`. La suma es la Euler ordinaria de
+`K[S]` con la cara vacía incluida, es decir `1 − χ(K[S])`; equivalentemente
+`(−1)^{|S|+1} χ̃(K[S])`. ∎
+
+Corolario: `μ(S) = 0` para toda cara `S ∈ K` (la Euler reducida de un simplex es
+nula), de modo que los dividendos no nulos viven **fuera** del complejo. Para los
+testigos donde solo falla el total, el único dividendo no nulo fuera de `K` es el
+de `N`.
+
+### 8.3 Polinomio de obstrucción
+
+Se define
+
+```
+P_K(t) = Σ_{S⊆N} μ(S) t^{|S|}.
+```
+
+Por inversión de Möbius, `P_K(1) = Σ_S μ(S) = v(N)`: vale `1` si el sistema global
+cierra y `0` si no. Si todas las coaliciones propias cierran y solo falla `N`,
+entonces `μ(∅) = 1`, `μ(N) = −1` y todos los demás dividendos se anulan, luego
+
+```
+P_K(t) = 1 − t^n.
+```
+
+El grado de `P_K` es el **orden de interacción**: `3` para `C_3` y `4` para el
+ternario; `0` para `C_4` y el árbol, donde `P_K ≡ 1`. El coeficiente principal
+`−1` y la ausencia de términos intermedios son la firma del fallo "solo en el
+total".
+
+### 8.4 Forma esférica
+
+> **Teorema 8.2.** Si `v(S) = 1` para todo `S ⊊ N` y `v(N) = 0`, entonces
+> `K = ∂Δ^{n−1} ≅ S^{n−2}`. Su clase fundamental en grado `n−2` es un generador
+> de `H_{n−2}(K; Q) ≅ Q`.
+
+*Demostración.* `K` contiene todas las caras propias y ninguna de dimensión
+`n−1`; es exactamente la frontera del simplex. El `f`-vector es
+`f_i = C(n, i+1)` para `0 ≤ i ≤ n−2` y `f_{n−1} = 0`, y la homologación de la
+frontera de un simplex es `Q` en grado `n−2` y `0` en los demás. ∎
+
+Así `C_3` realiza `S¹` y el ternario `S²`. La obstrucción no es solo un número:
+tiene una clase topológica esencial.
+
+### 8.5 Filtración por aridad
+
+Se introduce la aridad `k` y se resuelve solo con las restricciones de tamaño
+`≤ k`. Para `C_3` (aridad 2) la progresión es `1,1,0`; para el ternario (aridad 3)
+es `1,1,1,0`. El **umbral** `k*` es la mayor aridad de las restricciones y el
+orden vale `k* + 1`. La obstrucción aparece como una transición discreta: por
+debajo de `k*` todo subconjunto cierra.
+
+### 8.6 Conservación del grado de libertad
+
+> **Teorema 8.3.** Para los cuatro testigos,
+> `dof_algebraico + dof_topologico = 1`, con
+> `dof_algebraico = n − rango_Q(A)` y `dof_topologico = b_{n−2}(K)`. Además
+> `dof_topologico = 1` exactamente cuando hay obstrucción y
+> `Δ = orden_torsión − 1`.
+
+*Demostración.* Si el sistema cierra, `K = Δ^{n−1}` es contráctil, `b_{n−2} = 0`,
+y `rango_Q(A) = n − 1` en los testigos consistentes, luego `dof_algebraico = 1`.
+Si solo falla `N`, el Teorema 8.2 da `b_{n−2} = 1`, y `rango_Q(A) = n`, luego
+`dof_algebraico = 0`. La identidad aritmética se verifica en la tabla de Smith de
+cada testigo. ∎
+
+La lectura: el grado de libertad colectivo **no se destruye** al obstruirse;
+cambia de realizarse como dirección del espacio de soluciones racionales a
+realizarse como clase homológica esencial del complejo de consistencia.
+
+### 8.7 Leyes `H_UNI_8`–`H_UNI_12`
+
+- **H_UNI_8 (Möbius–Euler).** `μ(S) = (−1)^{|S|}(1 − χ(K[S]))` para toda `S`.
+- **H_UNI_9 (polinomio).** `P(1) = v(N)`; si solo falla el total, `P = 1 − t^n`.
+- **H_UNI_10 (forma).** Si solo falla `N`, `K ≅ S^{n−2}` y su clase fundamental
+  en grado `n−2` es la forma de la obstrucción.
+- **H_UNI_11 (aridad).** El umbral es la aridad máxima y el orden vale `k* + 1`.
+- **H_UNI_12 (conservación).** `dof_algebraico + dof_topologico = 1`, con
+  `dof_topologico = 1 ⇔` obstrucción, y `Δ = orden_torsión − 1`.
+
+Estas cinco leyes se comprueban en el bloque `torre_obstruccion`, que es aditivo:
+no altera ninguna clave de `v0.1.0` ni de `v0.2.0`.
+
+---
+
+## 9. Determinismo y verificabilidad
 
 El recibo se serializa con JSON canónico (claves ordenadas, sin espacios, ASCII),
 se sella con SHA-256 sobre el cuerpo sin el campo `sha256`, y se verifica en dos
@@ -404,7 +529,7 @@ solo la biblioteca estándar.
 
 ---
 
-## 9. Resumen de magnitudes exactas
+## 10. Resumen de magnitudes exactas
 
 ```
 C_3:  det A = 2,  SNF (1,1,2),  torsión Z/2,  Δ = 1,
@@ -417,6 +542,18 @@ C_4:  rango 3,  SNF (1,1,1,0),  Δ = 0,
 
 P_3:  rango 2,  SNF (1,1),  H^1 = 0,  Δ = 0,
       Shapley (1/6,1/6,2/3),  ε* = 0,  brecha 0,  Stokes 0.
+
+K(C_3):   f = [3,3,0],   Betti [1,1,0],   K ≅ S¹,   P = 1 − t³,
+          dof (alg, top) = (0,1),   Δ = 2 − 1 = 1.
+
+K(C_4):   f = [4,6,4,1], Betti [1,0,0,0], contráctil, P ≡ 1,
+          dof (alg, top) = (1,0),   Δ = 0.
+
+K(P_3):   f = [3,3,1],   Betti [1,0,0],   contráctil, P ≡ 1,
+          dof (alg, top) = (1,0),   Δ = 0.
+
+K(tern):  f = [4,6,4,0], Betti [1,0,1,0], K ≅ S²,   P = 1 − t⁴,
+          dof (alg, top) = (0,1),   Δ = 3 − 1 = 2.
 ```
 
 Todas las cantidades son `int` o `Fraction`; ninguna es `float`.

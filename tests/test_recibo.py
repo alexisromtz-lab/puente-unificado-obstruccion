@@ -123,24 +123,49 @@ class PruebasRecibo(unittest.TestCase):
         nombres = {c["comprobacion"] for c in r["comprobaciones"]}
         for requerido in ("orden_superior_presente", "rp2_copa_no_nula",
                           "borromeo_massey_no_nulo",
-                          "ternario_torsion_3", "leyes_todas"):
+                          "ternario_torsion_3", "leyes_todas",
+                          "torre_obstruccion_presente",
+                          "torre_cuatro_testigos", "torre_leyes_todas"):
             self.assertIn(requerido, nombres)
 
     def test_claves_v010_intactas(self):
-        # v0.2.0 anade ``orden_superior`` sin tocar el resto del recibo.
+        # v0.3.0 anade ``torre_obstruccion`` sin tocar los bloques previos.
         self.assertEqual(
             set(self.recibo),
             {"esquema", "version", "sistema", "instancias",
-             "validacion_secundaria", "orden_superior", "consistencia",
-             "sha256"},
+             "validacion_secundaria", "orden_superior", "torre_obstruccion",
+             "consistencia", "sha256"},
         )
         c3 = self.recibo["instancias"]["ciclo_3_frustrado"]["lentes"][
             "frontera_entera"]
         self.assertEqual(c3["delta_global"], 1)
         self.assertEqual(c3["invariantes_smith"], [1, 1, 2])
 
-    def test_version_dos_cero(self):
-        self.assertEqual(self.recibo["version"], "0.2.0")
+    def test_version_tres_cero(self):
+        self.assertEqual(self.recibo["version"], "0.3.0")
+
+    def test_bloque_torre_presente(self):
+        torre = self.recibo["torre_obstruccion"]
+        self.assertEqual(
+            set(torre["testigos"]),
+            {"ciclo_3_frustrado", "ciclo_4_consistente", "arbol_abierto",
+             "hipergrafo_ternario"},
+        )
+        self.assertTrue(torre["leyes"]["todas"])
+        for nombre in ("H_UNI_8", "H_UNI_9", "H_UNI_10", "H_UNI_11",
+                       "H_UNI_12"):
+            self.assertTrue(torre["leyes"][nombre]["se_cumple"], nombre)
+
+    def test_mutacion_torre_resellada_falla(self):
+        mutado = json.loads(json_canonico(self.recibo))
+        mutado["torre_obstruccion"]["testigos"]["ciclo_3_frustrado"][
+            "topologico"]["betti"] = [1, 0, 0]
+        mutado = sellar(mutado)
+        self.assertTrue(verificar_sello(mutado))
+        r = verificar(mutado)
+        self.assertFalse(r["ok"])
+        self.assertFalse(r["recomputo"]["ok"])
+        self.assertFalse(r["estructura"]["ok"])
 
     def test_mutacion_orden_superior_resellada_falla(self):
         mutado = json.loads(json_canonico(self.recibo))
