@@ -1574,7 +1574,141 @@ leyes se verifican en cinco testigos propios y en `Δ³` para el colapso.
 
 ---
 
-## 17. Determinismo y verificabilidad
+## 17. Buchsbaum–Eisenbud–Horrocks, Dehn–Sommerville y Hodge combinatorio (`v0.12.0`)
+
+La capa `v0.12.0` cierra el triángulo entre el **álgebra conmutativa graduada**,
+la **combinatoria poliédrica** y la **geometría espectral entera**. Trabaja sobre
+los cinco testigos de `v0.11.0` y añade la bola sólida `Δ³` para el Laplaciano.
+Todo es `int` puro: cero `float`, cero red, cero reloj.
+
+### 17.1 Teorema 17.1 (Betti totales y cota de Buchsbaum–Eisenbud–Horrocks)
+
+A partir de la tabla bigraduada de Hochster (`H_UNI_37`) se definen los **Betti
+totales**
+
+```
+B_i(k[K]) = Σ_j β_{i,j}(k[K]),     0 ≤ i ≤ p = pdim_k(k[K]).
+```
+
+Se certifican la **identidad alternada**
+
+```
+Σ_{i=0}^{p} (−1)^i B_i = 0        si n − dim K − 1 ≥ 1,
+```
+
+que es el valor en `t = 1` de `(1−t)^{n−d−1} h(t)`, y la **cota de
+Buchsbaum–Eisenbud–Horrocks**
+
+```
+B_i(k[K]) ≥ C(p, i),       Σ_i B_i ≥ 2^p.
+```
+
+La igualdad `B_i = C(p,i)` para todo `i` caracteriza los testigos con resolución
+de intersección completa; `RP²` y el toro minimal tienen exceso proyectivo. Las
+tablas exactas son:
+
+```
+testigo       p (Q/F_2/F_3)   B_i Q                 B_i F_2             B_i F_3
+C_3           1/1/1           [1,1]                 [1,1]               [1,1]
+∂Δ³           1/1/1           [1,1]                 [1,1]               [1,1]
+C_3 * C_3     2/2/2           [1,2,1]               [1,2,1]             [1,2,1]
+RP²           3/4/3           [1,10,15,6]           [1,10,15,7,1]       [1,10,15,6]
+T²            5/5/5           [1,21,49,42,15,2]     ídem                ídem
+```
+
+En `C_3`, `∂Δ³` y `C_3 * C_3` la cota es igualdad (`B = [1,1]` con `p = 1`,
+`B = [1,2,1]` con `p = 2`); en `RP²` y `T²` es estricta. La identidad alternada
+da `0` en los cinco testigos y en los tres cuerpos.
+
+### 17.2 Teorema 17.2 (Dehn–Sommerville, vector `g` y Gorenstein)
+
+Del `h`-vector `(h_0,…,h_{d+1})` de Stanley–Reisner se extrae el **vector `g` de
+McMullen**
+
+```
+g_0 = 1,     g_i = h_i − h_{i−1},     1 ≤ i ≤ ⌊(d+1)/2⌋.
+```
+
+Se certifica la **simetría de Dehn–Sommerville** `h_i = h_{d+1−i}` para todo `i`,
+que junto con `g_i ≥ 0` y `h_{d+1} = 1` da el criterio de Gorenstein sobre el
+`h`-vector. Las tablas son:
+
+```
+testigo       D   h                      g          simetría   Gorenstein
+C_3           2   [1,1,1]                [1,0]      sí         sí
+∂Δ³           3   [1,1,1,1]              [1,0]      sí         sí
+C_3 * C_3     4   [1,2,3,2,1]            [1,1,1]    sí         sí
+RP²           3   [1,3,6,0]              [1,2]      no         no
+T²            3   [1,4,10,−1]            [1,3]      no         no
+```
+
+Las tres esferas cumplen la simetría; `RP²` y el toro minimal la rompen. El vector
+`g` es no negativo en los cinco testigos, de modo que la obstrucción a Gorenstein
+se lee directamente en la asimetría del `h`-vector y en `h_D ≠ 1`.
+
+### 17.3 Teorema 17.3 (Laplaciano de Eckmann–Hodge y McKean–Singer)
+
+Con las matrices enteras de frontera `∂_k` se construye el **Laplaciano
+combinatorio**
+
+```
+L_k = ∂_{k+1} ∂_{k+1}^T + ∂_k^T ∂_k   ∈ Z^{f_k × f_k},
+```
+
+con `∂_0 = 0` y `∂_{d+1} = 0`. Se certifica el **teorema combinatorio de Hodge**
+
+```
+dim ker(L_k) = β_k(K; Q)
+```
+
+mediante rango exacto sobre `Q` (`Fraction`), la **identidad de McKean–Singer
+combinatoria**
+
+```
+Σ_{k=0}^{d} (−1)^k Tr(L_k) = 0,
+```
+
+y la compatibilidad de Euler `Σ_k (−1)^k f_k = χ(K)`. La energía espectral total
+`Σ_k Tr(L_k)` es un entero no negativo. Los valores exactos son:
+
+```
+testigo      d   f              Tr(L_k)           β_k          energía   χ
+C_3          1   [3,3]          [6,6]             [1,1]        12        0
+∂Δ³          2   [4,6,4]        [12,24,12]        [1,0,1]      48        2
+C_3 * C_3    3   [6,15,18,9]    [30,84,90,36]     [1,0,0,1]    240       0
+RP²          2   [6,15,10]      [30,60,30]        [1,0,0]      120       1
+T²           2   [7,21,14]      [42,84,42]        [1,2,1]      168       0
+Δ³           3   [4,6,4,1]      [12,24,16,4]      [1,0,0,0]    56        1
+```
+
+`dim ker(L_k) = β_k(K;Q)` se cumple en todos los grados y en los seis testigos.
+La suma alternada de trazas es `0` en todos; la bola `Δ³` añade el caso con
+frontera, donde `β_0 = 1` y el resto es nulo.
+
+### 17.4 Teorema 17.4 (cierre aditivo)
+
+El bloque `beh_gorenstein_y_hodge_combinatorio` solo **añade** claves al recibo:
+no reescribe ningún bloque de `v0.1.0`–`v0.11.0`; `beh` y `gorenstein` cubren los
+cinco testigos propios y `hodge` cubre esos cinco más `Δ³`; no contiene `float`
+ni rutas absolutas. Las cuatro leyes son:
+
+- `H_UNI_45`: Betti totales, identidad alternada y cota BEH;
+- `H_UNI_46`: Dehn–Sommerville, vector `g` y criterio de Gorenstein;
+- `H_UNI_47`: Laplaciano de Eckmann–Hodge, Hodge combinatorio y McKean–Singer;
+- `H_UNI_48`: cierre aditivo y verificación estructural exacta.
+
+Límites registrados: los Betti totales y la cota BEH se evalúan sobre `Q`, `F_2` y
+`F_3`, no para cuerpos de característica arbitraria. La simetría de
+Dehn–Sommerville se audita sobre el `h`-vector de Stanley–Reisner y es condición
+de Gorenstein en el caso Cohen–Macaulay auditado, no un criterio general. El rango
+del Laplaciano se calcula sobre `Q`; la dependencia modular de la torsión no se
+reconstruye con `L_k`. Los Betti totales se agregan de la tabla bigraduada de
+Hochster: no se construye la resolución libre minimal. Las leyes se verifican en
+cinco testigos propios y en `Δ³`, no sobre familias infinitas.
+
+---
+
+## 18. Determinismo y verificabilidad
 
 El recibo se serializa con JSON canónico (claves ordenadas, sin espacios, ASCII),
 se sella con SHA-256 sobre el cuerpo sin el campo `sha256`, y se verifica en dos
@@ -1592,7 +1726,7 @@ solo la biblioteca estándar.
 
 ---
 
-## 18. Resumen de magnitudes exactas
+## 19. Resumen de magnitudes exactas
 
 ```
 C_3:  det A = 2,  SNF (1,1,2),  torsión Z/2,  Δ = 1,

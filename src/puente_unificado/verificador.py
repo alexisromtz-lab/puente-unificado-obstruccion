@@ -997,6 +997,185 @@ def _estructura_auslander(bloque):
     return comprobaciones
 
 
+_BEH_TESTIGOS = dict(_HM_TESTIGOS)
+_BEH_HODGE_TESTIGOS = dict(_BEH_TESTIGOS)
+_BEH_HODGE_TESTIGOS["disco_3"] = 4
+
+_BEH_PDIM = {
+    "ciclo_3_frustrado": {"Q": 1, "F_2": 1, "F_3": 1},
+    "esfera_2": {"Q": 1, "F_2": 1, "F_3": 1},
+    "c3_join_c3": {"Q": 2, "F_2": 2, "F_3": 2},
+    "rp2": {"Q": 3, "F_2": 4, "F_3": 3},
+    "toro_7": {"Q": 5, "F_2": 5, "F_3": 5},
+}
+
+_BEH_BETTI = {
+    "ciclo_3_frustrado": {
+        "Q": [1, 1], "F_2": [1, 1], "F_3": [1, 1]},
+    "esfera_2": {
+        "Q": [1, 1], "F_2": [1, 1], "F_3": [1, 1]},
+    "c3_join_c3": {
+        "Q": [1, 2, 1], "F_2": [1, 2, 1], "F_3": [1, 2, 1]},
+    "rp2": {
+        "Q": [1, 10, 15, 6], "F_2": [1, 10, 15, 7, 1],
+        "F_3": [1, 10, 15, 6]},
+    "toro_7": {
+        "Q": [1, 21, 49, 42, 15, 2],
+        "F_2": [1, 21, 49, 42, 15, 2],
+        "F_3": [1, 21, 49, 42, 15, 2]},
+}
+
+_BEH_INTERSECCION = {
+    "ciclo_3_frustrado": True,
+    "esfera_2": True,
+    "c3_join_c3": True,
+    "rp2": False,
+    "toro_7": False,
+}
+
+_BEH_GORENSTEIN = {
+    "ciclo_3_frustrado": {
+        "h": [1, 1, 1], "g": [1, 0], "simetria": True, "gorenstein": True},
+    "esfera_2": {
+        "h": [1, 1, 1, 1], "g": [1, 0], "simetria": True,
+        "gorenstein": True},
+    "c3_join_c3": {
+        "h": [1, 2, 3, 2, 1], "g": [1, 1, 1], "simetria": True,
+        "gorenstein": True},
+    "rp2": {
+        "h": [1, 3, 6, 0], "g": [1, 2], "simetria": False,
+        "gorenstein": False},
+    "toro_7": {
+        "h": [1, 4, 10, -1], "g": [1, 3], "simetria": False,
+        "gorenstein": False},
+}
+
+_BEH_HODGE = {
+    "ciclo_3_frustrado": {
+        "dimension": 1, "trazas": [6, 6], "nulidades": [1, 1],
+        "betti": [1, 1], "energia": 12},
+    "esfera_2": {
+        "dimension": 2, "trazas": [12, 24, 12], "nulidades": [1, 0, 1],
+        "betti": [1, 0, 1], "energia": 48},
+    "c3_join_c3": {
+        "dimension": 3, "trazas": [30, 84, 90, 36],
+        "nulidades": [1, 0, 0, 1], "betti": [1, 0, 0, 1],
+        "energia": 240},
+    "rp2": {
+        "dimension": 2, "trazas": [30, 60, 30], "nulidades": [1, 0, 0],
+        "betti": [1, 0, 0], "energia": 120},
+    "toro_7": {
+        "dimension": 2, "trazas": [42, 84, 42], "nulidades": [1, 2, 1],
+        "betti": [1, 2, 1], "energia": 168},
+    "disco_3": {
+        "dimension": 3, "trazas": [12, 24, 16, 4],
+        "nulidades": [1, 0, 0, 0], "betti": [1, 0, 0, 0],
+        "energia": 56},
+}
+
+
+def _estructura_beh(bloque):
+    """Comprueba las claves de ``beh_gorenstein_y_hodge_combinatorio``."""
+    if not isinstance(bloque, dict):
+        return [_comprobacion("beh_presente", False, None)]
+    comprobaciones = [_comprobacion("beh_presente", True)]
+
+    beh = bloque.get("beh", {})
+    gorenstein = bloque.get("gorenstein", {})
+    hodge = bloque.get("hodge", {})
+    comprobaciones.append(_comprobacion(
+        "beh_testigos", set(beh) == set(_BEH_TESTIGOS), sorted(beh)))
+    comprobaciones.append(_comprobacion(
+        "beh_gorenstein_testigos",
+        set(gorenstein) == set(_BEH_TESTIGOS), sorted(gorenstein)))
+    comprobaciones.append(_comprobacion(
+        "beh_hodge_testigos",
+        set(hodge) == set(_BEH_HODGE_TESTIGOS), sorted(hodge)))
+
+    for clave in sorted(_BEH_TESTIGOS):
+        n = _BEH_TESTIGOS[clave]
+        datos = beh.get(clave, {})
+        campos = datos.get("campos", {})
+        comprobaciones.append(_comprobacion(
+            "%s: beh_campos" % clave,
+            set(campos) == {"Q", "F_2", "F_3"}
+            and datos.get("se_cumple") is True))
+        comprobaciones.append(_comprobacion(
+            "%s: beh_pdim" % clave,
+            all(campos.get(etiqueta, {}).get("pdim") == esperado
+                for etiqueta, esperado in _BEH_PDIM[clave].items())))
+        comprobaciones.append(_comprobacion(
+            "%s: beh_betti" % clave,
+            all(campos.get(etiqueta, {}).get("betti_totales") == esperado
+                for etiqueta, esperado in _BEH_BETTI[clave].items())))
+        comprobaciones.append(_comprobacion(
+            "%s: beh_cota" % clave,
+            all(campos.get(etiqueta, {}).get("cota_ok") is True
+                and campos[etiqueta].get("suma_ok") is True
+                and campos[etiqueta].get("alternada_ok") is True
+                for etiqueta in ("Q", "F_2", "F_3"))))
+        comprobaciones.append(_comprobacion(
+            "%s: beh_interseccion" % clave,
+            all(campos.get(etiqueta, {}).get("interseccion_completa")
+                is _BEH_INTERSECCION[clave]
+                for etiqueta in ("Q", "F_2", "F_3"))))
+
+        gor = gorenstein.get(clave, {})
+        esperado = _BEH_GORENSTEIN[clave]
+        comprobaciones.append(_comprobacion(
+            "%s: gorenstein_h" % clave,
+            gor.get("h") == esperado["h"]
+            and gor.get("g") == esperado["g"]))
+        comprobaciones.append(_comprobacion(
+            "%s: gorenstein_simetria" % clave,
+            gor.get("simetria_dehn_sommerville") is esperado["simetria"]
+            and gor.get("gorenstein") is esperado["gorenstein"]))
+
+    for clave in sorted(_BEH_HODGE_TESTIGOS):
+        n = _BEH_HODGE_TESTIGOS[clave]
+        datos = hodge.get(clave, {})
+        esperado = _BEH_HODGE[clave]
+        grados = datos.get("grados", [])
+        comprobaciones.append(_comprobacion(
+            "%s: hodge_campos" % clave,
+            datos.get("vertices") == n
+            and datos.get("dimension") == esperado["dimension"]
+            and len(grados) == esperado["dimension"] + 1))
+        comprobaciones.append(_comprobacion(
+            "%s: hodge_trazas" % clave,
+            [g.get("traza") for g in grados] == esperado["trazas"]))
+        comprobaciones.append(_comprobacion(
+            "%s: hodge_nulidad" % clave,
+            [g.get("nulidad") for g in grados] == esperado["nulidades"]
+            and [g.get("betti_Q") for g in grados] == esperado["betti"]))
+        comprobaciones.append(_comprobacion(
+            "%s: hodge_identidades" % clave,
+            datos.get("energia_total") == esperado["energia"]
+            and datos.get("trazas_ok") is True
+            and datos.get("euler_ok") is True
+            and datos.get("hodge_global") is True
+            and datos.get("se_cumple") is True
+            and all(g.get("hodge_ok") is True for g in grados)))
+
+    leyes = bloque.get("leyes", {})
+    comprobaciones.append(_comprobacion(
+        "beh_leyes_todas", leyes.get("todas") is True))
+    for nombre in ("H_UNI_45", "H_UNI_46", "H_UNI_47", "H_UNI_48"):
+        ley = leyes.get(nombre, {})
+        comprobaciones.append(_comprobacion(
+            "%s_se_cumple" % nombre, ley.get("se_cumple") is True))
+        comprobaciones.append(_comprobacion(
+            "%s_etiqueta" % nombre, ley.get("nombre") == nombre))
+    comprobaciones.append(_comprobacion(
+        "beh_limites",
+        isinstance(bloque.get("limites"), dict)
+        and len(bloque.get("limites", {})) == 5,
+        sorted(bloque.get("limites", {}))))
+    comprobaciones.append(_comprobacion(
+        "beh_todas", bloque.get("todas") is True))
+    return comprobaciones
+
+
 def _estructura_stanley_reisner(bloque):
     """Comprueba las claves del bloque ``stanley_reisner_y_morse``."""
     if not isinstance(bloque, dict):
@@ -1275,6 +1454,8 @@ def verificar_estructura(recibo):
         _estructura_hochster(recibo.get("hochster_morse_complejo_y_ls")))
     comprobaciones.extend(
         _estructura_auslander(recibo.get("auslander_terai_uct_y_colapso")))
+    comprobaciones.extend(
+        _estructura_beh(recibo.get("beh_gorenstein_y_hodge_combinatorio")))
 
     return {
         "ok": all(c["se_cumple"] for c in comprobaciones),
@@ -1920,6 +2101,69 @@ def self_test():
     for nombre in ("H_UNI_41", "H_UNI_42", "H_UNI_43", "H_UNI_44"):
         check(nombre, at_leyes[nombre]["se_cumple"])
     check("at_todas", bloque_at["todas"])
+
+    # --- BEH, Dehn-Sommerville y Hodge combinatorio (v0.12.0) -----------
+    from . import beh_hodge as bh
+
+    for nombre, (n, _, facetas) in bh.testigos().items():
+        datos = bh.auditar_beh_y_gorenstein(facetas, n)
+        beh = datos["beh"]["campos"]
+        gor = datos["gorenstein"]
+        esperado = _BEH_GORENSTEIN[nombre]
+        check("%s_beh" % nombre,
+              datos["vertices"] == n
+              and datos["se_cumple"] is True
+              and all(
+                  beh[etiqueta]["pdim"] == _BEH_PDIM[nombre][etiqueta]
+                  and beh[etiqueta]["betti_totales"]
+                  == _BEH_BETTI[nombre][etiqueta]
+                  and beh[etiqueta]["cota_ok"] is True
+                  and beh[etiqueta]["suma_ok"] is True
+                  and beh[etiqueta]["alternada_ok"] is True
+                  and beh[etiqueta]["interseccion_completa"]
+                  is _BEH_INTERSECCION[nombre]
+                  for etiqueta in ("Q", "F_2", "F_3")))
+        check("%s_gorenstein" % nombre,
+              gor["h"] == esperado["h"]
+              and gor["g"] == esperado["g"]
+              and gor["simetria_dehn_sommerville"] is esperado["simetria"]
+              and gor["gorenstein"] is esperado["gorenstein"])
+
+    for nombre, (n, _, facetas) in bh.testigos_hodge().items():
+        datos = bh.auditar_laplaciano_eckmann_hodge(facetas, n)
+        esperado = _BEH_HODGE[nombre]
+        grados = datos["grados"]
+        check("%s_hodge" % nombre,
+              datos["vertices"] == n
+              and datos["dimension"] == esperado["dimension"]
+              and [g["traza"] for g in grados] == esperado["trazas"]
+              and [g["nulidad"] for g in grados] == esperado["nulidades"]
+              and [g["betti_Q"] for g in grados] == esperado["betti"]
+              and datos["energia_total"] == esperado["energia"]
+              and datos["hodge_global"] is True
+              and datos["trazas_ok"] is True
+              and datos["euler_ok"] is True
+              and datos["se_cumple"] is True)
+
+    rp2_beh = bh.auditar_beh_y_gorenstein(
+        bh.testigos()["rp2"][2], bh.testigos()["rp2"][0])
+    check("rp2_beh_f2_exceso",
+          rp2_beh["beh"]["campos"]["F_2"]["pdim"] == 4
+          and rp2_beh["beh"]["campos"]["F_2"]["interseccion_completa"]
+          is False
+          and rp2_beh["gorenstein"]["simetria_dehn_sommerville"] is False)
+    check("toro_beh_exceso",
+          bh.auditar_beh_y_gorenstein(
+              bh.testigos()["toro_7"][2],
+              bh.testigos()["toro_7"][0])["gorenstein"]["h"]
+          == [1, 4, 10, -1])
+
+    bloque_bh = bh.construir_beh_hodge()
+    bh_leyes = bloque_bh["leyes"]
+    check("bh_leyes_todas", bh_leyes["todas"])
+    for nombre in ("H_UNI_45", "H_UNI_46", "H_UNI_47", "H_UNI_48"):
+        check(nombre, bh_leyes[nombre]["se_cumple"])
+    check("bh_todas", bloque_bh["todas"])
 
     return {
         "ok": all(c["se_cumple"] for c in comprobaciones),

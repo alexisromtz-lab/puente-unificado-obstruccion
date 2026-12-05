@@ -1,6 +1,6 @@
 # Puente Unificado de Obstrucciones de Frontera
 
-**v0.11.0** — una misma obstrucción de frontera, vista por seis lentes exactas,
+**v0.12.0** — una misma obstrucción de frontera, vista por seis lentes exactas,
 con sus correcciones de orden superior (copa, Massey y Möbius ternario), su
 geometría (el complejo de consistencia y la torre de la obstrucción), su
 **progresión** (la persistencia exacta de la filtración por tamaño de coalición),
@@ -17,7 +17,9 @@ complejo diferencial de Morse con torsión y la longitud de copa que acota la
 categoría de Lusternik–Schnirelmann, y su **profundidad y colapsabilidad**:
 Auslander–Buchsbaum, la dualidad de Terai–Eagon–Reiner, el colapso de Whitehead
 frente a la compresión de Forman–Morse y los coeficientes universales con su
-salto modular.
+salto modular, y su **espectro combinatorio**: la cota de
+Buchsbaum–Eisenbud–Horrocks, la simetría de Dehn–Sommerville con el vector `g` y
+el Laplaciano de Eckmann–Hodge con la identidad de McKean–Singer.
 
 Este repositorio es una *piedra de Rosetta ejecutable*: no afirma que seis teorías
 "se parezcan", sino que **calcula** un único sistema acoplado canónico y demuestra,
@@ -28,7 +30,7 @@ proyecciones del mismo hecho algebraico.
 - Cero `float`, cero red, cero reloj, cero dependencias externas.
 - Un recibo determinista `RECIBO_UNIFICADO_CORPUS.json` con sello SHA-256
   autorreferente y verificador autónomo independiente.
-- 898 pruebas, `--self-test` con 372 comprobaciones, verificador autónomo con 576.
+- 976 pruebas, `--self-test` con 396 comprobaciones, verificador autónomo con 650.
 
 ---
 
@@ -640,7 +642,64 @@ ninguna clave anterior.
 
 ---
 
-## 12. Hipótesis del puente
+## 12. Betti totales, Dehn–Sommerville y Hodge (`v0.12.0`)
+
+`v0.11.0` midió la profundidad y el colapso. `v0.12.0` extrae el **espectro
+combinatorio** del mismo complejo en tres pasos exactos.
+
+**Betti totales y cota BEH (`H_UNI_45`).** De la tabla bigraduada de Hochster se
+agregan `B_i = Σ_j β_{i,j}` para `0 ≤ i ≤ p = pdim`. Se certifica la identidad
+alternada `Σ_i (−1)^i B_i = 0` y la cota de **Buchsbaum–Eisenbud–Horrocks**
+`B_i ≥ C(p,i)`, `Σ_i B_i ≥ 2^p`:
+
+```
+testigo       p (Q/F_2/F_3)   B_i Q / F_2 / F_3
+C_3           1/1/1           [1,1] ×3
+∂Δ³           1/1/1           [1,1] ×3
+C_3 * C_3     2/2/2           [1,2,1] ×3
+RP²           3/4/3           [1,10,15,6] / [1,10,15,7,1] / [1,10,15,6]
+T²            5/5/5           [1,21,49,42,15,2] ×3
+```
+
+La cota es igualdad exacta en `C_3`, `∂Δ³` y `C_3 * C_3`; `RP²` y el toro tienen
+exceso proyectivo.
+
+**Dehn–Sommerville y vector `g` (`H_UNI_46`).** Con `g_0 = 1` y
+`g_i = h_i − h_{i−1}` se certifica `h_i = h_{d+1−i}`, `g_i ≥ 0` y `h_{d+1} = 1`:
+
+```
+testigo       h                g          simetría   Gorenstein
+C_3           [1,1,1]          [1,0]      sí         sí
+∂Δ³           [1,1,1,1]        [1,0]      sí         sí
+C_3 * C_3     [1,2,3,2,1]      [1,1,1]    sí         sí
+RP²           [1,3,6,0]        [1,2]      no         no
+T²            [1,4,10,−1]      [1,3]      no         no
+```
+
+**Laplaciano de Eckmann–Hodge (`H_UNI_47`).** Con
+`L_k = ∂_{k+1}∂_{k+1}^T + ∂_k^T∂_k` se certifica `dim ker(L_k) = β_k(K;Q)` por
+rango exacto sobre `Q`, la cancelación `Σ_k (−1)^k Tr(L_k) = 0` y `Σ_k (−1)^k f_k
+= χ(K)`:
+
+```
+testigo      d   f              Tr(L_k)           β_k          energía   χ
+C_3          1   [3,3]          [6,6]             [1,1]        12        0
+∂Δ³          2   [4,6,4]        [12,24,12]        [1,0,1]      48        2
+C_3 * C_3    3   [6,15,18,9]    [30,84,90,36]     [1,0,0,1]    240       0
+RP²          2   [6,15,10]      [30,60,30]        [1,0,0]      120       1
+T²           2   [7,21,14]      [42,84,42]        [1,2,1]      168       0
+Δ³           3   [4,6,4,1]      [12,24,16,4]      [1,0,0,0]    56        1
+```
+
+El bloque aditivo `beh_gorenstein_y_hodge_combinatorio` no altera ninguna clave
+anterior y su cierre `H_UNI_48` comprueba conjuntos de testigos, ausencia de
+`float` y de rutas absolutas, y la verdad de las tres leyes. Límites: los Betti
+se agregan de Hochster (no se construye la resolución minimal), el rango es
+racional y las leyes se certifican en cinco testigos más `Δ³`.
+
+---
+
+## 13. Hipótesis del puente
 
 - **H_UNI_1 (misma familia):** las seis lentes se calculan sobre la misma matriz
   de incidencia y el mismo vector de holonomía.
@@ -738,7 +797,7 @@ el autónomo.
 
 ---
 
-## 13. Grados de libertad
+## 14. Grados de libertad
 
 El sistema tiene `k` variables `x_i` y `k` restricciones. Para `C_3` el sistema es
 cuadrado con `det A = 2`, sin grados de libertad racionales: la solución es única
@@ -751,7 +810,7 @@ reaparece como clase topológica esencial de `K` (`dof_algebraico + dof_topologi
 
 ---
 
-## 14. Uso
+## 15. Uso
 
 ```bash
 # Pruebas
@@ -777,7 +836,7 @@ Dos emisiones consecutivas son **byte a byte idénticas** (`cmp` RC 0).
 
 ---
 
-## 15. Estructura
+## 16. Estructura
 
 ```
 puente.py                          lanzador de la CLI
@@ -800,10 +859,11 @@ src/puente_unificado/
   morse_reisner.py    ideal de Stanley-Reisner, Reisner y Morse H_UNI_33-36
   hochster_morse.py   Hochster, Morse diferencial y copa H_UNI_37-40
   auslander_terai.py  Auslander-Buchsbaum, Terai, colapso y UCT H_UNI_41-44
+  beh_hodge.py        Betti BEH, Dehn-Sommerville y Laplaciano H_UNI_45-48
   recibo.py           construcción y esquema del recibo
   verificador.py      verificación estructural y por recomputo
   cli.py              códigos de salida
-tests/                898 pruebas exactas
+tests/                976 pruebas exactas
 TEORIA_UNIFICADA.md   desarrollo matemático
 ```
 

@@ -50,6 +50,11 @@ Comprueba, sin importar el paquete:
     determinista de Whitehead frente a la compresion de Forman-Morse y
     coeficientes universales con el salto modular de ``pdim``, con las leyes
     ``H_UNI_41``-``H_UNI_44``.
+16. El bloque ``beh_gorenstein_y_hodge_combinatorio`` (v0.12.0): Betti totales
+    y cota de Buchsbaum-Eisenbud-Horrocks, simetria de Dehn-Sommerville con
+    el vector ``g`` y criterio de Gorenstein, y Laplaciano combinatorio de
+    Eckmann-Hodge con la identidad de McKean-Singer, con las leyes
+    ``H_UNI_45``-``H_UNI_48``.
 
 No re-deriva las matematicas: eso lo hace ``puente.py --verificar``.  Este
 script prueba integridad, forma y coherencia interna con un unico archivo.
@@ -61,7 +66,7 @@ import os
 import sys
 
 ESQUEMA = "RECIBO_UNIFICADO_CORPUS"
-VERSION = "0.11.0"
+VERSION = "0.12.0"
 INSTANCIAS = ["arbol_abierto", "ciclo_3_frustrado", "ciclo_4_consistente"]
 LENTES = [
     "algebra_fp",
@@ -1052,6 +1057,131 @@ def verificar(recibo):
     check("auslander_limites", isinstance(auslander.get("limites"), dict)
           and len(auslander.get("limites", {})) == 5)
     check("auslander_todas", auslander.get("todas") is True)
+
+    beh = recibo.get("beh_gorenstein_y_hodge_combinatorio")
+    check("beh_presente", isinstance(beh, dict), type(beh).__name__)
+    if not isinstance(beh, dict):
+        beh = {}
+    btestigos = {
+        "ciclo_3_frustrado": 3,
+        "esfera_2": 4,
+        "c3_join_c3": 6,
+        "rp2": 6,
+        "toro_7": 7,
+    }
+    htestigos = dict(btestigos)
+    htestigos["disco_3"] = 4
+    bpdim = {
+        "ciclo_3_frustrado": {"Q": 1, "F_2": 1, "F_3": 1},
+        "esfera_2": {"Q": 1, "F_2": 1, "F_3": 1},
+        "c3_join_c3": {"Q": 2, "F_2": 2, "F_3": 2},
+        "rp2": {"Q": 3, "F_2": 4, "F_3": 3},
+        "toro_7": {"Q": 5, "F_2": 5, "F_3": 5},
+    }
+    bbetti = {
+        "ciclo_3_frustrado": {
+            "Q": [1, 1], "F_2": [1, 1], "F_3": [1, 1]},
+        "esfera_2": {
+            "Q": [1, 1], "F_2": [1, 1], "F_3": [1, 1]},
+        "c3_join_c3": {
+            "Q": [1, 2, 1], "F_2": [1, 2, 1], "F_3": [1, 2, 1]},
+        "rp2": {
+            "Q": [1, 10, 15, 6], "F_2": [1, 10, 15, 7, 1],
+            "F_3": [1, 10, 15, 6]},
+        "toro_7": {
+            "Q": [1, 21, 49, 42, 15, 2],
+            "F_2": [1, 21, 49, 42, 15, 2],
+            "F_3": [1, 21, 49, 42, 15, 2]},
+    }
+    binterseccion = {
+        "ciclo_3_frustrado": True,
+        "esfera_2": True,
+        "c3_join_c3": True,
+        "rp2": False,
+        "toro_7": False,
+    }
+    bgorenstein = {
+        "ciclo_3_frustrado": ([1, 1, 1], [1, 0], True, True),
+        "esfera_2": ([1, 1, 1, 1], [1, 0], True, True),
+        "c3_join_c3": ([1, 2, 3, 2, 1], [1, 1, 1], True, True),
+        "rp2": ([1, 3, 6, 0], [1, 2], False, False),
+        "toro_7": ([1, 4, 10, -1], [1, 3], False, False),
+    }
+    bhodge = {
+        "ciclo_3_frustrado": (1, [6, 6], [1, 1], [1, 1], 12),
+        "esfera_2": (2, [12, 24, 12], [1, 0, 1], [1, 0, 1], 48),
+        "c3_join_c3": (3, [30, 84, 90, 36], [1, 0, 0, 1], [1, 0, 0, 1],
+                       240),
+        "rp2": (2, [30, 60, 30], [1, 0, 0], [1, 0, 0], 120),
+        "toro_7": (2, [42, 84, 42], [1, 2, 1], [1, 2, 1], 168),
+        "disco_3": (3, [12, 24, 16, 4], [1, 0, 0, 0], [1, 0, 0, 0], 56),
+    }
+    for seccion, esperado in (
+            ("beh", set(btestigos)),
+            ("gorenstein", set(btestigos)),
+            ("hodge", set(htestigos))):
+        datos = beh.get(seccion, {})
+        check("beh_%s_testigos" % seccion, set(datos) == esperado,
+              sorted(datos))
+    for clave in sorted(btestigos):
+        n = btestigos[clave]
+        datos = beh.get("beh", {}).get(clave, {})
+        campos = datos.get("campos", {})
+        check("%s: beh_campos" % clave,
+              set(campos) == {"Q", "F_2", "F_3"}
+              and datos.get("se_cumple") is True)
+        check("%s: beh_pdim" % clave,
+              all(campos.get(etiqueta, {}).get("pdim") == esperado
+                  for etiqueta, esperado in bpdim[clave].items()))
+        check("%s: beh_betti" % clave,
+              all(campos.get(etiqueta, {}).get("betti_totales") == esperado
+                  for etiqueta, esperado in bbetti[clave].items()))
+        check("%s: beh_cota" % clave,
+              all(campos.get(etiqueta, {}).get("cota_ok") is True
+                  and campos[etiqueta].get("suma_ok") is True
+                  and campos[etiqueta].get("alternada_ok") is True
+                  for etiqueta in ("Q", "F_2", "F_3")))
+        check("%s: beh_interseccion" % clave,
+              all(campos.get(etiqueta, {}).get("interseccion_completa")
+                  is binterseccion[clave]
+                  for etiqueta in ("Q", "F_2", "F_3")))
+        gor = beh.get("gorenstein", {}).get(clave, {})
+        h, g, sim, goren = bgorenstein[clave]
+        check("%s: gorenstein_h" % clave,
+              gor.get("h") == h and gor.get("g") == g)
+        check("%s: gorenstein_simetria" % clave,
+              gor.get("simetria_dehn_sommerville") is sim
+              and gor.get("gorenstein") is goren)
+
+    for clave in sorted(htestigos):
+        n = htestigos[clave]
+        datos = beh.get("hodge", {}).get(clave, {})
+        dimension, trazas, nulidades, betti, energia = bhodge[clave]
+        grados = datos.get("grados", [])
+        check("%s: hodge_campos" % clave,
+              datos.get("vertices") == n
+              and datos.get("dimension") == dimension
+              and len(grados) == dimension + 1)
+        check("%s: hodge_trazas" % clave,
+              [g.get("traza") for g in grados] == trazas)
+        check("%s: hodge_nulidad" % clave,
+              [g.get("nulidad") for g in grados] == nulidades
+              and [g.get("betti_Q") for g in grados] == betti)
+        check("%s: hodge_identidades" % clave,
+              datos.get("energia_total") == energia
+              and datos.get("trazas_ok") is True
+              and datos.get("euler_ok") is True
+              and datos.get("hodge_global") is True
+              and datos.get("se_cumple") is True)
+    bleyes = beh.get("leyes", {})
+    check("beh_leyes_todas", bleyes.get("todas") is True)
+    for nombre in ("H_UNI_45", "H_UNI_46", "H_UNI_47", "H_UNI_48"):
+        ley = bleyes.get(nombre, {})
+        check("%s: se_cumple" % nombre, ley.get("se_cumple") is True)
+        check("%s: etiqueta" % nombre, ley.get("nombre") == nombre)
+    check("beh_limites", isinstance(beh.get("limites"), dict)
+          and len(beh.get("limites", {})) == 5)
+    check("beh_todas", beh.get("todas") is True)
 
     consistencia = recibo.get("consistencia", {})
     afirmaciones = consistencia.get("afirmaciones", [])

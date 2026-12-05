@@ -8,7 +8,7 @@ Estructura::
 
     {
       "esquema": "RECIBO_UNIFICADO_CORPUS",
-      "version": "0.11.0",
+      "version": "0.12.0",
       "sistema": {...},
       "instancias": {
          "ciclo_3_frustrado": {"lentes": {...}, "obstruccion": true},
@@ -54,6 +54,10 @@ Estructura::
          "auslander_terai": {...}, "colapso": {...}, "uct": {...},
          "leyes": {"H_UNI_41": {...}, ...}
       },
+      "beh_gorenstein_y_hodge_combinatorio": {
+         "beh": {...}, "gorenstein": {...}, "hodge": {...},
+         "leyes": {"H_UNI_45": {...}, ...}
+      },
       "consistencia": {"afirmaciones": [...], "todas": true},
       "sha256": "..."
     }
@@ -93,7 +97,12 @@ cota de Lusternik-Schnirelmann ``H_UNI_37``-``H_UNI_40``.  El bloque
 profundidad y deficiencia de Cohen-Macaulay, la dualidad de Terai y la
 equivalencia de Eagon-Reiner, el colapso determinista de Whitehead frente a
 la compresion de Forman-Morse y los coeficientes universales con el salto
-modular de la profundidad proyectiva ``H_UNI_41``-``H_UNI_44``.
+modular de la profundidad proyectiva ``H_UNI_41``-``H_UNI_44``.  El bloque
+``beh_gorenstein_y_hodge_combinatorio`` (v0.12.0) anade los Betti totales y la
+cota de Buchsbaum-Eisenbud-Horrocks, la simetria de Dehn-Sommerville con el
+vector ``g`` y el criterio de Gorenstein sobre el ``h``-vector, y el
+Laplaciano combinatorio de Eckmann-Hodge con la identidad de McKean-Singer
+``H_UNI_45``-``H_UNI_48``.
 """
 
 from . import __version__
@@ -101,6 +110,7 @@ from . import algebra_fp, bellman_exacto, cohomologia_stokes, frontera_entera
 from . import (
     alexander,
     auslander_terai,
+    beh_hodge,
     cohomologia_entera,
     complejo_consistencia,
     hochster_morse,
@@ -391,6 +401,8 @@ def construir_recibo():
             hochster_morse.construir_hochster_morse(),
         "auslander_terai_uct_y_colapso":
             auslander_terai.construir_auslander_terai(),
+        "beh_gorenstein_y_hodge_combinatorio":
+            beh_hodge.construir_beh_hodge(),
     }
     cuerpo["consistencia"] = _consistencia(instancias)
     return sellar(cuerpo)
