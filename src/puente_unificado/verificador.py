@@ -272,6 +272,119 @@ def _estructura_persistencia(bloque):
     return comprobaciones
 
 
+def _estructura_dualidad(bloque):
+    """Comprueba las claves del bloque ``dualidad_alexander`` (v0.5.0)."""
+    if not isinstance(bloque, dict):
+        return [_comprobacion("dualidad_alexander_presente", False, None)]
+    comprobaciones = [
+        _comprobacion("dualidad_alexander_presente", True)
+    ]
+    testigos = bloque.get("testigos", {})
+    esperados = {
+        "ciclo_3_frustrado", "ciclo_4_consistente", "arbol_abierto",
+        "hipergrafo_ternario", "dos_triangulos",
+    }
+    comprobaciones.append(_comprobacion(
+        "dualidad_cinco_testigos", set(testigos) == esperados,
+        sorted(testigos)))
+    for clave in sorted(esperados):
+        a = testigos.get(clave, {})
+        n = a.get("vertices")
+        propio = a.get("propio")
+        uniforme = a.get("uniforme")
+        comp = a.get("complejo", {})
+        f_vector = comp.get("f_vector", [])
+        betti = comp.get("betti_reducida", [])
+        estructura_ok = (
+            isinstance(n, int)
+            and isinstance(propio, bool)
+            and isinstance(uniforme, bool)
+            and len(f_vector) == n
+            and len(betti) == n + 1
+        )
+        comprobaciones.append(_comprobacion(
+            "%s: dualidad_estructura" % clave, estructura_ok,
+            (n, len(f_vector), len(betti))))
+        if not estructura_ok:
+            continue
+        if not propio:
+            comprobaciones.append(_comprobacion(
+                "%s: dualidad_simplex_completo" % clave,
+                a.get("dual") is None
+                and a.get("euler") is None
+                and a.get("reparacion", {}).get("aplica") is False))
+            continue
+        dual = a.get("dual", {})
+        euler = a.get("euler", {})
+        reparacion = a.get("reparacion", {})
+        n_dual = dual.get("betti_reducida", [])
+        f_dual = dual.get("f_vector", [])
+        comprobaciones.append(_comprobacion(
+            "%s: dualidad_bloque_dual" % clave,
+            isinstance(dual, dict)
+            and len(n_dual) == n + 1
+            and len(f_dual) == n
+            and dual.get("biyeccion_ok") is True
+            and len(dual.get("minimales_no_caras", []))
+            == len(dual.get("facetas", [])),
+            (len(n_dual), len(f_dual), dual.get("biyeccion_ok"))))
+        comprobaciones.append(_comprobacion(
+            "%s: dualidad_euler" % clave,
+            euler.get("se_cumple") is True
+            and euler.get("diferencia") == 0
+            and euler.get("producto") == euler.get("reducida_K"),
+            (euler.get("reducida_K"), euler.get("producto"))))
+        if uniforme:
+            perdidas = reparacion.get("barras_perdidas", [])
+            ganadas = reparacion.get("barras_ganadas", [])
+            emp = reparacion.get("emparejamiento", {})
+            comprobaciones.append(_comprobacion(
+                "%s: dualidad_reparacion_uniforme" % clave,
+                reparacion.get("aplica") is True
+                and reparacion.get("dof_antes") == 1
+                and reparacion.get("dof_despues") == 0
+                and reparacion.get("distancia_cuello_botella") is None
+                and len(perdidas) == 1
+                and perdidas[0].get("tipo") == "esencial"
+                and perdidas[0].get("grado") == n - 2
+                and perdidas[0].get("nacimiento") == n - 1
+                and len(ganadas) == 1
+                and ganadas[0].get("tipo") == "finita"
+                and ganadas[0].get("grado") == n - 2
+                and ganadas[0].get("nacimiento") == n - 1
+                and ganadas[0].get("muerte") == n
+                and emp.get("completo") is True
+                and emp.get("coste_total") == 1,
+                (perdidas, ganadas, emp.get("coste_total"))))
+        else:
+            comprobaciones.append(_comprobacion(
+                "%s: dualidad_reparacion_no_uniforme" % clave,
+                reparacion.get("aplica") is False))
+    leyes = bloque.get("leyes", {})
+    comprobaciones.append(_comprobacion(
+        "dualidad_leyes_todas", leyes.get("todas") is True))
+    for nombre in ("H_UNI_17", "H_UNI_18", "H_UNI_19", "H_UNI_20"):
+        ley = leyes.get(nombre, {})
+        comprobaciones.append(_comprobacion(
+            "%s_se_cumple" % nombre, ley.get("se_cumple") is True))
+        comprobaciones.append(_comprobacion(
+            "%s_etiqueta" % nombre, ley.get("nombre") == nombre))
+    contraejemplo = bloque.get("contraejemplo_dos_triangulos", {})
+    comprobaciones.append(_comprobacion(
+        "dualidad_contraejemplo_dos_triangulos",
+        contraejemplo.get("se_cumple") is True
+        and contraejemplo.get("dof_inicial") == 1
+        and len(contraejemplo.get("minimales_no_caras", [])) == 2
+        and all(
+            r.get("dof_despues") == 2 and r.get("reduce_dof") is False
+            for r in contraejemplo.get("reparaciones", [])
+        ),
+        contraejemplo.get("dof_inicial")))
+    comprobaciones.append(_comprobacion(
+        "dualidad_todas", bloque.get("todas") is True))
+    return comprobaciones
+
+
 def verificar_estructura(recibo):
     comprobaciones = []
     comprobaciones.append(_comprobacion(
@@ -330,6 +443,8 @@ def verificar_estructura(recibo):
     comprobaciones.extend(_estructura_torre(recibo.get("torre_obstruccion")))
     comprobaciones.extend(
         _estructura_persistencia(recibo.get("persistencia_consistencia")))
+    comprobaciones.extend(
+        _estructura_dualidad(recibo.get("dualidad_alexander")))
 
     return {
         "ok": all(c["se_cumple"] for c in comprobaciones),
@@ -649,6 +764,57 @@ def self_test():
     check("persistencia_todas", per_leyes["todas"])
     for nombre in ("H_UNI_13", "H_UNI_14", "H_UNI_15", "H_UNI_16"):
         check(nombre, per_leyes[nombre]["se_cumple"])
+
+    # --- dualidad de Alexander (v0.5.0) ----------------------------------
+    from . import alexander as ax
+
+    a3 = ax.analizar_testigo(c3)
+    check("alexander_C3_propio", a3["propio"])
+    check("alexander_C3_dual_una_cara", a3["dual"]["caras"] == 1)
+    check("alexander_C3_dual_betti", a3["dual"]["betti_reducida"] == [1, 0, 0, 0])
+    check("alexander_C3_betti", a3["complejo"]["betti_reducida"] == [0, 0, 1, 0])
+    check("alexander_C3_euler", a3["euler"]["se_cumple"])
+    check("alexander_C3_euler_valor", a3["euler"]["reducida_K"] == -1)
+    check("alexander_C3_minimal", a3["dual"]["minimales_no_caras"] == [7])
+    check("alexander_C3_facetas", a3["dual"]["facetas"] == [0])
+    check("alexander_C3_biyeccion", a3["dual"]["biyeccion_ok"])
+    check("alexander_C3_reparacion", a3["reparacion"]["se_cumple"])
+    check("alexander_C3_coste", a3["reparacion"]["emparejamiento"][
+        "coste_total"] == 1)
+
+    at = ax.analizar_testigo(tern)
+    check("alexander_ternario_propio", at["propio"])
+    check("alexander_ternario_dual_betti",
+          at["dual"]["betti_reducida"] == [1, 0, 0, 0, 0])
+    check("alexander_ternario_euler", at["euler"]["se_cumple"])
+    check("alexander_ternario_reparacion", at["reparacion"]["se_cumple"])
+
+    a4 = ax.analizar_testigo(c4)
+    check("alexander_C4_simplex", not a4["propio"])
+    check("alexander_C4_sin_dual", a4["dual"] is None)
+    aa = ax.analizar_testigo(arb)
+    check("alexander_arbol_simplex", not aa["propio"])
+
+    dos = ax.analizar_testigo(ax._dos_triangulos())
+    check("alexander_dos_betti", dos["complejo"]["betti_reducida"]
+          == [0, 0, 0, 0, 1, 0, 0])
+    check("alexander_dos_dual_betti", dos["dual"]["betti_reducida"]
+          == [0, 1, 0, 0, 0, 0, 0])
+    check("alexander_dos_biyeccion", dos["dual"]["biyeccion_ok"])
+    check("alexander_dos_euler", dos["euler"]["se_cumple"])
+    check("alexander_dos_no_uniforme", not dos["uniforme"])
+
+    contra = ax.contraejemplo_dos_triangulos()
+    check("alexander_contraejemplo", contra["se_cumple"])
+    check("alexander_contraejemplo_dof", contra["dof_inicial"] == 1
+          and all(r["dof_despues"] == 2 for r in contra["reparaciones"]))
+
+    dualidad = ax.construir_dualidad()
+    ax_leyes = dualidad["leyes"]
+    check("alexander_leyes_todas", ax_leyes["todas"])
+    for nombre in ("H_UNI_17", "H_UNI_18", "H_UNI_19", "H_UNI_20"):
+        check(nombre, ax_leyes[nombre]["se_cumple"])
+    check("alexander_todas", dualidad["todas"])
 
     return {
         "ok": all(c["se_cumple"] for c in comprobaciones),

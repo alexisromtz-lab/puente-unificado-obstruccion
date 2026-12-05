@@ -8,7 +8,7 @@ Estructura::
 
     {
       "esquema": "RECIBO_UNIFICADO_CORPUS",
-      "version": "0.4.0",
+      "version": "0.5.0",
       "sistema": {...},
       "instancias": {
          "ciclo_3_frustrado": {"lentes": {...}, "obstruccion": true},
@@ -25,6 +25,10 @@ Estructura::
       "persistencia_consistencia": {
          "testigos": {...}, "leyes": {"H_UNI_13": {...}, ...}
       },
+      "dualidad_alexander": {
+         "testigos": {...}, "leyes": {"H_UNI_17": {...}, ...},
+         "contraejemplo_dos_triangulos": {...}
+      },
       "consistencia": {"afirmaciones": [...], "todas": true},
       "sha256": "..."
     }
@@ -37,12 +41,21 @@ anade la geometria del complejo de consistencia, el polinomio de Mobius y la
 conservacion del grado de libertad, sin tocar los bloques anteriores.  El
 bloque ``persistencia_consistencia`` (v0.4.0) anade la evolucion exacta de esa
 geometria: barras de la filtracion por tamano de coalicion y las leyes
-``H_UNI_13``-``H_UNI_16``, de nuevo sin tocar ningun bloque previo.
+``H_UNI_13``-``H_UNI_16``, de nuevo sin tocar ningun bloque previo.  El bloque
+``dualidad_alexander`` (v0.5.0) anade el complejo dual, la dualidad homologica,
+la biyeccion de facetas, la identidad de Euler con signo y la ley de reparacion
+uniforme ``H_UNI_17``-``H_UNI_20``.
 """
 
 from . import __version__
 from . import algebra_fp, bellman_exacto, cohomologia_stokes, frontera_entera
-from . import complejo_consistencia, juegos_kkt, orden_superior, persistencia
+from . import (
+    alexander,
+    complejo_consistencia,
+    juegos_kkt,
+    orden_superior,
+    persistencia,
+)
 from .exacto import sellar
 from .sistema import familia, juego_capacidad
 
@@ -312,6 +325,7 @@ def construir_recibo():
         "orden_superior": orden_superior.construir_orden_superior(),
         "torre_obstruccion": complejo_consistencia.construir_torre(),
         "persistencia_consistencia": persistencia.construir_persistencia(),
+        "dualidad_alexander": alexander.construir_dualidad(),
     }
     cuerpo["consistencia"] = _consistencia(instancias)
     return sellar(cuerpo)

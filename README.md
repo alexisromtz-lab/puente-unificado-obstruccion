@@ -1,9 +1,11 @@
 # Puente Unificado de Obstrucciones de Frontera
 
-**v0.4.0** — una misma obstrucción de frontera, vista por seis lentes exactas,
+**v0.5.0** — una misma obstrucción de frontera, vista por seis lentes exactas,
 con sus correcciones de orden superior (copa, Massey y Möbius ternario), su
-geometría (el complejo de consistencia y la torre de la obstrucción) y su
-**progresión**: la persistencia exacta de la filtración por tamaño de coalición.
+geometría (el complejo de consistencia y la torre de la obstrucción), su
+**progresión** (la persistencia exacta de la filtración por tamaño de coalición)
+y su **imagen dual**: la dualidad de Alexander, la conservación de Euler y la
+estabilidad de la reparación.
 
 Este repositorio es una *piedra de Rosetta ejecutable*: no afirma que seis teorías
 "se parezcan", sino que **calcula** un único sistema acoplado canónico y demuestra,
@@ -14,7 +16,7 @@ proyecciones del mismo hecho algebraico.
 - Cero `float`, cero red, cero reloj, cero dependencias externas.
 - Un recibo determinista `RECIBO_UNIFICADO_CORPUS.json` con sello SHA-256
   autorreferente y verificador autónomo independiente.
-- 283 pruebas, `--self-test` con 139 comprobaciones, verificador autónomo con 152.
+- 353 pruebas, `--self-test` con 170 comprobaciones, verificador autónomo con 181.
 
 ---
 
@@ -225,11 +227,66 @@ El contraste decisivo es `K = ∂Δ² * ∂Δ² ≅ S³` (dos triángulos disjun
 igualdad esencial = Betti **sigue valiendo**, pero la obstrucción nace en aridad
 `n−2` y el complejo no es uniforme: por eso `H_UNI_14` y `H_UNI_15` se enuncian
 bajo la hipótesis *uniforme* (solo falla la coalición total). La dualidad de
-Alexander se menciona como **hipótesis abierta**, no como ley verificada.
+Alexander, que aquí era solo una hipótesis abierta, se demuestra y se verifica
+en la sección siguiente.
 
 ---
 
-## 6. Hipótesis del puente
+## 6. Dualidad de Alexander (`v0.5.0`)
+
+`v0.4.0` describió la obstrucción como una barra persistente. `v0.5.0` la mira
+desde el **complejo dual de Alexander**. Para un complejo simplicial propio `K`
+sobre `[n]` —es decir, `∅ ∈ K` y `[n] ∉ K`— se define
+
+```
+K* = { S ⊆ [n] : [n] \ S ∉ K }.
+```
+
+La dualidad de Alexander afirma
+
+```
+H̃_i(K*) ≅ H̃_{n−3−i}(K)         para todo grado i,
+```
+
+donde `H̃` es homología reducida. El convenio geométrico decisivo es que
+`K* = {∅}` realiza el **espacio vacío**, no un punto: por eso
+`β̃_{−1}({∅}) = 1`. Así se explica que `C_3` y el hipergrafo ternario, cuyos
+duales son `{∅}`, sigan teniendo una clase fundamental.
+
+El complemento `S ↦ [n]\S` biyecta las **caras minimales no faciales** de `K`
+con las **facetas** de `K*`. La característica de Euler reducida cumple
+
+```
+χ̃(K) = (−1)^{n−1} χ̃(K*),        χ̃(K) = −1 + Σ_i (−1)^i f_i,
+```
+
+identidad que también vale para `K = {∅}`. Esta es la forma correcta de
+`H_UNI_19`; el signo `(−1)^{n−1}` es obligatorio.
+
+| Testigo | `n` | Propio | Dual | `β̃(K)` | `β̃(K*)` | `χ̃(K)` |
+|---|---|---|---|---|---|---|
+| `ciclo_3_frustrado` | 3 | sí | `{∅}` | `[0,0,1,0]` | `[1,0,0,0]` | `−1` |
+| `hipergrafo_ternario` | 4 | sí | `{∅}` | `[0,0,0,1,0]` | `[1,0,0,0,0]` | `1` |
+| `dos_triangulos` | 6 | sí | 15 caras | `[0,0,0,0,1,0,0]` | `[0,1,0,0,0,0,0]` | `−1` |
+| `ciclo_4_consistente` | 4 | no | — | `[0,0,0,0,0]` | — | `0` |
+| `arbol_abierto` | 3 | no | — | `[0,0,0,0]` | — | `0` |
+
+En los testigos **uniformes** (solo falla la coalición total), reparar el único
+fallo añadiendo `[n]` mata la barra esencial positiva de grado `n−2` nacida en
+`n−1` y crea una barra finita del mismo grado que muere en `n`. El grado de
+libertad topológico baja exactamente de `1` a `0`. El emparejamiento
+esencial→finita tiene coste entero `1`; la distancia de cuello de botella no es
+finita porque una barra esencial no se empareja con una finita.
+
+La ley **no es universal**. En `K = ∂Δ² * ∂Δ² ≅ S³` (dos triángulos disjuntos)
+hay dos caras minimales no faciales; reparar una sola crea una barra esencial
+positiva de grado `2` y **aumenta** el grado de libertad de `1` a `2`, sin matar
+la clase de grado `3`. Ese contraejemplo se registra explícitamente y es la razón
+por la que `H_UNI_20` se enuncia bajo la hipótesis uniforme.
+
+---
+
+## 7. Hipótesis del puente
 
 - **H_UNI_1 (misma familia):** las seis lentes se calculan sobre la misma matriz
   de incidencia y el mismo vector de holonomía.
@@ -270,15 +327,28 @@ Alexander se menciona como **hipótesis abierta**, no como ley verificada.
   barras esenciales positivas; en los testigos obstruidos el orden es
   `max_muerte_finita + 1 = nacimiento_obstrucción + 1`, y en los consistentes
   ambos valen `0`.
+- **H_UNI_17 (dualidad homológica):** para todo complejo propio `K`,
+  `H̃_i(K*) ≅ H̃_{n−3−i}(K)`, con `K* = {S : [n]\S ∉ K}` y la cara vacía del
+  dual contada como espacio vacío (`β̃_{−1}({∅}) = 1`).
+- **H_UNI_18 (complemento y facetas):** `S ↦ [n]\S` biyecta las caras minimales
+  no faciales de `K` con las facetas de `K*`.
+- **H_UNI_19 (Euler con signo):** `χ̃(K) = (−1)^{n−1} χ̃(K*)`, con
+  `χ̃(K) = −1 + Σ_i (−1)^i f_i`.
+- **H_UNI_20 (reparación uniforme):** si solo falla `[n]`, añadirlo mata la
+  barra esencial positiva de grado `n−2` nacida en `n−1` y crea una barra finita
+  `(n−2, n−1, n)`; `dof_topologico` baja de `1` a `0` y el coste de
+  emparejamiento es `1`. Fuera de la hipótesis uniforme la ley falla: el
+  contraejemplo de dos triángulos sube el dof de `1` a `2`.
 
 Las 15 afirmaciones de `v0.1.0` y las leyes `H_UNI_5`–`H_UNI_7` siguen intactas;
-`H_UNI_8`–`H_UNI_12` se suman en `torre_obstruccion["leyes"]` y `H_UNI_13`–`H_UNI_16`
-en `persistencia_consistencia["leyes"]`, comprobadas tanto en el verificador como
-en el autónomo.
+`H_UNI_8`–`H_UNI_12` se suman en `torre_obstruccion["leyes"]`, `H_UNI_13`–`H_UNI_16`
+en `persistencia_consistencia["leyes"]` y `H_UNI_17`–`H_UNI_20` en
+`dualidad_alexander["leyes"]`, comprobadas tanto en el verificador como en el
+autónomo.
 
 ---
 
-## 7. Grados de libertad
+## 8. Grados de libertad
 
 El sistema tiene `k` variables `x_i` y `k` restricciones. Para `C_3` el sistema es
 cuadrado con `det A = 2`, sin grados de libertad racionales: la solución es única
@@ -291,7 +361,7 @@ reaparece como clase topológica esencial de `K` (`dof_algebraico + dof_topologi
 
 ---
 
-## 8. Uso
+## 9. Uso
 
 ```bash
 # Pruebas
@@ -317,7 +387,7 @@ Dos emisiones consecutivas son **byte a byte idénticas** (`cmp` RC 0).
 
 ---
 
-## 9. Estructura
+## 10. Estructura
 
 ```
 puente.py                          lanzador de la CLI
@@ -333,10 +403,11 @@ src/puente_unificado/
   orden_superior.py   RP^2, Borromeo, ternario y leyes H_UNI_5-7
   complejo_consistencia.py  complejo K, polinomio de Mobius, torre H_UNI_8-12
   persistencia.py     barras exactas de la filtracion, leyes H_UNI_13-16
+  alexander.py        complejo dual, Euler y reparacion, leyes H_UNI_17-20
   recibo.py           construcción y esquema del recibo
   verificador.py      verificación estructural y por recomputo
   cli.py              códigos de salida
-tests/                283 pruebas exactas
+tests/                353 pruebas exactas
 TEORIA_UNIFICADA.md   desarrollo matemático
 ```
 

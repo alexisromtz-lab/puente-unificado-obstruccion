@@ -20,6 +20,9 @@ Comprueba, sin importar el paquete:
 8. El bloque ``persistencia_consistencia`` (v0.4.0): barras de la filtracion
    por tamano de coalicion, igualdad esencial = Betti y las leyes
    ``H_UNI_13``-``H_UNI_16``.
+9. El bloque ``dualidad_alexander`` (v0.5.0): complejo dual, dualidad
+   homologica, biyeccion de facetas, Euler reducida con signo, reparacion
+   uniforme y las leyes ``H_UNI_17``-``H_UNI_20``.
 
 No re-deriva las matematicas: eso lo hace ``puente.py --verificar``.  Este
 script prueba integridad, forma y coherencia interna con un unico archivo.
@@ -31,7 +34,7 @@ import os
 import sys
 
 ESQUEMA = "RECIBO_UNIFICADO_CORPUS"
-VERSION = "0.4.0"
+VERSION = "0.5.0"
 INSTANCIAS = ["arbol_abierto", "ciclo_3_frustrado", "ciclo_4_consistente"]
 LENTES = [
     "algebra_fp",
@@ -310,6 +313,95 @@ def verificar(recibo):
         ley = leyes_persistencia.get(nombre, {})
         check("%s: se_cumple" % nombre, ley.get("se_cumple") is True)
         check("%s: etiqueta" % nombre, ley.get("nombre") == nombre)
+
+    dualidad = recibo.get("dualidad_alexander")
+    check("dualidad_alexander_presente", isinstance(dualidad, dict),
+          type(dualidad).__name__)
+    if not isinstance(dualidad, dict):
+        dualidad = {}
+    atestigos = dualidad.get("testigos", {})
+    aesperados = {
+        "ciclo_3_frustrado", "ciclo_4_consistente", "arbol_abierto",
+        "hipergrafo_ternario", "dos_triangulos",
+    }
+    check("dualidad_cinco_testigos", set(atestigos) == aesperados,
+          sorted(atestigos))
+    for clave in sorted(aesperados):
+        a = atestigos.get(clave, {})
+        n = a.get("vertices")
+        propio = a.get("propio")
+        uniforme = a.get("uniforme")
+        comp = a.get("complejo", {})
+        f_vector = comp.get("f_vector", [])
+        betti = comp.get("betti_reducida", [])
+        estructura = (
+            isinstance(n, int)
+            and isinstance(propio, bool)
+            and isinstance(uniforme, bool)
+            and len(f_vector) == n
+            and len(betti) == n + 1
+        )
+        check("%s: dualidad_estructura" % clave, estructura,
+              (n, len(f_vector), len(betti)))
+        if not estructura:
+            continue
+        if not propio:
+            check("%s: dualidad_simplex_completo" % clave,
+                  a.get("dual") is None and a.get("euler") is None
+                  and a.get("reparacion", {}).get("aplica") is False)
+            continue
+        dual = a.get("dual", {})
+        euler = a.get("euler", {})
+        reparacion = a.get("reparacion", {})
+        check("%s: dualidad_bloque_dual" % clave,
+              len(dual.get("betti_reducida", [])) == n + 1
+              and len(dual.get("f_vector", [])) == n
+              and dual.get("biyeccion_ok") is True
+              and len(dual.get("minimales_no_caras", []))
+              == len(dual.get("facetas", [])),
+              dual.get("biyeccion_ok"))
+        check("%s: dualidad_euler" % clave,
+              euler.get("se_cumple") is True
+              and euler.get("diferencia") == 0
+              and euler.get("producto") == euler.get("reducida_K"),
+              (euler.get("reducida_K"), euler.get("producto")))
+        if uniforme:
+            perdidas = reparacion.get("barras_perdidas", [])
+            ganadas = reparacion.get("barras_ganadas", [])
+            emp = reparacion.get("emparejamiento", {})
+            check("%s: dualidad_reparacion" % clave,
+                  reparacion.get("aplica") is True
+                  and reparacion.get("dof_antes") == 1
+                  and reparacion.get("dof_despues") == 0
+                  and reparacion.get("distancia_cuello_botella") is None
+                  and len(perdidas) == 1
+                  and perdidas[0].get("tipo") == "esencial"
+                  and perdidas[0].get("grado") == n - 2
+                  and perdidas[0].get("nacimiento") == n - 1
+                  and len(ganadas) == 1
+                  and ganadas[0].get("tipo") == "finita"
+                  and ganadas[0].get("grado") == n - 2
+                  and ganadas[0].get("nacimiento") == n - 1
+                  and ganadas[0].get("muerte") == n
+                  and emp.get("completo") is True
+                  and emp.get("coste_total") == 1)
+        else:
+            check("%s: dualidad_no_uniforme" % clave,
+                  reparacion.get("aplica") is False)
+    leyes_dualidad = dualidad.get("leyes", {})
+    check("dualidad_leyes_todas", leyes_dualidad.get("todas") is True)
+    for nombre in ("H_UNI_17", "H_UNI_18", "H_UNI_19", "H_UNI_20"):
+        ley = leyes_dualidad.get(nombre, {})
+        check("%s: se_cumple" % nombre, ley.get("se_cumple") is True)
+        check("%s: etiqueta" % nombre, ley.get("nombre") == nombre)
+    contraejemplo = dualidad.get("contraejemplo_dos_triangulos", {})
+    check("dualidad_contraejemplo", contraejemplo.get("se_cumple") is True
+          and contraejemplo.get("dof_inicial") == 1
+          and len(contraejemplo.get("minimales_no_caras", [])) == 2
+          and all(r.get("dof_despues") == 2 and r.get("reduce_dof") is False
+                  for r in contraejemplo.get("reparaciones", [])),
+          contraejemplo.get("dof_inicial"))
+    check("dualidad_todas", dualidad.get("todas") is True)
 
     consistencia = recibo.get("consistencia", {})
     afirmaciones = consistencia.get("afirmaciones", [])

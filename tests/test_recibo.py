@@ -129,20 +129,21 @@ class PruebasRecibo(unittest.TestCase):
             self.assertIn(requerido, nombres)
 
     def test_claves_v010_intactas(self):
-        # v0.4.0 anade ``persistencia_consistencia`` sin tocar los bloques previos.
+        # v0.5.0 anade ``dualidad_alexander`` sin tocar los bloques previos.
         self.assertEqual(
             set(self.recibo),
             {"esquema", "version", "sistema", "instancias",
              "validacion_secundaria", "orden_superior", "torre_obstruccion",
-             "persistencia_consistencia", "consistencia", "sha256"},
+             "persistencia_consistencia", "dualidad_alexander",
+             "consistencia", "sha256"},
         )
         c3 = self.recibo["instancias"]["ciclo_3_frustrado"]["lentes"][
             "frontera_entera"]
         self.assertEqual(c3["delta_global"], 1)
         self.assertEqual(c3["invariantes_smith"], [1, 1, 2])
 
-    def test_version_cuatro_cero(self):
-        self.assertEqual(self.recibo["version"], "0.4.0")
+    def test_version_cinco_cero(self):
+        self.assertEqual(self.recibo["version"], "0.5.0")
 
     def test_bloque_torre_presente(self):
         torre = self.recibo["torre_obstruccion"]
@@ -171,6 +172,40 @@ class PruebasRecibo(unittest.TestCase):
         mutado = json.loads(json_canonico(self.recibo))
         mutado["orden_superior"]["rp2"]["betti_F2"] = [1, 1, 0]
         mutado["orden_superior"]["ternario"]["orden_torsion"] = 1
+        mutado = sellar(mutado)
+        self.assertTrue(verificar_sello(mutado))
+        r = verificar(mutado)
+        self.assertFalse(r["ok"])
+        self.assertFalse(r["recomputo"]["ok"])
+        self.assertFalse(r["estructura"]["ok"])
+
+
+    def test_bloque_dualidad_presente(self):
+        dualidad = self.recibo["dualidad_alexander"]
+        self.assertEqual(
+            set(dualidad["testigos"]),
+            {"ciclo_3_frustrado", "ciclo_4_consistente", "arbol_abierto",
+             "hipergrafo_ternario", "dos_triangulos"})
+        self.assertTrue(dualidad["leyes"]["todas"])
+        self.assertTrue(dualidad["todas"])
+        for nombre in ("H_UNI_17", "H_UNI_18", "H_UNI_19", "H_UNI_20"):
+            self.assertTrue(dualidad["leyes"][nombre]["se_cumple"], nombre)
+
+    def test_estructura_comprueba_dualidad(self):
+        r = verificar_estructura(self.recibo)
+        nombres = {c["comprobacion"] for c in r["comprobaciones"]}
+        for requerido in ("dualidad_alexander_presente",
+                          "dualidad_cinco_testigos",
+                          "H_UNI_17_se_cumple", "H_UNI_18_se_cumple",
+                          "H_UNI_19_se_cumple", "H_UNI_20_se_cumple",
+                          "dualidad_contraejemplo_dos_triangulos",
+                          "dualidad_todas"):
+            self.assertIn(requerido, nombres)
+
+    def test_mutacion_dualidad_resellada_falla(self):
+        mutado = json.loads(json_canonico(self.recibo))
+        mutado["dualidad_alexander"]["testigos"]["ciclo_3_frustrado"][
+            "reparacion"]["dof_despues"] = 1
         mutado = sellar(mutado)
         self.assertTrue(verificar_sello(mutado))
         r = verificar(mutado)

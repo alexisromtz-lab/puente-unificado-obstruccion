@@ -583,9 +583,8 @@ frustrados sobre `6` vértices). Entonces:
   `C(n−1, i+1)`.
 
 Por eso `H_UNI_13` es incondicional, y `H_UNI_14`–`H_UNI_15` se enuncian bajo
-`uniforme`. La **dualidad de Alexander** se registra como **hipótesis abierta**:
-el diagrama de `K` restringido a las caras totales se parece al de su dual, pero
-la identificación exacta falla en los casos no uniformes y no se usa como ley.
+`uniforme`. La dualidad de Alexander, que en `v0.4.0` era solo una hipótesis
+abierta, se demuestra y se verifica en la sección 10.
 
 ### 9.2 Leyes `H_UNI_13`–`H_UNI_16`
 
@@ -603,7 +602,84 @@ no altera ninguna clave de `v0.1.0`, `v0.2.0` ni `v0.3.0`.
 
 ---
 
-## 10. Determinismo y verificabilidad
+## 10. Dualidad de Alexander, Euler y reparación (`v0.5.0`)
+
+`v0.4.0` miró la obstrucción como una barra; `v0.5.0` la mira desde el complejo
+**dual**. Sea `N = [n]` y `K` un complejo simplicial sobre `N`. Se dice que `K`
+es **propio** si `∅ ∈ K` y `N ∉ K`.
+
+> **Definición 10.1 (dual de Alexander).** Para `K` propio,
+> `K* = { S ⊆ N : N \ S ∉ K }`.
+
+> **Teorema 10.1 (dualidad homológica).** Para todo complejo propio `K` y todo
+> grado `i`,
+> `H̃_i(K*; Q) ≅ H̃_{n−3−i}(K; Q)`.
+
+*Demostración.* Es la dualidad de Alexander para complejos simpliciales,
+aplicada al par `(Δ^{n−1}, K)`. El complemento identifica las cadenas de `K*`
+con las cadenas del complemento relativo `Δ^{n−1}/K`, y la sucesión larga del
+par desplaza el grado en `n−3`. Sobre `Q` la cohomología coincide con la
+homología. ∎
+
+El convenio geométrico es esencial: `K* = {∅}` no es un punto sino el **espacio
+vacío**. Por eso `β̃_{−1}({∅}) = 1`, y por eso `C_3` y el ternario, cuyos duales
+son `{∅}`, conservan una clase fundamental. La implementación usa
+`χ̃(K) = −1 + Σ_i (−1)^i f_i`, válida también para `K = {∅}`.
+
+> **Teorema 10.2 (complemento y facetas).** La aplicación `S ↦ N \ S` biyecta
+> las caras minimales no faciales de `K` con las facetas de `K*`.
+
+*Demostración.* `S` es minimal no facial si `S ∉ K` y todo subconjunto propio
+de `S` está en `K`. Entonces `N\S ∈ K*`, y para todo `T ⊋ N\S` se tiene
+`N\T ⊊ S`, luego `N\T ∈ K` y `T ∉ K*`: `N\S` es maximal en `K*`. Recíprocamente,
+toda faceta de `K*` es el complemento de un minimal no facial. ∎
+
+> **Teorema 10.3 (Euler con signo).** Para `K` propio,
+> `χ̃(K) = (−1)^{n−1} χ̃(K*)`.
+
+*Demostración.* La característica de Euler reducida es
+`χ̃(K) = Σ_i (−1)^i β̃_i(K)`. Por el Teorema 10.1,
+`β̃_i(K*) = β̃_{n−3−i}(K)`. Cambiando el índice `j = n−3−i` en la suma de
+`χ̃(K*)` aparece el factor `(−1)^{n−1}`; como `(−1)^{n−1}` es su propio inverso,
+se obtiene `χ̃(K) = (−1)^{n−1} χ̃(K*)`. ∎
+
+### 10.1 Reparación uniforme y su límite
+
+> **Teorema 10.4 (reparación uniforme).** Si solo falla `N` (es decir,
+> `K = ∂Δ^{n−1}`), añadir `N` mata la única barra esencial positiva —grado
+> `n−2`, nacida en `n−1`— y crea una barra finita `(n−2, n−1, n)`. El grado de
+> libertad topológico baja de `1` a `0`.
+
+*Demostración.* Por el Teorema 9.2 la obstrucción es la clase fundamental de
+`S^{n−2}`, esencial. Al añadir `N` el complejo pasa a ser el simplex completo
+`Δ^{n−1}`, contráctil: la clase muere y la barra se vuelve finita, con muerte
+`n`. El emparejamiento esencial→finita tiene coste `muerte − nacimiento = 1`.
+No existe distancia de cuello de botella finita entre una barra esencial y una
+finita, así que se registra el coste entero en lugar de una distancia. ∎
+
+> **Contraejemplo 10.1 (dos triángulos).** Sea `K = ∂Δ² * ∂Δ² ≅ S³` sobre
+> `n = 6` vértices. Tiene dos caras minimales no faciales, `[3]` y `{3,4,5}`.
+> Reparar una sola crea una barra esencial positiva de grado `2` y **aumenta**
+> `dof_topologico` de `1` a `2`; no mata la clase de grado `3`. Por eso
+> `H_UNI_20` se enuncia solo bajo la hipótesis uniforme.
+
+### 10.2 Leyes `H_UNI_17`–`H_UNI_20`
+
+- **H_UNI_17 (dualidad homológica).** `H̃_i(K*) ≅ H̃_{n−3−i}(K)` para `K` propio;
+  `{∅}` cuenta como espacio vacío.
+- **H_UNI_18 (complemento y facetas).** `S ↦ N\S` biyecta minimales no faciales
+  con facetas de `K*`.
+- **H_UNI_19 (Euler con signo).** `χ̃(K) = (−1)^{n−1} χ̃(K*)`.
+- **H_UNI_20 (reparación uniforme).** Si solo falla `N`, añadirlo mata la barra
+  esencial positiva y crea una finita de coste `1`; `dof 1 → 0`.
+
+Estas cuatro leyes se comprueban en el bloque aditivo `dualidad_alexander`, que
+no altera ninguna clave de `v0.1.0`–`v0.4.0`. El contraejemplo se verifica como
+parte del mismo bloque.
+
+---
+
+## 11. Determinismo y verificabilidad
 
 El recibo se serializa con JSON canónico (claves ordenadas, sin espacios, ASCII),
 se sella con SHA-256 sobre el cuerpo sin el campo `sha256`, y se verifica en dos
@@ -621,7 +697,7 @@ solo la biblioteca estándar.
 
 ---
 
-## 11. Resumen de magnitudes exactas
+## 12. Resumen de magnitudes exactas
 
 ```
 C_3:  det A = 2,  SNF (1,1,2),  torsión Z/2,  Δ = 1,
@@ -654,6 +730,16 @@ P_3:   finitas [2,1,0],   esenciales [1,0,0],   sin obstrucción, orden 0.
 tern:  finitas [3,3,0,0], esenciales [1,0,1,0], obs (grado 2, aridad 3), orden 4.
 S³:    finitas [5,10,8,0,0,0], esenciales [1,0,0,1,0,0], obs (grado 3, aridad 4),
        no uniforme: H_UNI_14/15 no aplican.
+
+Dualidad de Alexander (β̃ indexado desde grado -1, χ̃ reducida):
+C_3:   K* = {∅},  β̃(K) [0,0,1,0],      β̃(K*) [1,0,0,0],      χ̃(K) = -1, χ̃(K*) = -1.
+C_4:   no propio (simplex completo), dual no definido.
+P_3:   no propio (simplex completo), dual no definido.
+tern:  K* = {∅},  β̃(K) [0,0,0,1,0],    β̃(K*) [1,0,0,0,0],    χ̃(K) = 1, χ̃(K*) = -1.
+S³:    β̃(K) [0,0,0,0,1,0,0], β̃(K*) [0,1,0,0,0,0,0], χ̃(K) = -1, χ̃(K*) = 1.
+       Reparar una de sus dos caras minimales no faciales: dof 1 -> 2.
+Reparación uniforme: C_3 y tern: esencial (n-2, n-1, ∞) -> finita (n-2, n-1, n),
+       dof 1 -> 0, coste 1.
 ```
 
 Todas las cantidades son `int` o `Fraction`; ninguna es `float`.
