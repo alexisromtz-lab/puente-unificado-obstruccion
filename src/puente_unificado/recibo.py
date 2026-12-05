@@ -8,7 +8,7 @@ Estructura::
 
     {
       "esquema": "RECIBO_UNIFICADO_CORPUS",
-      "version": "0.6.0",
+      "version": "0.7.0",
       "sistema": {...},
       "instancias": {
          "ciclo_3_frustrado": {"lentes": {...}, "obstruccion": true},
@@ -33,6 +33,10 @@ Estructura::
          "testigos": {...}, "trayectorias": {...},
          "leyes": {"H_UNI_21": {...}, ...}
       },
+      "torsion_y_h_vector_dual": {
+         "testigos": {...}, "reparaciones": {...}, "dualidad": {...},
+         "leyes": {"H_UNI_25": {...}, ...}
+      },
       "consistencia": {"afirmaciones": [...], "todas": true},
       "sha256": "..."
     }
@@ -51,7 +55,11 @@ la biyeccion de facetas, la identidad de Euler con signo y la ley de reparacion
 uniforme ``H_UNI_17``-``H_UNI_20``.  El bloque
 ``joins_y_reparacion_secuencial`` (v0.6.0) anade el algebra de joins
 simpliciales, la reparacion secuencial paso a paso, la identidad del f-vector
-dual y la ley de Euler del join ``H_UNI_21``-``H_UNI_24``.
+dual y la ley de Euler del join ``H_UNI_21``-``H_UNI_24``.  El bloque
+``torsion_y_h_vector_dual`` (v0.7.0) anade la homologia entera via la forma
+de Smith, el h-vector de Stanley-Reisner, los tres regimenes de
+Mayer-Vietoris al reparar y la dualidad de Alexander entera con sus dos
+corrimientos ``H_UNI_25``-``H_UNI_28``.
 """
 
 from . import __version__
@@ -63,6 +71,7 @@ from . import (
     juegos_kkt,
     orden_superior,
     persistencia,
+    torsion,
 )
 from .exacto import sellar
 from .sistema import familia, juego_capacidad
@@ -335,6 +344,7 @@ def construir_recibo():
         "persistencia_consistencia": persistencia.construir_persistencia(),
         "dualidad_alexander": alexander.construir_dualidad(),
         "joins_y_reparacion_secuencial": joins.construir_joins(),
+        "torsion_y_h_vector_dual": torsion.construir_torsion(),
     }
     cuerpo["consistencia"] = _consistencia(instancias)
     return sellar(cuerpo)

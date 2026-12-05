@@ -69,11 +69,12 @@ def _mutar(recibo):
     """Devuelve una copia alterada y **re-sellada**: el sello es valido para
     el cuerpo falso, de modo que solo el recomputo matematico lo detecta.
 
-    Se alteran seis capas: una lente primaria de ``v0.1.0``, un testigo del
+    Se alteran siete capas: una lente primaria de ``v0.1.0``, un testigo del
     bloque ``orden_superior`` de ``v0.2.0``, la ``torre_obstruccion`` de
     ``v0.3.0``, la ``persistencia_consistencia`` de ``v0.4.0``, la
-    ``dualidad_alexander`` de ``v0.5.0`` y el bloque
-    ``joins_y_reparacion_secuencial`` de ``v0.6.0``.  El sello re-hecho es
+    ``dualidad_alexander`` de ``v0.5.0``, el bloque
+    ``joins_y_reparacion_secuencial`` de ``v0.6.0`` y el bloque
+    ``torsion_y_h_vector_dual`` de ``v0.7.0``.  El sello re-hecho es
     correcto, asi que la unica defensa posible es recalcular las matematicas.
     """
     copia = json.loads(json_canonico(recibo))
@@ -104,16 +105,21 @@ def _mutar(recibo):
     joins["leyes"]["H_UNI_21"]["testigos"]["c3_join_c3"]["kuneth"][4] = 2
     joins["leyes"]["H_UNI_24"]["testigos"]["c3_join_c3"][
         "euler_esperada"] = 0
+    torsion = copia["torsion_y_h_vector_dual"]
+    torsion["testigos"]["rp2"]["torsion"] = [[], [], [], [], [], [], []]
+    torsion["testigos"]["ciclo_3_frustrado"]["h_vector"] = [1, 0, 0]
+    torsion["reparaciones"]["rp2"]["pasos"][0]["orden_clase"] = 1
+    torsion["dualidad"]["rp2"]["torsion_ok"] = False
     return sellar(copia)
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(
         prog="puente.py",
-        description="Puente unificado de obstrucciones de frontera (v0.6.0).",
+        description="Puente unificado de obstrucciones de frontera (v0.7.0).",
     )
     parser.add_argument("--self-test", action="store_true",
-                        help="prueba las identidades de las seis lentes, la torre, la persistencia, la dualidad y los joins")
+                        help="prueba las seis lentes, la torre, la persistencia, la dualidad, los joins y la homologia entera")
     parser.add_argument("--generar", nargs="?", const=NOMBRE_POR_DEFECTO,
                         default=None, metavar="RUTA",
                         help="genera el recibo sellado (por defecto %s)"

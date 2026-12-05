@@ -1,12 +1,14 @@
 # Puente Unificado de Obstrucciones de Frontera
 
-**v0.6.0** — una misma obstrucción de frontera, vista por seis lentes exactas,
+**v0.7.0** — una misma obstrucción de frontera, vista por seis lentes exactas,
 con sus correcciones de orden superior (copa, Massey y Möbius ternario), su
 geometría (el complejo de consistencia y la torre de la obstrucción), su
 **progresión** (la persistencia exacta de la filtración por tamaño de coalición),
 su **imagen dual** (la dualidad de Alexander, la conservación de Euler y la
-estabilidad de la reparación) y su **álgebra de composición**: el join
-simplicial, la reparación secuencial y la identidad del `f`-vector dual.
+estabilidad de la reparación), su **álgebra de composición** (el join
+simplicial, la reparación secuencial y la identidad del `f`-vector dual) y su
+**estructura entera**: la homología con torsión vía la forma de Smith, el
+`h`-vector de Stanley–Reisner y la dualidad de Alexander con dos corrimientos.
 
 Este repositorio es una *piedra de Rosetta ejecutable*: no afirma que seis teorías
 "se parezcan", sino que **calcula** un único sistema acoplado canónico y demuestra,
@@ -17,7 +19,7 @@ proyecciones del mismo hecho algebraico.
 - Cero `float`, cero red, cero reloj, cero dependencias externas.
 - Un recibo determinista `RECIBO_UNIFICADO_CORPUS.json` con sello SHA-256
   autorreferente y verificador autónomo independiente.
-- 463 pruebas, `--self-test` con 195 comprobaciones, verificador autónomo con 253.
+- 559 pruebas, `--self-test` con 221 comprobaciones, verificador autónomo con 337.
 
 ---
 
@@ -287,7 +289,84 @@ por la que `H_UNI_20` se enuncia bajo la hipótesis uniforme.
 
 ---
 
-## 7. Hipótesis del puente
+## 7. Homología entera, `h`-vector y dualidad entera (`v0.7.0`)
+
+`v0.6.0` trabajó sobre `Q`. `v0.7.0` baja a `Z`: calcula la **torsión** de la
+homología con la forma normal de Smith de las matrices de frontera, traduce el
+`f`-vector al `h`-vector de Stanley–Reisner y afina la dualidad de Alexander a
+coeficientes enteros.
+
+> **Definición 7.1 (torsión de Smith).** Para cada grado real `k`, sea
+> `∂_{k+1}` la matriz de frontera de `(k+1)`-cadenas a `k`-cadenas. Entonces
+> `T_k(K)` es la lista de factores invariantes de Smith de `∂_{k+1}` que son
+> mayores que `1`, mientras que `β̃_k(K)` se obtiene de los rangos de `∂_k` y
+> `∂_{k+1}`.
+
+Los Betti reducidos usan el índice `0` para el grado `−1`, de modo que
+`β̃_k` aparece en la posición `k+1` y `T_k` en la posición `k+1`. El testigo
+decisivo es `RP²` con su triangulación minimal de `n = 6` vértices y `10`
+triángulos: es autodual (`K* = K`), tiene `f = [6,15,10]`, todos los Betti
+reducidos nulos y, sin embargo, `T_1 = [2]`.
+
+> **Definición 7.2 (`h`-vector).** Con `D = dim K + 1` y `f_{−1} = 1`,
+> ```
+> h_i = Σ_{j=0}^{i} (−1)^{i−j} C(D−j, i−j) f_{j−1}.
+> ```
+> La inversión es exacta y `Σ_i h_i = f_dim`. La simetría de
+> Dehn–Sommerville `h_i = h_{D−i}` solo se afirma para esferas trianguladas.
+
+La identidad ingenua `Σ_i (−1)^i h_i = (−1)^{D+1} χ̃` es **falsa** en general:
+`RP²` tiene `χ̃ = 0` pero `h = [1,3,6,0]`, luego `Σ_i (−1)^i h_i = 4`. La
+identidad correcta es `Σ_i (−1)^i h_i = Σ_j (−1)^j 2^{D−j} f_{j−1}`.
+
+> **Teorema 7.1 (Mayer–Vietoris de la reparación, `H_UNI_27`).** Sea `M` una
+> cara minimal no facial de tamaño `m ≥ 3` y sea `t` el orden de `[∂M]` en
+> `H_{m−2}(K; Z)`. Al añadir `M`:
+> 1. si `t = 1`, `β̃_{m−1}` sube en `1` y la torsión no cambia;
+> 2. si `t = ∞`, `β̃_{m−2}` baja en `1` y la torsión no cambia;
+> 3. si `1 < t < ∞`, `β̃_{m−1}` sube en `1` y se elimina un factor `Z/t` de
+>    `T_{m−2}`.
+
+Este enunciado **corrige** `H_UNI_22`: la versión racional solo distinguía
+`[∂M] = 0` de `[∂M] ≠ 0`, mientras que el caso de torsión finita mezcla ambas
+cosas. La trayectoria de `RP²` lo muestra: el primer paso tiene
+`t = 2` (régimen `torsion_finita`) y los nueve restantes son `frontera_nula`.
+El caso `m = 2` (arista) queda como en `H_UNI_22`: solo cambia `β̃_0` y el
+`dof` no cambia.
+
+> **Teorema 7.2 (dualidad de Alexander entera, `H_UNI_28`).** Para `K` propio
+> sobre `[n]`, la parte libre y la torsión se desplazan de forma distinta:
+> ```
+> β̃_i(K*) = β̃_{n−3−i}(K),        T_i(K*) ≅ T_{n−4−i}(K).
+> ```
+> El segundo corrimiento proviene de los coeficientes universales:
+> `H̃_i(K*) = H̃^{n−3−i}(K)`, y el término `Ext` baja un grado más.
+
+| Testigo | `n` | `β̃` | `T` | `h` |
+|---|---|---|---|---|
+| `ciclo_3_frustrado` | 3 | `[0,0,1,0]` | trivial | `[1,1,1]` |
+| `ciclo_4_consistente` | 4 | `0` | trivial | `[1,0,0,0,0]` |
+| `hipergrafo_ternario` | 4 | `[0,0,0,1,0]` | trivial | `[1,1,1,1]` |
+| `dos_triangulos` | 6 | `[0,0,0,0,1,0,0]` | trivial | `[1,2,3,2,1]` |
+| `C_3 * C_3` | 6 | `[0,0,0,0,1,0,0]` | trivial | `[1,2,3,2,1]` |
+| `C_3 * tern` | 7 | `[0,0,0,0,0,1,0,0]` | trivial | `[1,2,3,3,2,1]` |
+| `C_3 * C_3 * C_3` | 9 | `[0,0,0,0,0,0,1,0,0,0]` | trivial | `[1,3,6,7,6,3,1]` |
+| `RP²` | 6 | `0` | `T_1 = [2]` | `[1,3,6,0]` |
+
+El `h`-vector revela lo que el `f`-vector esconde: las esferas dan un vector
+simétrico, `RP²` rompe la simetría y el simplex completo da `h = (1,0,…,0)`.
+La trayectoria de reparación de `RP²` termina en el `2`-esqueleto de `Δ⁵`, con
+`β̃_2 = 10`, no en un complejo contráctil: cada paso añade **una sola** cara.
+
+Límites registrados: la torsión se lee de `∂_{k+1}` y no de la cohomología (donde
+los coeficientes universales la desplazan); la convención `D = dim+1`,
+`f_{−1} = 1` es obligatoria; Dehn–Sommerville solo vale para esferas; los dos
+corrimientos de Alexander son distintos; la reparación es paso a paso; y las
+leyes se verifican en los ocho testigos, no como teorema universal.
+
+---
+
+## 8. Hipótesis del puente
 
 - **H_UNI_1 (misma familia):** las seis lentes se calculan sobre la misma matriz
   de incidencia y el mismo vector de holonomía.
@@ -360,17 +439,30 @@ por la que `H_UNI_20` se enuncia bajo la hipótesis uniforme.
   `χ̃(K_1 * K_2) = −χ̃(K_1) χ̃(K_2)`, y por iteración
   `χ̃(K_1 * K_2 * K_3) = χ̃(K_1) χ̃(K_2) χ̃(K_3)`. El signo `−` es el
   desplazamiento de grado del join, no un error.
+- **H_UNI_25 (torsión de Smith):** `T_k(K)` son los factores de Smith `> 1` de
+  `∂_{k+1}`; `β̃_k = f_k − rango ∂_k − rango ∂_{k+1} − δ_{k,0}` y la Euler
+  reducida es la suma alternada de los Betti. `RP²` da `T_1 = [2]`.
+- **H_UNI_26 (`h`-vector y Dehn–Sommerville):** con `D = dim K + 1` y
+  `f_{−1} = 1`, `h_i = Σ_j (−1)^{i−j} C(D−j, i−j) f_{j−1}`; la inversión y
+  `Σ_i h_i = f_dim` son exactas, y `h_i = h_{D−i}` solo se afirma para esferas.
+  La identidad ingenua `Σ_i (−1)^i h_i = (−1)^{D+1} χ̃` es falsa: `RP²` da `4`.
+- **H_UNI_27 (Mayer–Vietoris con torsión):** con `t = orden([∂M])`, `t = 1`
+  implica `β̃_{m−1} + 1`; `t = ∞` implica `β̃_{m−2} − 1`; `1 < t < ∞` implica
+  `β̃_{m−1} + 1` y elimina un `Z/t` de `T_{m−2}`. Corrige `H_UNI_22`.
+- **H_UNI_28 (dualidad de Alexander entera):** `β̃_i(K*) = β̃_{n−3−i}(K)` y
+  `T_i(K*) ≅ T_{n−4−i}(K)`; los dos corrimientos son distintos.
 
 Las 15 afirmaciones de `v0.1.0` y las leyes `H_UNI_5`–`H_UNI_7` siguen intactas;
 `H_UNI_8`–`H_UNI_12` se suman en `torre_obstruccion["leyes"]`, `H_UNI_13`–`H_UNI_16`
 en `persistencia_consistencia["leyes"]`, `H_UNI_17`–`H_UNI_20` en
-`dualidad_alexander["leyes"]` y `H_UNI_21`–`H_UNI_24` en
-`joins_y_reparacion_secuencial["leyes"]`, comprobadas tanto en el verificador
-como en el autónomo.
+`dualidad_alexander["leyes"]`, `H_UNI_21`–`H_UNI_24` en
+`joins_y_reparacion_secuencial["leyes"]` y `H_UNI_25`–`H_UNI_28` en
+`torsion_y_h_vector_dual["leyes"]`, comprobadas tanto en el verificador como en
+el autónomo.
 
 ---
 
-## 8. Grados de libertad
+## 9. Grados de libertad
 
 El sistema tiene `k` variables `x_i` y `k` restricciones. Para `C_3` el sistema es
 cuadrado con `det A = 2`, sin grados de libertad racionales: la solución es única
@@ -383,7 +475,7 @@ reaparece como clase topológica esencial de `K` (`dof_algebraico + dof_topologi
 
 ---
 
-## 9. Uso
+## 10. Uso
 
 ```bash
 # Pruebas
@@ -409,7 +501,7 @@ Dos emisiones consecutivas son **byte a byte idénticas** (`cmp` RC 0).
 
 ---
 
-## 10. Estructura
+## 11. Estructura
 
 ```
 puente.py                          lanzador de la CLI
@@ -427,10 +519,11 @@ src/puente_unificado/
   persistencia.py     barras exactas de la filtracion, leyes H_UNI_13-16
   alexander.py        complejo dual, Euler y reparacion, leyes H_UNI_17-20
   joins.py            algebra de joins, reparacion secuencial, leyes H_UNI_21-24
+  torsion.py          homologia entera de Smith, h-vector, dualidad H_UNI_25-28
   recibo.py           construcción y esquema del recibo
   verificador.py      verificación estructural y por recomputo
   cli.py              códigos de salida
-tests/                463 pruebas exactas
+tests/                559 pruebas exactas
 TEORIA_UNIFICADA.md   desarrollo matemático
 ```
 

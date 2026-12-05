@@ -481,6 +481,140 @@ def _estructura_joins(bloque):
     return comprobaciones
 
 
+def _estructura_torsion(bloque):
+    """Comprueba las claves del bloque ``torsion_y_h_vector_dual``."""
+    if not isinstance(bloque, dict):
+        return [_comprobacion("torsion_presente", False, None)]
+    comprobaciones = [_comprobacion("torsion_presente", True)]
+    testigos = bloque.get("testigos", {})
+    esperados = {
+        "ciclo_3_frustrado", "ciclo_4_consistente", "hipergrafo_ternario",
+        "dos_triangulos", "c3_join_c3", "c3_join_ternario",
+        "c3_join_c3_join_c3", "rp2",
+    }
+    comprobaciones.append(_comprobacion(
+        "torsion_ocho_testigos", set(testigos) == esperados, sorted(testigos)))
+    betti_esperados = {
+        "ciclo_3_frustrado": [0, 0, 1, 0],
+        "ciclo_4_consistente": [0, 0, 0, 0, 0],
+        "hipergrafo_ternario": [0, 0, 0, 1, 0],
+        "dos_triangulos": [0, 0, 0, 0, 1, 0, 0],
+        "c3_join_c3": [0, 0, 0, 0, 1, 0, 0],
+        "c3_join_ternario": [0, 0, 0, 0, 0, 1, 0, 0],
+        "c3_join_c3_join_c3": [0, 0, 0, 0, 0, 0, 1, 0, 0, 0],
+        "rp2": [0, 0, 0, 0, 0, 0, 0],
+    }
+    h_esperados = {
+        "ciclo_3_frustrado": [1, 1, 1],
+        "ciclo_4_consistente": [1, 0, 0, 0, 0],
+        "hipergrafo_ternario": [1, 1, 1, 1],
+        "dos_triangulos": [1, 2, 3, 2, 1],
+        "c3_join_c3": [1, 2, 3, 2, 1],
+        "c3_join_ternario": [1, 2, 3, 3, 2, 1],
+        "c3_join_c3_join_c3": [1, 3, 6, 7, 6, 3, 1],
+        "rp2": [1, 3, 6, 0],
+    }
+    for clave in sorted(esperados):
+        datos = testigos.get(clave, {})
+        n = datos.get("vertices")
+        beta = datos.get("betti_reducida", [])
+        torsion = datos.get("torsion", [])
+        comprobaciones.append(_comprobacion(
+            "%s: torsion_estructura" % clave,
+            isinstance(n, int) and n > 0
+            and len(beta) == n + 1 and len(torsion) == n + 1,
+            (n, len(beta), len(torsion))))
+        comprobaciones.append(_comprobacion(
+            "%s: torsion_betti" % clave, beta == betti_esperados[clave], beta))
+        comprobaciones.append(_comprobacion(
+            "%s: torsion_h_vector" % clave,
+            datos.get("h_vector") == h_esperados[clave],
+            datos.get("h_vector")))
+        comprobaciones.append(_comprobacion(
+            "%s: torsion_smith" % clave,
+            datos.get("smith_ok") is True
+            and datos.get("euler_ok") is True
+            and datos.get("divisibilidad") is True))
+        comprobaciones.append(_comprobacion(
+            "%s: torsion_h_identidades" % clave,
+            datos.get("h_suma_ok") is True
+            and datos.get("h_inversion_ok") is True
+            and datos.get("h_evaluacion_ok") is True))
+        comprobaciones.append(_comprobacion(
+            "%s: torsion_se_cumple" % clave, datos.get("se_cumple") is True))
+
+    rp2 = testigos.get("rp2", {})
+    comprobaciones.append(_comprobacion(
+        "rp2_torsion_z2",
+        rp2.get("torsion") == [[], [], [2], [], [], [], []],
+        rp2.get("torsion")))
+    comprobaciones.append(_comprobacion(
+        "rp2_sin_simetria", rp2.get("h_simetria") is False))
+    c3 = testigos.get("ciclo_3_frustrado", {})
+    comprobaciones.append(_comprobacion(
+        "c3_h_simetria", c3.get("h_simetria") is True))
+
+    reparaciones = bloque.get("reparaciones", {})
+    comprobaciones.append(_comprobacion(
+        "torsion_ocho_reparaciones", set(reparaciones) == esperados,
+        sorted(reparaciones)))
+    for clave in sorted(esperados):
+        datos = reparaciones.get(clave, {})
+        pasos = datos.get("pasos", [])
+        comprobaciones.append(_comprobacion(
+            "%s: mayer_vietoris_estructura" % clave,
+            datos.get("se_cumple") is True
+            and len(pasos) == len(datos.get("minimales", []))
+            and all(
+                p.get("betti_despues") == p.get("betti_predicha")
+                and p.get("torsion_despues") == p.get("torsion_predicha")
+                for p in pasos
+            )))
+    pasos_rp2 = reparaciones.get("rp2", {}).get("pasos", [])
+    comprobaciones.append(_comprobacion(
+        "rp2_primer_regimen_torsion",
+        bool(pasos_rp2)
+        and pasos_rp2[0].get("regimen") == "torsion_finita"
+        and pasos_rp2[0].get("orden_clase") == 2))
+
+    dualidad = bloque.get("dualidad", {})
+    comprobaciones.append(_comprobacion(
+        "torsion_ocho_dualidades", set(dualidad) == esperados,
+        sorted(dualidad)))
+    for clave in sorted(esperados):
+        datos = dualidad.get(clave, {})
+        comprobaciones.append(_comprobacion(
+            "%s: dualidad_entera" % clave,
+            datos.get("se_cumple") is True
+            and (not datos.get("aplica")
+                 or (datos.get("betti_ok") is True
+                     and datos.get("torsion_ok") is True))))
+    comprobaciones.append(_comprobacion(
+        "rp2_autodual", dualidad.get("rp2", {}).get("autodual") is True))
+
+    leyes = bloque.get("leyes", {})
+    comprobaciones.append(_comprobacion(
+        "torsion_leyes_todas", leyes.get("todas") is True))
+    for nombre in ("H_UNI_25", "H_UNI_26", "H_UNI_27", "H_UNI_28"):
+        ley = leyes.get(nombre, {})
+        comprobaciones.append(_comprobacion(
+            "%s_se_cumple" % nombre, ley.get("se_cumple") is True))
+        comprobaciones.append(_comprobacion(
+            "%s_etiqueta" % nombre, ley.get("nombre") == nombre))
+
+    limites = bloque.get("limites", {})
+    comprobaciones.append(_comprobacion(
+        "torsion_limites_seis",
+        set(limites) == {
+            "torsion_de_smith", "h_vector_convencion", "dehn_sommerville",
+            "dos_corrimientos", "reparacion_una_cara", "testigos_finitos",
+        },
+        sorted(limites)))
+    comprobaciones.append(_comprobacion(
+        "torsion_todas", bloque.get("todas") is True))
+    return comprobaciones
+
+
 def verificar_estructura(recibo):
     comprobaciones = []
     comprobaciones.append(_comprobacion(
@@ -543,6 +677,8 @@ def verificar_estructura(recibo):
         _estructura_dualidad(recibo.get("dualidad_alexander")))
     comprobaciones.extend(
         _estructura_joins(recibo.get("joins_y_reparacion_secuencial")))
+    comprobaciones.extend(
+        _estructura_torsion(recibo.get("torsion_y_h_vector_dual")))
 
     return {
         "ok": all(c["se_cumple"] for c in comprobaciones),
@@ -967,6 +1103,59 @@ def self_test():
     for nombre in ("H_UNI_21", "H_UNI_22", "H_UNI_23", "H_UNI_24"):
         check(nombre, jn_leyes[nombre]["se_cumple"])
     check("joins_todas", bloque_joins["todas"])
+
+    # --- homologia entera, h-vector y dualidad entera (v0.7.0) -----------
+    from . import torsion as ts
+
+    nr, carasr = ts._complejo_rp2()
+    homr = ts.homologia_entera_smith(nr, carasr)
+    check("torsion_rp2_vertices", homr["vertices"] == 6)
+    check("torsion_rp2_betti", homr["betti_reducida"] == [0] * 7)
+    check("torsion_rp2_z2", homr["torsion"] == [[], [], [2], [], [], [], []])
+    check("torsion_rp2_smith", homr["smith_ok"] and homr["euler_ok"]
+          and homr["divisibilidad"])
+
+    hr = ts.h_vector_stanley_reisner(nr, carasr)
+    check("h_vector_rp2", hr["h"] == [1, 3, 6, 0])
+    check("h_vector_rp2_suma", hr["suma"] == hr["f_dim"] == 10)
+    check("h_vector_rp2_inversion", hr["inversion_ok"])
+    check("h_vector_rp2_sin_simetria", hr["simetria"] is False)
+    check("h_vector_rp2_evaluacion", hr["evaluacion_menos_uno"] == 4
+          and hr["evaluacion_f"] == 4)
+
+    n3, caras3 = ts._complejos_torsion()["ciclo_3_frustrado"]
+    h3 = ts.h_vector_stanley_reisner(n3, caras3)
+    check("h_vector_C3", h3["h"] == [1, 1, 1])
+    check("h_vector_C3_simetria", h3["simetria"] is True)
+    hom3 = ts.homologia_entera_smith(n3, caras3)
+    check("torsion_C3_trivial",
+          hom3["torsion"] == [[], [], [], []])
+
+    clase_c3 = ts.orden_clase(n3, caras3, (1 << n3) - 1)
+    check("orden_C3_infinito", clase_c3["orden"] is None)
+    minimales_rp2 = sorted(ts.ax._minimales_no_caras(nr, carasr),
+                           key=lambda S: (ts._bits(S), S))
+    clase_rp2 = ts.orden_clase(nr, carasr, minimales_rp2[0])
+    check("orden_rp2_dos", clase_rp2["orden"] == 2)
+
+    dualr = ts.analizar_dualidad_entera("rp2", nr, carasr)
+    check("dualidad_entera_rp2", dualr["se_cumple"])
+    check("dualidad_entera_rp2_autodual", dualr["autodual"] is True)
+    check("dualidad_entera_rp2_betti", dualr["betti_ok"])
+    check("dualidad_entera_rp2_torsion", dualr["torsion_ok"])
+
+    reparacion_rp2 = ts.auditar_mayer_vietoris_reparacion(nr, carasr)
+    check("mayer_vietoris_rp2", reparacion_rp2["se_cumple"])
+    check("mayer_vietoris_rp2_torsion",
+          reparacion_rp2["pasos"][0]["regimen"] == "torsion_finita"
+          and reparacion_rp2["pasos"][0]["orden_clase"] == 2)
+
+    bloque_torsion = ts.construir_torsion()
+    ts_leyes = bloque_torsion["leyes"]
+    check("torsion_leyes_todas", ts_leyes["todas"])
+    for nombre in ("H_UNI_25", "H_UNI_26", "H_UNI_27", "H_UNI_28"):
+        check(nombre, ts_leyes[nombre]["se_cumple"])
+    check("torsion_todas", bloque_torsion["todas"])
 
     return {
         "ok": all(c["se_cumple"] for c in comprobaciones),

@@ -129,13 +129,14 @@ class PruebasRecibo(unittest.TestCase):
             self.assertIn(requerido, nombres)
 
     def test_claves_v010_intactas(self):
-        # v0.6.0 anade ``joins_y_reparacion_secuencial`` sin tocar lo previo.
+        # v0.7.0 anade ``torsion_y_h_vector_dual`` sin tocar lo previo.
         self.assertEqual(
             set(self.recibo),
             {"esquema", "version", "sistema", "instancias",
              "validacion_secundaria", "orden_superior", "torre_obstruccion",
              "persistencia_consistencia", "dualidad_alexander",
-             "joins_y_reparacion_secuencial", "consistencia", "sha256"},
+             "joins_y_reparacion_secuencial", "torsion_y_h_vector_dual",
+             "consistencia", "sha256"},
         )
         c3 = self.recibo["instancias"]["ciclo_3_frustrado"]["lentes"][
             "frontera_entera"]
@@ -143,7 +144,7 @@ class PruebasRecibo(unittest.TestCase):
         self.assertEqual(c3["invariantes_smith"], [1, 1, 2])
 
     def test_version_seis_cero(self):
-        self.assertEqual(self.recibo["version"], "0.6.0")
+        self.assertEqual(self.recibo["version"], "0.7.0")
 
     def test_bloque_torre_presente(self):
         torre = self.recibo["torre_obstruccion"]
@@ -251,6 +252,52 @@ class PruebasRecibo(unittest.TestCase):
         self.assertFalse(r["ok"])
         self.assertFalse(r["recomputo"]["ok"])
         self.assertTrue(r["estructura"]["ok"])
+
+
+    def test_bloque_torsion_presente(self):
+        torsion = self.recibo["torsion_y_h_vector_dual"]
+        self.assertEqual(
+            set(torsion["testigos"]),
+            {"ciclo_3_frustrado", "ciclo_4_consistente",
+             "hipergrafo_ternario", "dos_triangulos", "c3_join_c3",
+             "c3_join_ternario", "c3_join_c3_join_c3", "rp2"})
+        self.assertEqual(set(torsion["reparaciones"]),
+                         set(torsion["testigos"]))
+        self.assertEqual(set(torsion["dualidad"]),
+                         set(torsion["testigos"]))
+        self.assertTrue(torsion["leyes"]["todas"])
+        self.assertTrue(torsion["todas"])
+        for nombre in ("H_UNI_25", "H_UNI_26", "H_UNI_27", "H_UNI_28"):
+            self.assertTrue(torsion["leyes"][nombre]["se_cumple"], nombre)
+
+    def test_torsion_rp2_en_el_recibo(self):
+        rp2 = self.recibo["torsion_y_h_vector_dual"]["testigos"]["rp2"]
+        self.assertEqual(rp2["betti_reducida"], [0] * 7)
+        self.assertEqual(rp2["torsion"], [[], [], [2], [], [], [], []])
+        self.assertEqual(rp2["h_vector"], [1, 3, 6, 0])
+        self.assertFalse(rp2["h_simetria"])
+
+    def test_estructura_comprueba_torsion(self):
+        r = verificar_estructura(self.recibo)
+        nombres = {c["comprobacion"] for c in r["comprobaciones"]}
+        for requerido in ("torsion_presente", "torsion_ocho_testigos",
+                          "torsion_ocho_reparaciones", "torsion_ocho_dualidades",
+                          "H_UNI_25_se_cumple", "H_UNI_26_se_cumple",
+                          "H_UNI_27_se_cumple", "H_UNI_28_se_cumple",
+                          "rp2_torsion_z2", "rp2_primer_regimen_torsion",
+                          "rp2_autodual", "torsion_todas"):
+            self.assertIn(requerido, nombres)
+
+    def test_mutacion_torsion_resellada_falla(self):
+        mutado = json.loads(json_canonico(self.recibo))
+        mutado["torsion_y_h_vector_dual"]["testigos"]["rp2"]["torsion"] = [
+            [], [], [], [], [], [], []]
+        mutado = sellar(mutado)
+        self.assertTrue(verificar_sello(mutado))
+        r = verificar(mutado)
+        self.assertFalse(r["ok"])
+        self.assertFalse(r["recomputo"]["ok"])
+        self.assertFalse(r["estructura"]["ok"])
 
 
 class PruebasMutacion(unittest.TestCase):

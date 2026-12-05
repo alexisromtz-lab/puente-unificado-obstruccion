@@ -847,7 +847,165 @@ Estas cuatro leyes viven en el bloque aditivo
 
 ---
 
-## 12. Determinismo y verificabilidad
+## 12. Homología entera, `h`-vector y dualidad entera (`v0.7.0`)
+
+`v0.6.0` trabajó sobre un cuerpo. `v0.7.0` baja a `Z`: calcula la torsión con la
+forma normal de Smith, traduce el `f`-vector a un `h`-vector y afina la dualidad
+de Alexander a coeficientes enteros. La diferencia no es cosmética: `RP²` tiene
+todos los Betti reducidos nulos y, sin embargo, un `Z/2` en grado `1`.
+
+### 12.1 Torsión de Smith
+
+> **Teorema 12.1 (homología entera vía Smith, `H_UNI_25`).** Sea `K` un complejo
+> simplicial finito y `∂_{k+1} : C_{k+1} → C_k` su frontera. Entonces
+> ```
+> H_k(K; Z) ≅ Z^{β_k} ⊕ (⊕_{d ∈ T_k} Z/d),
+> ```
+> donde `T_k` son los factores invariantes de Smith de `∂_{k+1}` mayores que
+> `1`, y
+> ```
+> β̃_k = f_k − rango ∂_k − rango ∂_{k+1} − δ_{k,0}.
+> ```
+> Además `χ̃ = Σ_k (−1)^k β̃_k`.
+
+*Demostración.* Los grupos de cadenas son libres y finitamente generados. La
+forma normal de Smith `D = U ∂_{k+1} V` descompone `∂_{k+1}` en copias
+`d_i : Z → Z`; el cociente `ker ∂_k / im ∂_{k+1}` es libre de rango
+`dim ker ∂_k − rango ∂_{k+1}` y añade un sumando `Z/d_i` por cada `d_i > 1`.
+El rango del núcleo es `f_k − rango ∂_k`, de donde sale la fórmula de `β̃`
+con la corrección `δ_{k,0}` del grado `−1`. La identidad de Euler es la suma
+alternada de los rangos. ∎
+
+El testigo decisivo es `RP²` con la triangulación minimal de `n = 6` vértices
+y `10` triángulos. Es autodual, `f = [6,15,10]`, `β̃_k = 0` para todo `k` y
+`T_1 = [2]`; la forma de Smith de `∂_2` tiene un factor `2`. Ningún cálculo
+racional puede detectarlo.
+
+### 12.2 `h`-vector, inversión y Dehn–Sommerville
+
+> **Definición 12.1 (`h`-vector).** Con `D = dim K + 1` y la convención
+> `f_{−1} = 1`, se define
+> ```
+> h_i = Σ_{j=0}^{i} (−1)^{i−j} C(D−j, i−j) f_{j−1},    0 ≤ i ≤ D.
+> ```
+
+> **Teorema 12.2 (`h`-vector, `H_UNI_26`).** La transformación anterior es
+> invertible:
+> ```
+> f_{j−1} = Σ_{i=0}^{j} C(D−i, j−i) h_i,
+> ```
+> y cumple
+> ```
+> Σ_{i=0}^{D} h_i = f_dim,
+> Σ_{i=0}^{D} (−1)^i h_i = Σ_{j=0}^{D} (−1)^j 2^{D−j} f_{j−1}.
+> ```
+> La simetría de Dehn–Sommerville `h_i = h_{D−i}` solo se afirma para esferas
+> trianguladas.
+
+*Demostración.* La inversión es la inversión binomial estándar: al sustituir
+`h_i` en el miembro derecho, el coeficiente de `f_{j−1}` es
+`Σ_{i=j}^{k} (−1)^{i−j} C(D−j, i−j) C(D−i, k−i)`, que vale `δ_{j,k}`. La suma
+`Σ_i h_i` es el caso `j = D` de la inversión, pues `C(D−i, D−i) = 1`. Para la
+evaluación en `−1`, se intercambian las sumas y se usa
+`Σ_{k=0}^{D−j} (−1)^k C(D−j,k) = 0` salvo cuando `D−j = 0`; queda
+`Σ_j (−1)^j 2^{D−j} f_{j−1}`. ∎
+
+> **Contraejemplo 12.1 (la identidad ingenua de Euler es falsa).** Para `RP²`,
+> `D = 3`, `f = [6,15,10]`, `h = [1,3,6,0]` y `χ̃ = 0`. Pero
+> `Σ_i (−1)^i h_i = 1 − 3 + 6 = 4 ≠ 0`. La identidad correcta es la del
+> Teorema 12.2, que da `8 − 24 + 30 − 10 = 4`. La simetría también falla:
+> `h ≠ reverse(h)`.
+
+El `h`-vector revela lo que el `f`-vector esconde. Las esferas de los testigos
+(`C_3`, el ternario, `C_3*C_3`, `C_3*tern`, `C_3*C_3*C_3`) dan vectores
+simétricos; `RP²` y el simplex completo rompen la simetría.
+
+### 12.3 Mayer–Vietoris de la reparación con torsión
+
+> **Teorema 12.3 (`H_UNI_27`).** Sea `M` una cara minimal no facial de `K`, de
+> tamaño `m ≥ 3`, y sea `t` el orden de la clase `[∂M]` en `H_{m−2}(K; Z)`. Al
+> reparar `K' = K ∪ {M}`:
+> 1. si `t = 1`, `β̃_{m−1}(K') = β̃_{m−1}(K) + 1` y `T(K') = T(K)`;
+> 2. si `t = ∞`, `β̃_{m−2}(K') = β̃_{m−2}(K) − 1` y `T(K') = T(K)`;
+> 3. si `1 < t < ∞`, `β̃_{m−1}(K') = β̃_{m−1}(K) + 1` y
+>    `T_{m−2}(K') = T_{m−2}(K) \ {t}`.
+>
+> Las demás Betti y factores de torsión no cambian.
+
+*Demostración.* Como `M` es minimal no facial, `∂M ⊆ K`, y `(K', K)` es un par
+con cociente `(M, ∂M)`, que por escisión tiene la homología de `(D^m, S^{m−1})`:
+`H_q(K',K) = Z` en `q = m` y `0` en otro caso. La sucesión larga exacta del par
+es
+```
+… → H_{m−1}(K) → H_{m−1}(K') → Z → H_{m−2}(K) → H_{m−2}(K') → 0.
+```
+La aplicación `Z → H_{m−2}(K)` envía el generador a `[∂M]`. Si `t = 1` es
+nula, y `H_{m−1}(K') ≅ H_{m−1}(K) ⊕ Z`. Si `t = ∞`, es inyectiva y
+`H_{m−2}(K') ≅ H_{m−2}(K)/Z`, sin torsión nueva. Si `1 < t < ∞`, la imagen es
+el subgrupo cíclico de orden `t`, de modo que `H_{m−1}` gana un `Z` y
+`H_{m−2}` pierde exactamente el sumando `Z/t`. ∎
+
+Este teorema **corrige** `H_UNI_22`: la versión racional solo veía si `[∂M]` era
+nula o no, y no distinguía el caso de torsión finita, que crea una clase y
+destruye un `Z/t` a la vez. La trayectoria de `RP²` lo ejemplifica: el primer
+paso tiene `t = 2` y los nueve siguientes son `frontera_nula`. Para `m = 2`
+(arista) vale el enunciado de `H_UNI_22`: solo cambia `β̃_0` y el `dof` no
+cambia.
+
+### 12.4 Dualidad de Alexander entera
+
+> **Teorema 12.4 (dualidad entera, `H_UNI_28`).** Para `K` propio sobre `[n]`,
+> ```
+> β̃_i(K*) = β̃_{n−3−i}(K),       T_i(K*) ≅ T_{n−4−i}(K).
+> ```
+
+*Demostración.* La dualidad de Alexander da `H̃_i(K*) ≅ H̃^{n−3−i}(K)`. Los
+coeficientes universales descomponen la cohomología como
+`H̃^{q}(K) ≅ libre(H̃_q(K)) ⊕ torsión(H̃_{q−1}(K))`. Igualando la parte libre y
+la de torsión se obtienen los dos corrimientos: `n−3−i` para la parte libre y
+`n−4−i` para la torsión. ∎
+
+El segundo corrimiento es el punto delicado. `RP²` es autodual (`K* = K`) y
+tiene `T_1 = [2]`; la fórmula exige `T_1(K*) = T_{6−4−1}(K) = T_1(K)`, que se
+cumple, mientras que usar el corrimiento de la parte libre daría
+`T_{6−3−1} = T_2`, nulo. Ese es exactamente el error que la versión racional no
+podía detectar.
+
+### 12.5 Testigos y límites
+
+| Testigo | `n` | `β̃` | `T` | `h` |
+|---|---|---|---|---|
+| `C_3` | 3 | `[0,0,1,0]` | trivial | `[1,1,1]` |
+| `C_4` | 4 | `0` | trivial | `[1,0,0,0,0]` |
+| `tern` | 4 | `[0,0,0,1,0]` | trivial | `[1,1,1,1]` |
+| `dos_triangulos` | 6 | `[0,0,0,0,1,0,0]` | trivial | `[1,2,3,2,1]` |
+| `C_3*C_3` | 6 | `[0,0,0,0,1,0,0]` | trivial | `[1,2,3,2,1]` |
+| `C_3*tern` | 7 | `[0,0,0,0,0,1,0,0]` | trivial | `[1,2,3,3,2,1]` |
+| `C_3*C_3*C_3` | 9 | `[0,0,0,0,0,0,1,0,0,0]` | trivial | `[1,3,6,7,6,3,1]` |
+| `RP²` | 6 | `0` | `T_1 = [2]` | `[1,3,6,0]` |
+
+Límites registrados honestamente:
+
+1. `T_k` se lee de `∂_{k+1}`; en cohomología los coeficientes universales
+   desplazan la torsión un grado. No se mezclan ambas convenciones.
+2. La convención `D = dim K + 1`, `f_{−1} = 1` es obligatoria; cambiarla rompe
+   la inversión y la suma.
+3. Dehn–Sommerville solo se afirma para esferas; `RP²` y el simplex completo son
+   contraejemplos de la simetría.
+4. La dualidad usa `n−3−i` para la parte libre y `n−4−i` para la torsión; usar
+   el mismo corrimiento es incorrecto.
+5. Cada paso de reparación añade **una sola** cara minimal no facial. Al añadir
+   las diez caras que faltan en `RP²` el resultado es el `2`-esqueleto de `Δ⁵`,
+   con `β̃_2 = 10`, no un complejo contráctil.
+6. Las leyes se verifican en los ocho testigos listados; no se enuncia un
+   teorema universal sobre la torsión de cualquier complejo.
+
+Estas cuatro leyes viven en el bloque aditivo `torsion_y_h_vector_dual`, que no
+altera ninguna clave de `v0.1.0`–`v0.6.0`.
+
+---
+
+## 13. Determinismo y verificabilidad
 
 El recibo se serializa con JSON canónico (claves ordenadas, sin espacios, ASCII),
 se sella con SHA-256 sobre el cuerpo sin el campo `sha256`, y se verifica en dos
@@ -865,7 +1023,7 @@ solo la biblioteca estándar.
 
 ---
 
-## 13. Resumen de magnitudes exactas
+## 14. Resumen de magnitudes exactas
 
 ```
 C_3:  det A = 2,  SNF (1,1,2),  torsión Z/2,  Δ = 1,
@@ -922,6 +1080,21 @@ C_4*C_4:   f [8,28,56,70,56,28,8,1], β̃ 0,                   χ̃ = 0, minimal
 C_3^3:     f [9,36,81,108,81,27,0,0,0], β̃ [0,0,0,0,0,0,1,0,0,0], χ̃ = -1,
            minimales [7,56,448],    trayectoria dof [1,2,3,4].
 Secuencial: C_3 y tern [1,0]; dos_triangulos [1,2,3]; C_3*C_4 [0,1].
+
+Homologia entera, h-vector y dualidad entera (v0.7.0):
+C_3:   beta~ [0,0,1,0],        T trivial, h [1,1,1],        simetria si.
+C_4:   beta~ 0,                T trivial, h [1,0,0,0,0],    simetria no.
+tern:  beta~ [0,0,0,1,0],      T trivial, h [1,1,1,1],      simetria si.
+S^3:   beta~ [0,0,0,0,1,0,0],  T trivial, h [1,2,3,2,1],    simetria si.
+C_3*C_3: beta~ [0,0,0,0,1,0,0], T trivial, h [1,2,3,2,1],   simetria si.
+C_3*tern: beta~ [0,0,0,0,0,1,0,0], T trivial, h [1,2,3,3,2,1], simetria si.
+C_3^3: beta~ [0,0,0,0,0,0,1,0,0,0], T trivial, h [1,3,6,7,6,3,1], simetria si.
+RP^2:  beta~ 0,                T_1 [2],  h [1,3,6,0],       simetria no.
+       suma (-1)^i h_i = 4 != chi~ = 0; dualidad entera autodual con
+       beta~_i = beta~_{n-3-i} y T_i = T_{n-4-i}.
+Reparacion RP^2: primer paso t = 2 (torsion_finita, mata Z/2 y crea beta~_2 = 1);
+       nueve pasos siguientes frontera_nula; final beta~_2 = 10 (2-esqueleto de
+       Delta^5), no contractil.
 ```
 
 Todas las cantidades son `int` o `Fraction`; ninguna es `float`.

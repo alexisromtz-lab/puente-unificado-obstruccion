@@ -26,6 +26,10 @@ Comprueba, sin importar el paquete:
 10. El bloque ``joins_y_reparacion_secuencial`` (v0.6.0): algebra de joins,
     trayectorias de reparacion paso a paso, f-vector dual y Euler del join,
     con las leyes ``H_UNI_21``-``H_UNI_24``.
+11. El bloque ``torsion_y_h_vector_dual`` (v0.7.0): homologia entera via la
+    forma de Smith, h-vector de Stanley-Reisner, Mayer-Vietoris de la
+    reparacion y dualidad de Alexander entera, con las leyes
+    ``H_UNI_25``-``H_UNI_28``.
 
 No re-deriva las matematicas: eso lo hace ``puente.py --verificar``.  Este
 script prueba integridad, forma y coherencia interna con un unico archivo.
@@ -37,7 +41,7 @@ import os
 import sys
 
 ESQUEMA = "RECIBO_UNIFICADO_CORPUS"
-VERSION = "0.6.0"
+VERSION = "0.7.0"
 INSTANCIAS = ["arbol_abierto", "ciclo_3_frustrado", "ciclo_4_consistente"]
 LENTES = [
     "algebra_fp",
@@ -489,6 +493,116 @@ def verificar(recibo):
     check("joins_limites", isinstance(joins.get("limites"), dict)
           and len(joins.get("limites", {})) == 5)
     check("joins_todas", joins.get("todas") is True)
+
+    torsion = recibo.get("torsion_y_h_vector_dual")
+    check("torsion_presente", isinstance(torsion, dict),
+          type(torsion).__name__)
+    if not isinstance(torsion, dict):
+        torsion = {}
+    ttestigos = torsion.get("testigos", {})
+    tesperados = {
+        "ciclo_3_frustrado", "ciclo_4_consistente", "hipergrafo_ternario",
+        "dos_triangulos", "c3_join_c3", "c3_join_ternario",
+        "c3_join_c3_join_c3", "rp2",
+    }
+    check("torsion_ocho_testigos", set(ttestigos) == tesperados,
+          sorted(ttestigos))
+    tbetti = {
+        "ciclo_3_frustrado": [0, 0, 1, 0],
+        "ciclo_4_consistente": [0, 0, 0, 0, 0],
+        "hipergrafo_ternario": [0, 0, 0, 1, 0],
+        "dos_triangulos": [0, 0, 0, 0, 1, 0, 0],
+        "c3_join_c3": [0, 0, 0, 0, 1, 0, 0],
+        "c3_join_ternario": [0, 0, 0, 0, 0, 1, 0, 0],
+        "c3_join_c3_join_c3": [0, 0, 0, 0, 0, 0, 1, 0, 0, 0],
+        "rp2": [0, 0, 0, 0, 0, 0, 0],
+    }
+    th = {
+        "ciclo_3_frustrado": [1, 1, 1],
+        "ciclo_4_consistente": [1, 0, 0, 0, 0],
+        "hipergrafo_ternario": [1, 1, 1, 1],
+        "dos_triangulos": [1, 2, 3, 2, 1],
+        "c3_join_c3": [1, 2, 3, 2, 1],
+        "c3_join_ternario": [1, 2, 3, 3, 2, 1],
+        "c3_join_c3_join_c3": [1, 3, 6, 7, 6, 3, 1],
+        "rp2": [1, 3, 6, 0],
+    }
+    for clave in sorted(tesperados):
+        t = ttestigos.get(clave, {})
+        n = t.get("vertices")
+        beta = t.get("betti_reducida", [])
+        tors = t.get("torsion", [])
+        estructura = (
+            isinstance(n, int)
+            and len(beta) == n + 1
+            and len(tors) == n + 1
+        )
+        check("%s: torsion_estructura" % clave, estructura,
+              (n, len(beta), len(tors)))
+        if not estructura:
+            continue
+        check("%s: torsion_betti" % clave, beta == tbetti[clave], beta)
+        check("%s: torsion_h_vector" % clave, t.get("h_vector") == th[clave],
+              t.get("h_vector"))
+        check("%s: torsion_smith" % clave,
+              t.get("smith_ok") is True
+              and t.get("euler_ok") is True
+              and t.get("divisibilidad") is True)
+        check("%s: torsion_h_identidades" % clave,
+              t.get("h_suma_ok") is True
+              and t.get("h_inversion_ok") is True
+              and t.get("h_evaluacion_ok") is True)
+        check("%s: torsion_se_cumple" % clave, t.get("se_cumple") is True)
+    check("rp2_torsion_z2",
+          ttestigos.get("rp2", {}).get("torsion")
+          == [[], [], [2], [], [], [], []])
+    check("rp2_sin_simetria",
+          ttestigos.get("rp2", {}).get("h_simetria") is False)
+    check("c3_h_simetria",
+          ttestigos.get("ciclo_3_frustrado", {}).get("h_simetria") is True)
+
+    treparaciones = torsion.get("reparaciones", {})
+    check("torsion_ocho_reparaciones", set(treparaciones) == tesperados,
+          sorted(treparaciones))
+    for clave in sorted(tesperados):
+        r = treparaciones.get(clave, {})
+        pasos = r.get("pasos", [])
+        check("%s: mayer_vietoris" % clave,
+              r.get("se_cumple") is True
+              and len(pasos) == len(r.get("minimales", []))
+              and all(
+                  p.get("betti_despues") == p.get("betti_predicha")
+                  and p.get("torsion_despues") == p.get("torsion_predicha")
+                  for p in pasos
+              ))
+    pasos_rp2 = treparaciones.get("rp2", {}).get("pasos", [])
+    check("rp2_primer_regimen_torsion",
+          bool(pasos_rp2)
+          and pasos_rp2[0].get("regimen") == "torsion_finita"
+          and pasos_rp2[0].get("orden_clase") == 2)
+
+    tdualidad = torsion.get("dualidad", {})
+    check("torsion_ocho_dualidades", set(tdualidad) == tesperados,
+          sorted(tdualidad))
+    for clave in sorted(tesperados):
+        d = tdualidad.get(clave, {})
+        check("%s: dualidad_entera" % clave,
+              d.get("se_cumple") is True
+              and (not d.get("aplica")
+                   or (d.get("betti_ok") is True
+                       and d.get("torsion_ok") is True)))
+    check("rp2_autodual",
+          tdualidad.get("rp2", {}).get("autodual") is True)
+
+    leyes_torsion = torsion.get("leyes", {})
+    check("torsion_leyes_todas", leyes_torsion.get("todas") is True)
+    for nombre in ("H_UNI_25", "H_UNI_26", "H_UNI_27", "H_UNI_28"):
+        ley = leyes_torsion.get(nombre, {})
+        check("%s: se_cumple" % nombre, ley.get("se_cumple") is True)
+        check("%s: etiqueta" % nombre, ley.get("nombre") == nombre)
+    check("torsion_limites", isinstance(torsion.get("limites"), dict)
+          and len(torsion.get("limites", {})) == 6)
+    check("torsion_todas", torsion.get("todas") is True)
 
     consistencia = recibo.get("consistencia", {})
     afirmaciones = consistencia.get("afirmaciones", [])
