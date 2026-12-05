@@ -31,11 +31,15 @@ from .exacto import (
     fr,
     fstr,
     invariantes_smith,
+    multiplicar_matriz,
     rango_mod_p,
+    resolver_entero,
     rref_fracciones,
     rref_mod_p,
     resolver_fracciones,
     resolver_mod_p,
+    smith_con_transformaciones,
+    torsion_de_smith,
 )
 
 
@@ -304,7 +308,9 @@ class AlgebraGrados:
                 "definido": False,
                 "razon": "a.b o b.c no son exactos (Massey no definido)",
             }
-        signo = -1 if (p % 2 == 1) else 1  # (-1)^(p+1)
+        # Convencion de Massey: el termino u.c entra con signo (-1)^(p+1).
+        # Con p = 1 el signo es +1; sin el, el triple de Borromeo no cierra.
+        signo = -1 if (p % 2 == 0) else 1  # (-1)^(p+1)
         w = self.multiplicar(a, v)
         w2 = self.multiplicar(u, c)
         for k, val in w2.items():
@@ -512,6 +518,251 @@ def validar_ciclos():
             "clase_curvatura": curvatura_clase,
         }
     return salida
+
+
+# ---------------------------------------------------------------------------
+# Obstrucciones de orden superior: Borromeo (Massey) y RP^2 (copa mod 2)
+# ---------------------------------------------------------------------------
+
+def _algebra_exterior_con_diferencial(nombres, generadores_d):
+    """CDGA exterior sobre ``nombres`` con diferencial en los generadores.
+
+    ``generadores_d`` es ``{indice_del_generador: (pareja, coef)}``: en el
+    generador ``i`` vale ``d(e_i) = coef * e_a ^ e_b``.  El diferencial se
+    extiende como derivacion graduada (regla de Leibniz con signo exterior).
+    """
+    al = AlgebraGrados()
+    base = _base_exterior(nombres)
+    mapa = {}
+    mapa_idx = {}
+    for sub in base:
+        etiqueta = "1" if not sub else "".join(nombres[i] for i in sub)
+        i_al = al.agregar(etiqueta, len(sub))
+        mapa[tuple(nombres[i] for i in sub)] = i_al
+        mapa_idx[sub] = i_al
+    for sa in base:
+        for sb in base:
+            signo = _signo_wedge(sa, sb)
+            if signo == 0:
+                continue
+            sc = tuple(sorted(sa + sb))
+            al.producto[(mapa_idx[sa], mapa_idx[sb])] = {
+                mapa_idx[sc]: Fraction(signo)
+            }
+    for sub in base:
+        if not sub:
+            continue
+        salida = {}
+        for t, gen in enumerate(sub):
+            if gen not in generadores_d:
+                continue
+            (g1, g2), coef = generadores_d[gen]
+            actual = sub[:t]
+            sg = 1
+            for g in (g1, g2):
+                w = _signo_wedge(actual, (g,))
+                if w == 0:
+                    sg = 0
+                    break
+                sg *= w
+                actual = tuple(sorted(actual + (g,)))
+            if sg == 0:
+                continue
+            w = _signo_wedge(actual, sub[t + 1:])
+            if w == 0:
+                continue
+            sg *= w
+            final = tuple(sorted(actual + sub[t + 1:]))
+            salida[mapa_idx[final]] = salida.get(mapa_idx[final], Fraction(0)) + coef * sg
+        al.diferencial[mapa_idx[sub]] = {
+            k: v for k, v in salida.items() if v != 0
+        }
+    return al, mapa, nombres
+
+
+def modelo_borromeo():
+    """CDGA del par de Borromeo: tres anillos, ningun par enlazado.
+
+    Generadores de grado 1: ``a, b, c`` (los tres anillos) y ``u, v, w``
+    (las homotopias de los productos).  El diferencial es
+
+        d(u) = a.b,   d(v) = b.c,   d(w) = -a.c,
+
+    de modo que los tres productos por pares son **exactos**: ningun par
+    esta enlazado.  Sin embargo el producto de Massey ``<a,b,c>`` es una
+    clase no nula en ``H^2``: el enlace triple es una obstruccion secundaria.
+    """
+    generadores = {3: ((0, 1), Fraction(1)),   # u -> a.b
+                   4: ((1, 2), Fraction(1)),   # v -> b.c
+                   5: ((0, 2), Fraction(-1))}  # w -> -a.c
+    return _algebra_exterior_con_diferencial(
+        ["a", "b", "c", "u", "v", "w"], generadores)
+
+
+def _d_cuadrado_cero(al):
+    """Comprueba ``d^2 = 0`` sobre todos los generadores del algebra."""
+    for idx in range(len(al.nombres)):
+        for destino in al.diferencial.get(idx, {}):
+            if al.diferencial.get(destino):
+                return False
+    return True
+
+
+def validar_borromeo():
+    """Certifica la obstruccion secundaria del par de Borromeo."""
+    al, mapa, _ = modelo_borromeo()
+    dims = [al.dim_H(g) for g in range(7)]
+    a = {mapa[("a",)]: Fraction(1)}
+    b = {mapa[("b",)]: Fraction(1)}
+    c = {mapa[("c",)]: Fraction(1)}
+    pares = {}
+    for etiqueta, x, y in (("a_b", a, b), ("b_c", b, c), ("a_c", a, c)):
+        producto = al.multiplicar(x, y)
+        pares[etiqueta] = {
+            "producto": producto,
+            "exacto": al.preimagen(producto, 2) is not None,
+        }
+    massey = al.massey(a, b, c, 1, 1, 1)
+    return {
+        "modelo": "borromeo",
+        "dim_H": dims,
+        "d_cuadrado_cero": _d_cuadrado_cero(al),
+        "pares": pares,
+        "pares_todos_exactos": all(p["exacto"] for p in pares.values()),
+        "massey": {
+            "definido": massey["definido"],
+            "grado": massey.get("grado"),
+            "clase": massey.get("clase"),
+            "no_nulo": massey.get("no_nulo"),
+            "en_indeterminacion": massey.get("en_indeterminacion"),
+            "u": massey.get("u"),
+            "v": massey.get("v"),
+            "w": massey.get("w"),
+            "razon": massey.get("razon"),
+        },
+        "lectura": (
+            "Los tres productos por pares son exactos (ningun enlace doble), "
+            "pero <a,b,c> es una clase no nula en H^2: el enlace triple es "
+            "una obstruccion secundaria que solo ve la interaccion ternaria."
+        ),
+    }
+
+
+# RP^2 como complejo celular minimal de 6 vertices, 15 aristas y 10 caras.
+_RP2_FACES = (
+    (0, 1, 2), (0, 1, 3), (0, 2, 4), (0, 3, 5), (0, 4, 5),
+    (1, 2, 5), (1, 3, 4), (1, 4, 5), (2, 3, 4), (2, 3, 5),
+)
+_RP2_VERTICES = 6
+
+
+def _aristas_de_caras(caras):
+    aristas = set()
+    for (v0, v1, v2) in caras:
+        for a, b in ((v0, v1), (v1, v2), (v2, v0)):
+            aristas.add((min(a, b), max(a, b)))
+    return sorted(aristas)
+
+
+def complejo_rp2():
+    """Borde ``d1, d2`` del plano proyectivo real RP^2 (6 vertices).
+
+    Devuelve ``(d1, d2, caras, aristas, indice_arista)`` con ``d1`` vertices
+    x aristas y ``d2`` aristas x caras.  La orientacion de las caras sigue el
+    orden de sus vertices; ``d1 d2 = 0`` de forma exacta.
+    """
+    caras = _RP2_FACES
+    vertices = _RP2_VERTICES
+    aristas = _aristas_de_caras(caras)
+    indice = {e: i for i, e in enumerate(aristas)}
+    d1 = [[0] * len(aristas) for _ in range(vertices)]
+    for e, (i, j) in enumerate(aristas):
+        d1[i][e] = -1
+        d1[j][e] = 1
+    d2 = [[0] * len(caras) for _ in aristas]
+    for fi, (v0, v1, v2) in enumerate(caras):
+        for a, b in ((v0, v1), (v1, v2), (v2, v0)):
+            u, v = (a, b) if a < b else (b, a)
+            e = indice[(u, v)]
+            d2[e][fi] += 1 if (a, b) == (u, v) else -1
+    return d1, d2, caras, aristas, indice
+
+
+# 1-cociclo caracteristico de RP^2 (mod 2), en el orden de ``complejo_rp2``.
+_RP2_ALPHA = [1, 1, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0, 0]
+
+
+def validar_rp2():
+    """Certifica la obstruccion caracteristica-2 de RP^2.
+
+    RP^2 es racionalmente aciclico (``H^1(Q) = H^2(Q) = 0``) pero sobre
+    ``F_2`` aparece una clase de grado 1 cuyo cuadrado ``alpha ^ alpha`` es
+    no nulo en ``H^2(F_2)``.  Es una obstruccion secundaria puramente de
+    torsion 2: no existe sobre Q, solo en caracteristica 2.
+    """
+    d1, d2, caras, aristas, indice = complejo_rp2()
+    producto = multiplicar_matriz(d1, d2)
+    d1d2 = all(x == 0 for fila in producto for x in fila)
+    r1q = rref_fracciones(d1)[2]
+    r2q = rref_fracciones(d2)[2]
+    r1f = rango_mod_p(d1, 2)
+    r2f = rango_mod_p(d2, 2)
+    nv = len(d1)
+    ne = len(aristas)
+    nc = len(caras)
+    betti_q = [nv - r1q, ne - r1q - r2q, nc - r2q]
+    betti_f2 = [nv - r1f, ne - r1f - r2f, nc - r2f]
+    alpha = list(_RP2_ALPHA)
+    # alpha es cociclo mod 2: su evaluacion en cada cara se anula.
+    cociclo = True
+    for (v0, v1, v2) in caras:
+        val = 0
+        for a, b in ((v0, v1), (v1, v2), (v2, v0)):
+            u, v = (a, b) if a < b else (b, a)
+            val += alpha[indice[(u, v)]]
+        if val % 2:
+            cociclo = False
+            break
+    # copa alpha ^ alpha sobre cada cara: alpha(e01) * alpha(e12) mod 2
+    copa = []
+    for (v0, v1, v2) in caras:
+        e01 = indice[(min(v0, v1), max(v0, v1))]
+        e12 = indice[(min(v1, v2), max(v1, v2))]
+        copa.append((alpha[e01] * alpha[e12]) % 2)
+    # La reduccion decisiva es sobre F_2: alpha es exacta sobre Q (la clase
+    # racional se anula) pero no sobre F_2, y alli alpha^alpha != 0.
+    residuo_mod2 = _reducir_mod_span_fp(copa, d2, 2)
+    cup_no_nulo = any(residuo_mod2)
+    # torsion entera de H_1 (coker de d2 en grado 1): d1 y d2 encadenados.
+    # La no orientabilidad equivale a que no haya 2-ciclo entero no nulo con
+    # reduccion mod 2 fundamental; como d2 tiene rango columna completo sobre
+    # Q, su nucleo entero es trivial.
+    nucleo_entero_trivial = (r2q == nc)
+    return {
+        "modelo": "rp2",
+        "vertices": nv,
+        "aristas": ne,
+        "caras": nc,
+        "d1_d2_cero": d1d2,
+        "rango_d1_Q": r1q,
+        "rango_d2_Q": r2q,
+        "rango_d1_F2": r1f,
+        "rango_d2_F2": r2f,
+        "betti_Q": betti_q,
+        "betti_F2": betti_f2,
+        "cociclo_alpha": cociclo,
+        "clase_alpha": alpha,
+        "copa_alpha_alpha": copa,
+        "copa_residuo_mod2": residuo_mod2,
+        "copa_no_nula": cup_no_nulo,
+        "nucleo_entero_trivial": nucleo_entero_trivial,
+        "orientable": not nucleo_entero_trivial,
+        "lectura": (
+            "RP^2 es aciclico sobre Q pero sobre F_2 tiene una clase alpha "
+            "con alpha^alpha != 0 en H^2: obstructcion secundaria de torsion "
+            "2 que solo existe en caracteristica 2."
+        ),
+    }
 
 
 def analizar(instancia):

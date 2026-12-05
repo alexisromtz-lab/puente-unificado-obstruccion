@@ -13,6 +13,8 @@ Comprueba, sin importar el paquete:
    obstruccion coincidan entre si y con ``frustrada``.
 4. Que las afirmaciones de consistencia esten todas marcadas como ciertas.
 5. Ausencia de ``float`` y de rutas locales en el texto del recibo.
+6. El bloque ``orden_superior`` (v0.2.0): testigos RP^2, Borromeo y
+   ternario, y las tres leyes cruzadas ``H_UNI_5``-``H_UNI_7``.
 
 No re-deriva las matematicas: eso lo hace ``puente.py --verificar``.  Este
 script prueba integridad, forma y coherencia interna con un unico archivo.
@@ -24,7 +26,7 @@ import os
 import sys
 
 ESQUEMA = "RECIBO_UNIFICADO_CORPUS"
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 INSTANCIAS = ["arbol_abierto", "ciclo_3_frustrado", "ciclo_4_consistente"]
 LENTES = [
     "algebra_fp",
@@ -100,6 +102,54 @@ def verificar(recibo):
         check("%s: obstruccion_igual_a_frustrada" % clave,
               banderas.get("cohomologia") == datos.get("frustrada"),
               (banderas.get("cohomologia"), datos.get("frustrada")))
+
+    orden = recibo.get("orden_superior")
+    check("orden_superior_presente", isinstance(orden, dict), type(orden).__name__)
+    if not isinstance(orden, dict):
+        orden = {}
+    rp2 = orden.get("rp2", {})
+    check("rp2_d_cuadrado_cero", rp2.get("d1_d2_cero") is True)
+    check("rp2_betti_Q", rp2.get("betti_Q") == [1, 0, 0], rp2.get("betti_Q"))
+    check("rp2_betti_F2", rp2.get("betti_F2") == [1, 1, 1], rp2.get("betti_F2"))
+    check("rp2_copa_no_nula", rp2.get("copa_no_nula") is True)
+    check("rp2_no_orientable", rp2.get("orientable") is False)
+    check("rp2_nucleo_entero_trivial",
+          rp2.get("nucleo_entero_trivial") is True)
+    check("rp2_residuo_mod2_una_cara",
+          isinstance(rp2.get("copa_residuo_mod2"), list)
+          and sum(rp2["copa_residuo_mod2"]) == 1)
+
+    borromeo = orden.get("borromeo", {})
+    check("borromeo_dim_H", borromeo.get("dim_H") == [1, 3, 8, 12, 8, 3, 1],
+          borromeo.get("dim_H"))
+    check("borromeo_d_cuadrado_cero", borromeo.get("d_cuadrado_cero") is True)
+    check("borromeo_pares_exactos", borromeo.get("pares_todos_exactos") is True)
+    check("borromeo_massey_definido", borromeo.get("massey_definido") is True)
+    check("borromeo_massey_no_nulo", borromeo.get("massey_no_nulo") is True)
+    check("borromeo_massey_grado_2", borromeo.get("massey_grado") == 2)
+    check("borromeo_massey_sin_indeterminacion",
+          borromeo.get("massey_en_indeterminacion") is False)
+
+    ternario = orden.get("ternario", {})
+    check("ternario_smith", ternario.get("invariantes_smith") == [1, 1, 1, 3],
+          ternario.get("invariantes_smith"))
+    check("ternario_torsion_3", ternario.get("orden_torsion") == 3)
+    check("ternario_delta_2", ternario.get("delta_global") == 2)
+    check("ternario_sin_solucion_entera",
+          ternario.get("tiene_solucion_entera") is False)
+    check("ternario_propios_consistentes",
+          ternario.get("todos_subconjuntos_propios_consistentes") is True)
+    check("ternario_aridad_3", ternario.get("aridad_maxima") == 3)
+    check("ternario_orden", ternario.get("orden_obstruccion") == "ternario")
+    check("ternario_relajacion_unica",
+          ternario.get("relajacion_unica_no_entera") is True)
+
+    leyes = orden.get("leyes", {})
+    check("leyes_todas", leyes.get("todas") is True)
+    for nombre in ("H_UNI_5", "H_UNI_6", "H_UNI_7"):
+        ley = leyes.get(nombre, {})
+        check("%s: se_cumple" % nombre, ley.get("se_cumple") is True)
+        check("%s: etiqueta" % nombre, ley.get("nombre") == nombre)
 
     consistencia = recibo.get("consistencia", {})
     afirmaciones = consistencia.get("afirmaciones", [])

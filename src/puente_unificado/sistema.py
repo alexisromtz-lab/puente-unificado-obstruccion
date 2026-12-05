@@ -72,6 +72,75 @@ class Instancia:
         return fuera
 
 
+@dataclass(frozen=True)
+class Hipergrafo:
+    """Hipergrafo de restricciones ``sum_{i in H} x_i = 1``.
+
+    Generaliza la matriz de paridad de ``Instancia`` a hiperaristas de
+    aridad arbitraria.  Es lo que necesita el testigo ternario: cuatro
+    variables y las cuatro hiperaristas que omiten un vertice.
+    """
+
+    clave: str
+    vertices: int
+    aristas: tuple
+    descripcion: str
+
+    @property
+    def m(self):
+        return len(self.aristas)
+
+    def matriz_paridad(self):
+        A = [[0] * self.vertices for _ in range(self.m)]
+        for e, hiper in enumerate(self.aristas):
+            for i in hiper:
+                A[e][i] = 1
+        return A
+
+    def vector_b(self):
+        return [1] * self.m
+
+    def incidencia(self, orientada=False):
+        """Incidencia 0/1 (u orientada +-1) vertices x hiperaristas."""
+        M = [[0] * self.m for _ in range(self.vertices)]
+        for e, hiper in enumerate(self.aristas):
+            for i in hiper:
+                M[i][e] = 1
+        return M
+
+    def aristas_en(self, mascara):
+        """Hiperaristas contenidas por completo en el subconjunto de vertices."""
+        return [
+            e for e, hiper in enumerate(self.aristas)
+            if all((mascara >> i) & 1 for i in hiper)
+        ]
+
+
+def hipergrafo_ternario():
+    """Testigo ternario ``J - I`` sobre cuatro variables.
+
+    Las aristas son las cuatro ternas que omiten un vertice:
+
+        {1,2,3}, {0,2,3}, {0,1,3}, {0,1,2}.
+
+    Todo subconjunto propio de restricciones es consistente sobre ``Z``,
+    pero el sistema completo no lo es: ``SNF = (1,1,1,3)`` y la solucion
+    racional unica es ``(1/3,1/3,1/3,1/3)``.  La obstruccion es de orden
+    ternario (cada ecuacion acopla tres variables) y su arista de torsion
+    es el primo ``3``.
+    """
+    return Hipergrafo(
+        clave="hipergrafo_ternario",
+        vertices=4,
+        aristas=((1, 2, 3), (0, 2, 3), (0, 1, 3), (0, 1, 2)),
+        descripcion=(
+            "Cuatro restricciones ternarias x_j+x_k+x_l=1 que omiten un "
+            "vertice cada una: pares consistentes, sistema global frustrado "
+            "con torsion Z/3 y solucion racional (1/3,1/3,1/3,1/3)."
+        ),
+    )
+
+
 def _instancia(clave, k, vertices, aristas, pesos, capacidad, precios,
                descripcion):
     holonomia = len(aristas)

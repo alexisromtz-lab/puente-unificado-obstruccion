@@ -35,6 +35,72 @@ def _comprobacion(nombre, se_cumple, detalle=None):
     }
 
 
+def _estructura_orden_superior(bloque):
+    """Comprueba las claves del bloque ``orden_superior`` (v0.2.0)."""
+    if not isinstance(bloque, dict):
+        return [_comprobacion("orden_superior_presente", False, None)]
+    comprobaciones = [_comprobacion("orden_superior_presente", True)]
+    rp2 = bloque.get("rp2", {})
+    comprobaciones.append(_comprobacion(
+        "rp2_d_cuadrado_cero", rp2.get("d1_d2_cero") is True))
+    comprobaciones.append(_comprobacion(
+        "rp2_betti_Q_1_0_0", rp2.get("betti_Q") == [1, 0, 0],
+        rp2.get("betti_Q")))
+    comprobaciones.append(_comprobacion(
+        "rp2_betti_F2_1_1_1", rp2.get("betti_F2") == [1, 1, 1],
+        rp2.get("betti_F2")))
+    comprobaciones.append(_comprobacion(
+        "rp2_copa_no_nula", rp2.get("copa_no_nula") is True))
+    comprobaciones.append(_comprobacion(
+        "rp2_no_orientable", rp2.get("orientable") is False))
+    comprobaciones.append(_comprobacion(
+        "rp2_nucleo_entero_trivial", rp2.get("nucleo_entero_trivial") is True))
+
+    borromeo = bloque.get("borromeo", {})
+    comprobaciones.append(_comprobacion(
+        "borromeo_d_cuadrado_cero", borromeo.get("d_cuadrado_cero") is True))
+    comprobaciones.append(_comprobacion(
+        "borromeo_dim_H", borromeo.get("dim_H") == [1, 3, 8, 12, 8, 3, 1],
+        borromeo.get("dim_H")))
+    comprobaciones.append(_comprobacion(
+        "borromeo_pares_exactos", borromeo.get("pares_todos_exactos") is True))
+    comprobaciones.append(_comprobacion(
+        "borromeo_massey_definido", borromeo.get("massey_definido") is True))
+    comprobaciones.append(_comprobacion(
+        "borromeo_massey_no_nulo", borromeo.get("massey_no_nulo") is True))
+    comprobaciones.append(_comprobacion(
+        "borromeo_massey_grado_2", borromeo.get("massey_grado") == 2))
+
+    ternario = bloque.get("ternario", {})
+    comprobaciones.append(_comprobacion(
+        "ternario_smith_1_1_1_3",
+        ternario.get("invariantes_smith") == [1, 1, 1, 3],
+        ternario.get("invariantes_smith")))
+    comprobaciones.append(_comprobacion(
+        "ternario_torsion_3", ternario.get("orden_torsion") == 3))
+    comprobaciones.append(_comprobacion(
+        "ternario_sin_solucion_entera",
+        ternario.get("tiene_solucion_entera") is False))
+    comprobaciones.append(_comprobacion(
+        "ternario_propios_consistentes",
+        ternario.get("todos_subconjuntos_propios_consistentes") is True))
+    comprobaciones.append(_comprobacion(
+        "ternario_aridad_3", ternario.get("aridad_maxima") == 3))
+    comprobaciones.append(_comprobacion(
+        "ternario_orden", ternario.get("orden_obstruccion") == "ternario"))
+
+    leyes = bloque.get("leyes", {})
+    comprobaciones.append(_comprobacion(
+        "leyes_todas", leyes.get("todas") is True))
+    for nombre in ("H_UNI_5", "H_UNI_6", "H_UNI_7"):
+        ley = leyes.get(nombre, {})
+        comprobaciones.append(_comprobacion(
+            "%s_se_cumple" % nombre, ley.get("se_cumple") is True))
+        comprobaciones.append(_comprobacion(
+            "%s_etiqueta" % nombre, ley.get("nombre") == nombre))
+    return comprobaciones
+
+
 def verificar_estructura(recibo):
     comprobaciones = []
     comprobaciones.append(_comprobacion(
@@ -88,6 +154,8 @@ def verificar_estructura(recibo):
             "afirmacion: " + afirmacion.get("afirmacion", "?"),
             afirmacion.get("se_cumple") is True,
         ))
+
+    comprobaciones.extend(_estructura_orden_superior(recibo.get("orden_superior")))
 
     return {
         "ok": all(c["se_cumple"] for c in comprobaciones),
@@ -239,6 +307,59 @@ def self_test():
     recibo = construir_recibo()
     check("recibo_sello", verificar_sello(recibo))
     check("recibo_consistencia", recibo["consistencia"]["todas"])
+
+    # --- orden superior (v0.2.0) ----------------------------------------
+    from .sistema import hipergrafo_ternario
+    from . import orden_superior
+
+    rp2 = coh.validar_rp2()
+    check("rp2_d_cuadrado_cero", rp2["d1_d2_cero"])
+    check("rp2_betti_Q", rp2["betti_Q"] == [1, 0, 0])
+    check("rp2_betti_F2", rp2["betti_F2"] == [1, 1, 1])
+    check("rp2_copa_alpha_no_nula", rp2["copa_no_nula"])
+    check("rp2_residuo_mod2_una_cara",
+          sum(rp2["copa_residuo_mod2"]) == 1)
+
+    borromeo = coh.validar_borromeo()
+    check("borromeo_dim_H",
+          borromeo["dim_H"] == [1, 3, 8, 12, 8, 3, 1])
+    check("borromeo_d_cuadrado_cero", borromeo["d_cuadrado_cero"])
+    check("borromeo_pares_exactos", borromeo["pares_todos_exactos"])
+    check("borromeo_massey_no_nulo", borromeo["massey"]["no_nulo"])
+    check("borromeo_massey_no_indeterminado",
+          not borromeo["massey"]["en_indeterminacion"])
+
+    tern = frontera_entera.analizar_hipergrafo(hipergrafo_ternario())
+    check("ternario_smith_1_1_1_3", tern["invariantes_smith"] == [1, 1, 1, 3])
+    check("ternario_torsion_3", tern["orden_torsion"] == 3)
+    check("ternario_sin_solucion_entera", not tern["tiene_solucion_entera"])
+    check("ternario_propios_consistentes",
+          tern["todos_subconjuntos_propios_consistentes"])
+    check("ternario_relajacion_unica", tern["relajacion_unica_no_entera"])
+
+    jc3 = jk.juego_consistencia(fam["ciclo_3_frustrado"])
+    jc4 = jk.juego_consistencia(fam["ciclo_4_consistente"])
+    jt = jk.juego_consistencia(hipergrafo_ternario())
+    check("consistencia_C3_orden_3",
+          jk.orden_interaccion(jc3) == 3)
+    check("consistencia_C4_orden_0",
+          jk.orden_interaccion(jc4) == 0)
+    check("consistencia_ternario_orden_4",
+          jk.orden_interaccion(jt) == 4)
+    check("consistencia_C3_dividendo_maximo",
+          jk.dividendos_harsanyi(jc3)["soporte"] == {0: 1, 7: -1})
+
+    dual3 = jk.dualidad_least_core(j3)
+    check("dualidad_C3_identidad", dual3.get("identidad_dual") is True)
+    check("dualidad_C3_holgura_media", dual3.get("holgura_media_igual_maxima"))
+    check("dualidad_C3_core_vacio_ssi_eps",
+          dual3.get("eps_no_positivo_ssi_core") is True)
+
+    leyes = orden_superior.construir_orden_superior()["leyes"]
+    check("H_UNI_5", leyes["H_UNI_5"]["se_cumple"])
+    check("H_UNI_6", leyes["H_UNI_6"]["se_cumple"])
+    check("H_UNI_7", leyes["H_UNI_7"]["se_cumple"])
+    check("leyes_todas", leyes["todas"])
 
     return {
         "ok": all(c["se_cumple"] for c in comprobaciones),

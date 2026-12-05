@@ -206,6 +206,44 @@ class PruebasProgramacionLineal(unittest.TestCase):
     def test_lp_factible_vacio(self):
         self.assertIsNone(lp_factible([[1], [-1]], [0, -1]))
 
+    def test_tableau_entero_coincide_con_vertices(self):
+        # Varios poliedros con datos enteros: el simplex entero y la
+        # enumeracion de vertices deben dar el mismo optimo exacto.
+        casos = [
+            ([Fraction(1), Fraction(2)],
+             [[1, 1], [-1, 0], [0, -1], [2, 1]], [4, 0, 0, 6]),
+            ([Fraction(-3), Fraction(1)],
+             [[1, 0], [0, 1], [-1, 0], [0, -1]], [2, 2, 0, 0]),
+            ([Fraction(1), Fraction(1), Fraction(1)],
+             [[1, 1, 0], [0, 1, 1], [1, 0, 1],
+              [-1, 0, 0], [0, -1, 0], [0, 0, -1]],
+             [2, 2, 2, 0, 0, 0]),
+        ]
+        for c, A, b in casos:
+            v_simplex, _ = lp_min(c, A, b)
+            v_vertices, _ = lp_min_vertices(c, A, b)
+            self.assertEqual(v_simplex, v_vertices)
+
+    def test_tableau_entero_escala_fracciones(self):
+        # Restricciones con denominadores: se escalan a enteros sin perder
+        # exactitud.
+        valor, x = lp_max([1], [[Fraction(1, 2)], [Fraction(-1)]],
+                          [Fraction(3, 2), 0])
+        self.assertEqual(valor, Fraction(3))
+        self.assertEqual(x, [Fraction(3)])
+
+    def test_tableau_entero_con_igualdad_degenerada(self):
+        # Una restriccion de igualdad se escribe como dos desigualdades:
+        # el optimo es unico aunque haya degeneracion.
+        valor, x = lp_min([1, 1], [[1, 1], [-1, -1]], [2, -2])
+        self.assertEqual(valor, Fraction(2))
+        self.assertEqual(sum(x), Fraction(2))
+
+    def test_tableau_entero_sin_restricciones(self):
+        valor, x = lp_max([0, 0], [], [])
+        self.assertEqual(valor, Fraction(0))
+        self.assertEqual(x, [Fraction(0), Fraction(0)])
+
 
 if __name__ == "__main__":
     unittest.main()

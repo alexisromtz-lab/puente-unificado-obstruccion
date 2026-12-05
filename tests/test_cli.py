@@ -78,6 +78,36 @@ class PruebasCLI(unittest.TestCase):
             for marca in marcas:
                 self.assertNotIn(marca, texto)
 
+    def test_ayuda_menciona_version_nueva(self):
+        r = ejecutar("puente.py", "--help")
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertIn("v0.2.0", r.stdout)
+
+    def test_autonomo_rechaza_mutacion_resellada(self):
+        # Mutacion semantica de un byte en el bloque nuevo, con el sello
+        # SHA-256 **recomputado**: solo la comprobacion de estructura puede
+        # detectarla.
+        import hashlib
+        import json
+        with tempfile.TemporaryDirectory() as tmp:
+            ruta = os.path.join(tmp, "recibo.json")
+            self.assertEqual(ejecutar("puente.py", "--generar", ruta).returncode, 0)
+            with open(ruta, "r", encoding="utf-8") as fh:
+                recibo = json.load(fh)
+            self.assertEqual(recibo["orden_superior"]["rp2"]["betti_F2"],
+                             [1, 1, 1])
+            recibo["orden_superior"]["rp2"]["betti_F2"] = [1, 1, 0]
+            cuerpo = {k: v for k, v in recibo.items() if k != "sha256"}
+            canon = json.dumps(cuerpo, sort_keys=True, separators=(",", ":"),
+                               ensure_ascii=True)
+            recibo["sha256"] = hashlib.sha256(canon.encode("utf-8")).hexdigest()
+            with open(ruta, "w", encoding="utf-8") as fh:
+                fh.write(json.dumps(recibo, sort_keys=True,
+                                    separators=(",", ":")) + "\n")
+            r = ejecutar("verificar_unificacion_autonomo.py", ruta)
+            self.assertEqual(r.returncode, 1, r.stdout)
+            self.assertIn("rp2_betti_F2", r.stdout)
+
     def test_autonomo_rechaza_recibo_alterado(self):
         with tempfile.TemporaryDirectory() as tmp:
             ruta = os.path.join(tmp, "recibo.json")

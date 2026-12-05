@@ -68,21 +68,27 @@ def _resumen_verificacion(resultado):
 def _mutar(recibo):
     """Devuelve una copia alterada y **re-sellada**: el sello es valido para
     el cuerpo falso, de modo que solo el recomputo matematico lo detecta.
+
+    Se alteran dos capas: una lente primaria de ``v0.1.0`` y un testigo del
+    bloque ``orden_superior`` de ``v0.2.0``.  El sello re-hecho es correcto,
+    asi que la unica defensa posible es recalcular las matematicas.
     """
     copia = json.loads(json_canonico(recibo))
     objetivo = copia["instancias"]["ciclo_3_frustrado"]["lentes"][
         "frontera_entera"]
     objetivo["delta_global"] = 0
+    copia["orden_superior"]["rp2"]["copa_no_nula"] = False
+    copia["orden_superior"]["ternario"]["orden_torsion"] = 1
     return sellar(copia)
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(
         prog="puente.py",
-        description="Puente unificado de obstrucciones de frontera (v0.1.0).",
+        description="Puente unificado de obstrucciones de frontera (v0.2.0).",
     )
     parser.add_argument("--self-test", action="store_true",
-                        help="prueba las identidades matematicas de las seis lentes")
+                        help="prueba las identidades de las seis lentes y del orden superior")
     parser.add_argument("--generar", nargs="?", const=NOMBRE_POR_DEFECTO,
                         default=None, metavar="RUTA",
                         help="genera el recibo sellado (por defecto %s)"

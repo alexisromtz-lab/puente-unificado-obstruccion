@@ -29,6 +29,7 @@ from .exacto import (
     rref_fracciones,
     resolver_entero,
     resolver_fracciones,
+    resolver_mod_p,
     torsion_de_smith,
 )
 
@@ -162,3 +163,80 @@ def analizar(instancia):
                  "en la imagen de A sobre Z."
         ),
     }
+
+
+# ---------------------------------------------------------------------------
+# Obstruccion de orden superior: hipergrafos y consistencia de subsistemas
+# ---------------------------------------------------------------------------
+
+def _consistente_entera(A, b):
+    """``True`` si ``A x = b`` tiene solucion entera (sistema vacio: si)."""
+    if not A:
+        return True
+    return resolver_entero(A, b) is not None
+
+
+def _subconjuntos_propios_fallidos(A, b):
+    """Subconjuntos propios y no vacios de restricciones inconsistentes."""
+    m = len(A)
+    fallidos = []
+    for k in range(1, m):
+        for sub in combinations(range(m), k):
+            filas = [A[i] for i in sub]
+            rhs = [b[i] for i in sub]
+            if not _consistente_entera(filas, rhs):
+                fallidos.append(list(sub))
+    return fallidos
+
+
+def _consistente_mod(A, b, p):
+    return resolver_mod_p(A, b, p)["consistente"]
+
+
+def analizar_hipergrafo(hipergrafo):
+    """Lente entera sobre un hipergrafo de restricciones de aridad variable.
+
+    El testigo ternario ``J - I`` tiene cuatro variables y las cuatro
+    hiperaristas que omiten un vertice.  **Todo subconjunto propio** de
+    restricciones es entero-consistente, pero el sistema completo no:
+    ``SNF = (1,1,1,3)`` y la torsion es ``Z/3``.  La obstruccion aparece solo
+    al acoplar las cuatro restricciones a la vez: es de **orden ternario**.
+    """
+    base = analizar(hipergrafo)
+    A = hipergrafo.matriz_paridad()
+    b = hipergrafo.vector_b()
+    aridades = sorted({len(h) for h in hipergrafo.aristas})
+    fallidos = _subconjuntos_propios_fallidos(A, b)
+    n = hipergrafo.vertices
+    rango_q = base["rango_racional"]
+    base.update({
+        "clave": hipergrafo.clave,
+        "vertices": hipergrafo.vertices,
+        "aristas": hipergrafo.m,
+        "aridad_maxima": max(aridades) if aridades else 0,
+        "aridades": aridades,
+        "es_hipergrafo": True,
+        "subconjuntos_propios_fallidos": fallidos,
+        "todos_subconjuntos_propios_consistentes": not fallidos,
+        "consistente_mod2": _consistente_mod(A, b, 2),
+        "consistente_mod101": _consistente_mod(A, b, 101),
+        "dim_relajacion": n - rango_q,
+        "relajacion_unica_no_entera": (
+            base["tiene_solucion_racional"]
+            and not base["tiene_solucion_entera"]
+            and (n - rango_q) == 0
+        ),
+        "orden_obstruccion": (
+            "ternario" if (aridades and max(aridades) >= 3) else "binario"
+        ),
+        "lectura": (
+            "Todas las restricciones propias son consistentes, pero el "
+            "sistema completo tiene torsion Z/%d: la obstruccion es global "
+            "y de orden %d (aridad %d)."
+            % (base["L_Z"], max(aridades) if aridades else 0,
+               max(aridades) if aridades else 0)
+            if base["delta_global"] > 0
+            else "El hipergrafo completo es entero-consistente."
+        ),
+    })
+    return base

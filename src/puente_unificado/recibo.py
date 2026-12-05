@@ -8,24 +8,30 @@ Estructura::
 
     {
       "esquema": "RECIBO_UNIFICADO_CORPUS",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "sistema": {...},
       "instancias": {
          "ciclo_3_frustrado": {"lentes": {...}, "obstruccion": true},
          ...
       },
       "validacion_secundaria": {...},
+      "orden_superior": {
+         "rp2": {...}, "borromeo": {...}, "ternario": {...},
+         "leyes": {"H_UNI_5": {...}, "H_UNI_6": {...}, "H_UNI_7": {...}}
+      },
       "consistencia": {"afirmaciones": [...], "todas": true},
       "sha256": "..."
     }
 
 Cada lente expone solo invariantes exactos y banderas verificables; los
-detalles completos viven en los modulos y en el verificador.
+detalles completos viven en los modulos y en el verificador.  El bloque
+``orden_superior`` (v0.2.0) conserva intactas todas las claves de v0.1.0 y
+anade los testigos secundarios.
 """
 
 from . import __version__
 from . import algebra_fp, bellman_exacto, cohomologia_stokes, frontera_entera
-from . import juegos_kkt
+from . import juegos_kkt, orden_superior
 from .exacto import sellar
 from .sistema import familia, juego_capacidad
 
@@ -292,6 +298,7 @@ def construir_recibo():
         },
         "instancias": instancias,
         "validacion_secundaria": validacion,
+        "orden_superior": orden_superior.construir_orden_superior(),
     }
     cuerpo["consistencia"] = _consistencia(instancias)
     return sellar(cuerpo)

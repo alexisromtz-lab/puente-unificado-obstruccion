@@ -260,7 +260,133 @@ lentes miden.
 
 ---
 
-## 7. Determinismo y verificabilidad
+## 7. Orden superior: la torre de obstrucciones (v0.2.0)
+
+Las seis lentes de las secciones 1–6 detectan la obstrucción **primaria** de `H^1`.
+`v0.2.0` conserva intacta esa familia y añade tres testigos donde la corrección es
+**secundaria**: los pares son consistentes y el fallo aparece solo al acoplar tres
+o más piezas.
+
+### 7.1 El complejo `RP^2`: torsión 2 en característica 2
+
+Modelo celular con 6 vértices, 15 aristas y 10 caras, con diferenciales
+
+```
+d1[a][e] = −1,  d1[b][e] = +1,
+d2[e][f] = +1 si (u,v) = aristas[e],  −1 en caso contrario.
+```
+
+Se verifica `d1 ∘ d2 = 0`. Sobre `Q` el complejo es acíclico:
+
+```
+betti_Q = [1, 0, 0];
+```
+
+sobre `F_2`, en cambio,
+
+```
+betti_F2 = [1, 1, 1].
+```
+
+La clase `α ∈ H^1(RP^2; F_2)` es un cociclo y su cuadrado
+
+```
+α ∪ α ∈ H^2(RP^2; F_2)
+```
+
+es no nulo: el residuo mód 2 es una única cara,
+`copa_residuo_mod2 = (0,…,0,1)`. El núcleo entero es trivial y el complejo no es
+orientable. La obstrucción existe **solo** en característica 2; sobre `Q` desaparece.
+Ese es el análogo topológico exacto de `C_3`: una clase de torsión que ninguna
+relajación racional ve.
+
+### 7.2 El par de Borromeo: producto de Massey ternario
+
+Álgebra exterior sobre seis generadores de grado 1, `a,b,c,u,v,w`, con
+
+```
+d(u) = a∧b,   d(v) = b∧c,   d(w) = −a∧c.
+```
+
+Los tres pares `(a,b)`, `(b,c)`, `(a,c)` son exactos: cada uno se separa por su
+propio `u`, `v`, `w`. Sin embargo el producto de Massey
+
+```
+⟨a, b, c⟩ = [a∧v + u∧c]  (modulo signos)
+```
+
+es una clase bien definida y **no nula** de grado 2. La cohomología tiene dimensiones
+
+```
+dim H = [1, 3, 8, 12, 8, 3, 1].
+```
+
+El signo del producto es `(−1)^{p+1}` con `p = 1`, es decir `+1`; el motor de Massey
+del paquete lo respeta. Este testigo demuestra que la consistencia por pares no
+implica consistencia global: es la versión cohomológica del enredo de Borromeo.
+
+### 7.3 El hipergrafo ternario: torsión `Z/3` y `Δ = 2`
+
+Conjunto `N = {0,1,2,3}` y cuatro aristas de tamaño 3 (todas las de un `K_4`
+ternario), matriz de frontera `A = J − I`:
+
+```
+A = [[0,1,1,1],
+     [1,0,1,1],
+     [1,1,0,1],
+     [1,1,1,0]].
+```
+
+Todos los subconjuntos propios son consistentes, pero no hay solución entera. La
+forma normal de Smith es
+
+```
+(1, 1, 1, 3),      L_Z = 3,  L_Q = 1,  Δ = 2,
+```
+
+y la relajación racional es única:
+
+```
+x = (1/3, 1/3, 1/3, 1/3).
+```
+
+Mód 2 y mód 101 el sistema **sí** es consistente: la obstrucción es puramente de
+torsión `3`. Este es el análogo aritmético de `RP^2`: una clase que solo existe en
+una característica concreta.
+
+### 7.4 Leyes cruzadas `H_UNI_5`–`H_UNI_7`
+
+- **H_UNI_5 (nulidad unificada).** Para cada testigo,
+  `[b] = 0 ⇔ Δ_Z = 0 ⇔ 1 ∉ I_{F_p} ⇔ ε* = 0`. Las cuatro lecturas de "sin
+  obstrucción" coinciden; las refinadas `mod 2`, `mod 101` y racional coinciden
+  entre sí.
+- **H_UNI_6 (orden de interacción).** Se define el **juego de consistencia**
+  `v(S) = 1` si el subsistema sobre `S` es consistente y `0` si no. Sus dividendos
+  de Harsanyi (transformada de Möbius) son:
+
+  | Testigo | Dividendo no nulo | Grado |
+  |---|---|---|
+  | `C_3` | `{∅: 1, N: −1}` | 3 |
+  | `C_4` | `{∅: 1}` | 0 |
+  | árbol | `{∅: 1}` | 0 |
+  | ternario | `{∅: 1, N: −1}` | 4 |
+
+  El orden de la obstrucción es el mayor grado con dividendo no nulo; los grados
+  intermedios se anulan. Un testigo consistente da el juego constante (orden 0).
+- **H_UNI_7 (Bondareva–KKT primal–dual).** Para el least core,
+  `ε*` primal y dual coinciden, la holgura media iguala el máximo, y se cumplen
+  complementariedad y estacionariedad. La holgura satisface una identidad
+  pitagórica exacta, y `core = ∅ ⇔ ε* > 0`. La dualidad es la misma para `C_3`,
+  `C_4`, el árbol y el testigo ternario.
+
+La lección estructural: la obstrucción primaria es una clase de `H^1`; la
+secundaria es una clase de `H^2` (copa/Massey) o una torsión aritmética (`Z/3`).
+Ambas se detectan con el mismo juego de consistencia, cuyo grado de Möbius mide el
+**orden de interacción** necesario para que el fallo aparezca.
+
+---
+
+## 8. Determinismo y verificabilidad
 
 El recibo se serializa con JSON canónico (claves ordenadas, sin espacios, ASCII),
 se sella con SHA-256 sobre el cuerpo sin el campo `sha256`, y se verifica en dos
@@ -278,7 +404,7 @@ solo la biblioteca estándar.
 
 ---
 
-## 8. Resumen de magnitudes exactas
+## 9. Resumen de magnitudes exactas
 
 ```
 C_3:  det A = 2,  SNF (1,1,2),  torsión Z/2,  Δ = 1,

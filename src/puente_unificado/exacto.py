@@ -620,63 +620,102 @@ def torsion_de_smith(A):
 # Simplex exacto con regla de Bland (para LP con variables libres)
 # ---------------------------------------------------------------------------
 
-def _simplex(T, basis, cost, permitidas):
-    """Maximiza ``cost . x`` sobre el tableau ``T x = b``, ``x >= 0``.
+def _reducir(coefs, den):
+    """Divide una fila entera por el mcd comun (denominador incluido).
 
-    ``T`` se modifica in situ.  ``basis`` da la variable basica de cada fila.
-    ``permitidas`` es el conjunto de columnas que pueden entrar.  Usa la
-    regla de Bland para garantizar terminacion incluso con degeneracion.
+    Mantiene los enteros del tableau tan pequenos como sea posible sin tocar
+    su valor racional; devuelve ``(coefs, den)``.
     """
-    m = len(T)
-    N = len(T[0]) - 1
-    obj = [Fraction(0)] * (N + 1)
-    for j in range(N):
-        obj[j] = fr(cost[j])
+    g = den
+    for v in coefs:
+        if v:
+            g = math.gcd(g, v if v >= 0 else -v)
+            if g == 1:
+                return coefs, den
+    if g > 1:
+        return [v // g for v in coefs], den // g
+    return coefs, den
+
+
+def _normalizar_pivote(coefs, den, col):
+    """Escala una fila para que la columna ``col`` valga ``1``."""
+    p = coefs[col]
+    if p < 0:
+        coefs = [-v for v in coefs]
+        p = -p
+        # el denominador tambien cambia de signo: den > 0 siempre
+    return _reducir(coefs, p)
+
+
+def _restar_fila_lp(fila, den, fuente, den_fuente, col):
+    """``fila/den -= (fila[col]/den) * fuente/den_fuente``."""
+    factor = fila[col]
+    if factor == 0:
+        return fila, den
+    nuevos = [a * den_fuente - factor * b
+              for a, b in zip(fila, fuente)]
+    return _reducir(nuevos, den * den_fuente)
+
+
+def _simplex(C, D, basis, cost, permitidas):
+    """Maximiza ``cost . x`` sobre el tableau entero ``C, D``.
+
+    ``C[i][j] / D[i]`` es la entrada ``(i, j)`` del tableau (``D[i] > 0``).
+    Se trabaja con enteros y un denominador comun por fila: cada pivote es
+    una combinacion entera seguida de una sola reduccion por mcd.  La regla
+    de Bland garantiza terminacion incluso con degeneracion.
+    """
+    m = len(C)
+    N = len(C[0]) - 1
+    costos = [fr(cost[j]) for j in range(N)] + [Fraction(0)]
+    dO = 1
+    for v in costos:
+        dO = dO * v.denominator // math.gcd(dO, v.denominator)
+    O = [v.numerator * (dO // v.denominator) for v in costos]
     for i in range(m):
-        cb = fr(cost[basis[i]])
-        if cb != 0:
-            for j in range(N + 1):
-                obj[j] -= cb * T[i][j]
-    # Convencion estandar: obj[N] = -z.  El optimo es -obj[N].
-    valor = -obj[N]
+        if O[basis[i]] != 0:
+            O, dO = _restar_fila_lp(O, dO, C[i], D[i], basis[i])
     while True:
         entra = None
         for j in range(N):
-            if j in permitidas and obj[j] > 0:
+            if j in permitidas and O[j] > 0:
                 entra = j
                 break
         if entra is None:
             break
         sale = None
-        mejor_ratio = None
+        mnum = mden = None
         for i in range(m):
-            if T[i][entra] > 0:
-                ratio = T[i][N] / T[i][entra]
-                if (mejor_ratio is None or ratio < mejor_ratio
-                        or (ratio == mejor_ratio
-                            and basis[i] < basis[sale])):
-                    mejor_ratio = ratio
-                    sale = i
+            ci = C[i]
+            if ci[entra] > 0:
+                num = ci[N]
+                den = ci[entra]
+                if sale is None:
+                    sale, mnum, mden = i, num, den
+                else:
+                    izq = num * mden
+                    der = mnum * den
+                    if izq < der or (izq == der and basis[i] < basis[sale]):
+                        sale, mnum, mden = i, num, den
         if sale is None:
             return None  # no acotado
-        pivote = T[sale][entra]
-        T[sale] = [v / pivote for v in T[sale]]
+        C[sale], D[sale] = _normalizar_pivote(C[sale], D[sale], entra)
         basis[sale] = entra
+        fuente, den_fuente = C[sale], D[sale]
         for i in range(m):
-            if i != sale and T[i][entra] != 0:
-                factor = T[i][entra]
-                T[i] = [a - factor * b for a, b in zip(T[i], T[sale])]
-        if obj[entra] != 0:
-            factor = obj[entra]
-            obj = [a - factor * b for a, b in zip(obj, T[sale])]
-    return -obj[N]
+            if i != sale and C[i][entra] != 0:
+                C[i], D[i] = _restar_fila_lp(C[i], D[i], fuente, den_fuente,
+                                          entra)
+        if O[entra] != 0:
+            O, dO = _restar_fila_lp(O, dO, fuente, den_fuente, entra)
+    return -Fraction(O[N], dO)
 
 
-def _purgar_artificiales(T, basis, n, m):
+def _purgar_artificiales(C, D, basis, n, m):
     """Saca de la base las artificiales (valor 0) y elimina sus columnas.
 
     Si una fila solo conserva la artificial, es redundante y se elimina.
-    Devuelve ``(T, basis)`` con ``N = 2n + m`` columnas.
+    Devuelve ``(C, D, basis)`` con ``N = 2n + m`` columnas.
     """
     N_real = 2 * n + m
     basicas = set(basis)
@@ -685,29 +724,33 @@ def _purgar_artificiales(T, basis, n, m):
         if basis[i] >= N_real:
             entra = None
             for j in range(N_real):
-                if T[i][j] != 0 and j not in basicas:
+                if C[i][j] != 0 and j not in basicas:
                     entra = j
                     break
             if entra is None:
                 eliminar.append(i)
                 continue
-            pivote = T[i][entra]
-            T[i] = [v / pivote for v in T[i]]
-            basis[i] = entra
             basicas.discard(basis[i])
+            C[i], D[i] = _normalizar_pivote(C[i], D[i], entra)
+            basis[i] = entra
             basicas.add(entra)
+            fuente, den_fuente = C[i], D[i]
             for k in range(m):
-                if k != i and T[k][entra] != 0:
-                    factor = T[k][entra]
-                    T[k] = [a - factor * b for a, b in zip(T[k], T[i])]
-    T_new = []
+                if k != i and C[k][entra] != 0:
+                    C[k], D[k] = _restar_fila_lp(C[k], D[k], fuente,
+                                              den_fuente, entra)
+    C_new = []
+    D_new = []
     basis_new = []
     for i in range(m):
         if i in eliminar:
             continue
-        T_new.append(T[i][:N_real] + [T[i][-1]])
+        fila = C[i][:N_real] + [C[i][-1]]
+        coefs, den = _reducir(fila, D[i])
+        C_new.append(coefs)
+        D_new.append(den)
         basis_new.append(basis[i])
-    return T_new, basis_new
+    return C_new, D_new, basis_new
 
 
 def lp_max(c, A, b):
@@ -715,7 +758,8 @@ def lp_max(c, A, b):
 
     Devuelve ``(optimo, x)`` o ``(None, None)`` si es infactible o no
     acotado.  Variables libres via ``x = u - v``; fase I con artificiales
-    y purga exacta antes de la fase II.
+    y purga exacta antes de la fase II.  El tableau es entero (un
+    denominador comun por fila), de modo que ningun pivote usa ``float``.
     """
     n = len(c)
     m = len(A)
@@ -724,42 +768,48 @@ def lp_max(c, A, b):
             return Fraction(0), [Fraction(0)] * n
         return None, None
     N = 2 * n + m + m
-    T = []
+    C = []
+    D = []
     for i in range(m):
-        fila = [Fraction(v) for v in A[i]] + \
-               [Fraction(-v) for v in A[i]] + \
-               [Fraction(0)] * m + [Fraction(0)] * m
-        if fr(b[i]) >= 0:
-            fila[2 * n + i] = Fraction(1)
-            fila[2 * n + m + i] = Fraction(1)
-            rhs = fr(b[i])
+        fila = [fr(A[i][j]) for j in range(n)] + [fr(b[i])]
+        den = 1
+        for v in fila:
+            den = den * v.denominator // math.gcd(den, v.denominator)
+        entera = [v.numerator * (den // v.denominator) for v in fila]
+        base = entera[:n]
+        rhs = entera[n]
+        fila = base + [-v for v in base] + [0] * m + [0] * m + [rhs]
+        if rhs >= 0:
+            fila[2 * n + i] = 1
+            fila[2 * n + m + i] = 1
         else:
             fila = [-v for v in fila]
-            fila[2 * n + i] = Fraction(-1)
-            fila[2 * n + m + i] = Fraction(1)
-            rhs = -fr(b[i])
-        T.append(fila + [rhs])
+            fila[2 * n + i] = -1
+            fila[2 * n + m + i] = 1
+        C.append(fila)
+        D.append(1)
     basis = [2 * n + m + i for i in range(m)]
 
     cost1 = [Fraction(0)] * (2 * n + m) + [Fraction(-1)] * m
     # las artificiales no pueden volver a entrar: suma artificial estricta
-    valor1 = _simplex(T, basis, cost1, set(range(2 * n + m)))
+    valor1 = _simplex(C, D, basis, cost1, set(range(2 * n + m)))
     if valor1 is None or valor1 != 0:
         return None, None
 
-    T, basis = _purgar_artificiales(T, basis, n, m)
+    C, D, basis = _purgar_artificiales(C, D, basis, n, m)
     cost2 = [fr(v) for v in c] + [-fr(v) for v in c] + \
             [Fraction(0)] * m
-    valor2 = _simplex(T, basis, cost2, set(range(2 * n + m)))
+    valor2 = _simplex(C, D, basis, cost2, set(range(2 * n + m)))
     if valor2 is None:
         return None, None
     x = [Fraction(0)] * n
     for i in range(len(basis)):
         col = basis[i]
+        valor = Fraction(C[i][-1], D[i])
         if col < n:
-            x[col] += T[i][-1]
+            x[col] += valor
         elif col < 2 * n:
-            x[col - n] -= T[i][-1]
+            x[col - n] -= valor
     return valor2, x
 
 

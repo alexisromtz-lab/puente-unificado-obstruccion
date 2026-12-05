@@ -112,6 +112,47 @@ class PruebasRecibo(unittest.TestCase):
         self.assertTrue(r["ok"])
         self.assertTrue(r["recomputo"]["ok"])
 
+    def test_bloque_orden_superior_presente(self):
+        orden = self.recibo["orden_superior"]
+        self.assertEqual(set(orden),
+                         {"rp2", "borromeo", "ternario", "leyes"})
+        self.assertTrue(orden["leyes"]["todas"])
+
+    def test_estructura_comprueba_orden_superior(self):
+        r = verificar_estructura(self.recibo)
+        nombres = {c["comprobacion"] for c in r["comprobaciones"]}
+        for requerido in ("orden_superior_presente", "rp2_copa_no_nula",
+                          "borromeo_massey_no_nulo",
+                          "ternario_torsion_3", "leyes_todas"):
+            self.assertIn(requerido, nombres)
+
+    def test_claves_v010_intactas(self):
+        # v0.2.0 anade ``orden_superior`` sin tocar el resto del recibo.
+        self.assertEqual(
+            set(self.recibo),
+            {"esquema", "version", "sistema", "instancias",
+             "validacion_secundaria", "orden_superior", "consistencia",
+             "sha256"},
+        )
+        c3 = self.recibo["instancias"]["ciclo_3_frustrado"]["lentes"][
+            "frontera_entera"]
+        self.assertEqual(c3["delta_global"], 1)
+        self.assertEqual(c3["invariantes_smith"], [1, 1, 2])
+
+    def test_version_dos_cero(self):
+        self.assertEqual(self.recibo["version"], "0.2.0")
+
+    def test_mutacion_orden_superior_resellada_falla(self):
+        mutado = json.loads(json_canonico(self.recibo))
+        mutado["orden_superior"]["rp2"]["betti_F2"] = [1, 1, 0]
+        mutado["orden_superior"]["ternario"]["orden_torsion"] = 1
+        mutado = sellar(mutado)
+        self.assertTrue(verificar_sello(mutado))
+        r = verificar(mutado)
+        self.assertFalse(r["ok"])
+        self.assertFalse(r["recomputo"]["ok"])
+        self.assertFalse(r["estructura"]["ok"])
+
 
 class PruebasMutacion(unittest.TestCase):
     @classmethod

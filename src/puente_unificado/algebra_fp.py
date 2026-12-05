@@ -87,13 +87,15 @@ def _delta_punto(punto, n, p):
 
 
 def _poli_lineal(instancia, e, p):
-    """``f_e = x_i + x_j - 1`` en el anillo booleano."""
-    i, j = instancia.aristas[e]
-    return _norm_bool({
-        (1 << i): 1,
-        (1 << j): 1,
-        0: p - 1,
-    }, p)
+    """``f_e = sum_{i in arista} x_i - 1`` en el anillo booleano.
+
+    La arista puede ser un par (C_k, arbol) o una hiperarista ternaria
+    (sistema de orden superior): el mismo constructor sirve para ambos.
+    """
+    terminos = {0: p - 1}
+    for i in instancia.aristas[e]:
+        terminos[1 << i] = (terminos.get(1 << i, 0) + 1) % p
+    return _norm_bool(terminos, p)
 
 
 # ---------------------------------------------------------------------------

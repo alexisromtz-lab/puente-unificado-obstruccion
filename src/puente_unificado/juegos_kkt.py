@@ -19,7 +19,14 @@ con ``Fraction`` y sin ``float``.
 from fractions import Fraction
 from itertools import combinations, permutations
 
-from .exacto import fr, lp_max, lp_min, lp_min_vertices, resolver_fracciones
+from .exacto import (
+    fr,
+    lp_max,
+    lp_min,
+    lp_min_vertices,
+    resolver_entero,
+    resolver_fracciones,
+)
 
 
 # ---------------------------------------------------------------------------
@@ -27,8 +34,15 @@ from .exacto import fr, lp_max, lp_min, lp_min_vertices, resolver_fracciones
 # ---------------------------------------------------------------------------
 
 def tabla_valores(juego):
-    """``{mascara: v(S)}`` para todas las coaliciones."""
+    """``{mascara: v(S)}`` para todas las coaliciones.
+
+    Si el juego trae una ``tabla`` explicita se usa tal cual; en caso
+    contrario se induce desde ``pesos`` y ``cuota`` (juego de capacidad).
+    """
     n = juego["jugadores"]
+    if "tabla" in juego:
+        tabla = {int(S): int(juego["tabla"][S]) for S in range(1 << n)}
+        return tabla
     pesos = juego["pesos"]
     cuota = juego["cuota"]
     tabla = {}
@@ -85,7 +99,13 @@ def banzhaf(juego):
 
 
 def mobius(juego):
-    """Transformada de Mobius ``m(S) = sum_{T subset S} (-1)^{|S|-|T|} v(T)``."""
+    """Transformada de Mobius ``m(S) = sum_{T subset S} (-1)^{|S|-|T|} v(T)``.
+
+    Los coeficientes ``m(S)`` son los **dividendos de Harsanyi**: el juego se
+    reconstruye como ``v(S) = sum_{T subset S} m(T)``.  El mayor ``|S|`` con
+    ``m(S) != 0`` mide el **orden de interaccion** de la obstruccion: cuantas
+    piezas deben cooperar para que el defecto aparezca.
+    """
     n = juego["jugadores"]
     tabla = tabla_valores(juego)
     m = {}
@@ -100,6 +120,67 @@ def mobius(juego):
             T = (T - 1) & S
         m[S] = total
     return m
+
+
+def dividendos_harsanyi(juego):
+    """Dividendos de Harsanyi y orden de interaccion del juego."""
+    m = mobius(juego)
+    soporte = {S: v for S, v in m.items() if v != 0}
+    orden = max((bin(S).count("1") for S in soporte), default=0)
+    por_orden = {}
+    for S, v in sorted(soporte.items()):
+        k = bin(S).count("1")
+        por_orden.setdefault(k, []).append({"coalicion": S, "dividendo": v})
+    return {
+        "dividendos": m,
+        "soporte": soporte,
+        "orden_interaccion": orden,
+        "por_orden": por_orden,
+        "suma_dividendos": sum(m.values()),
+    }
+
+
+def orden_interaccion(juego):
+    """Mayor cardinal con dividendo de Harsanyi no nulo (0 si es aditivo)."""
+    return dividendos_harsanyi(juego)["orden_interaccion"]
+
+
+# ---------------------------------------------------------------------------
+# Juego de consistencia: el detector de Mobius de la obstruccion global
+# ---------------------------------------------------------------------------
+
+def juego_consistencia(instancia, descripcion=None):
+    """Juego donde ``v(S) = 1`` si el subsistema inducido por ``S`` cierra.
+
+    Los jugadores son los modulos (vertices).  La coalicion ``S`` activa las
+    restricciones contenidas en ``S``; vale ``1`` si ese subsistema tiene
+    solucion entera y ``0`` si no.  Para el ciclo frustrado ``C_3`` y para el
+    hipergrafo ternario, **todo subconjunto propio** cierra y solo el total
+    falla: el dividendo de Harsanyi vive entonces en el grado maximo.  Para
+    ``C_4`` y el arbol todo cierra: el juego es constante y su orden es 0.
+    """
+    n = instancia.vertices
+    A = instancia.matriz_paridad()
+    b = instancia.vector_b()
+    tabla = {}
+    for S in range(1 << n):
+        indices = instancia.aristas_en(S)
+        if not indices:
+            tabla[S] = 1
+            continue
+        filas = [A[e] for e in indices]
+        rhs = [b[e] for e in indices]
+        tabla[S] = 1 if resolver_entero(filas, rhs) is not None else 0
+    return {
+        "jugadores": n,
+        "tabla": tabla,
+        "pesos": None,
+        "cuota": None,
+        "descripcion": descripcion or (
+            "Juego de consistencia: v(S)=1 si el subsistema inducido por S "
+            "admite solucion entera.  Mide el orden de la obstruccion global."
+        ),
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -140,6 +221,10 @@ _CACHE_LEAST_CORE = {}
 
 
 def _clave_juego(juego):
+    if "tabla" in juego:
+        tabla = tabla_valores(juego)
+        return (juego["jugadores"], "tabla",
+                tuple(tabla[S] for S in range(1 << juego["jugadores"])))
     return (juego["jugadores"], tuple(juego["pesos"]), juego["cuota"])
 
 
@@ -345,6 +430,74 @@ def kkt_least_core(juego):
         "complementariedad": complementariedad,
         "suma_mu": sum(mu.values(), Fraction(0)),
         "razon": "multiplicadores exactos que certifican la optimalidad KKT.",
+    }
+
+
+def dualidad_least_core(juego):
+    """Identidad primal-dual exacta del least core (Bondareva-KKT).
+
+    El LP ``min eps`` con ``x(S) + eps >= v(S)`` y ``x(N) = v(N)`` tiene
+    dual
+
+        ``eps* = sum_S mu_S v(S) - lambda v(N)``,
+
+    con ``mu >= 0``, ``sum_S mu_S = 1`` y ``lambda = sum_{S ni i} mu_S``.
+    La holgura complementaria hace que la media dual de los excesos coincida
+    con el exceso maximo: no hay brecha de dualidad.  Ademas, por dualidad
+    fuerte, ``nucleo vacio <=> eps* > 0`` (criterio de Bondareva-Shapley).
+    """
+    n = juego["jugadores"]
+    N = (1 << n) - 1
+    tabla = tabla_valores(juego)
+    base = least_core(juego)
+    kkt = kkt_least_core(juego)
+    core = nucleo(juego)
+    if base["eps"] is None or not kkt.get("certificado_dual"):
+        return {
+            "disponible": False,
+            "razon": "no hay certificado dual exacto para este juego",
+            "eps_primal": base["eps"],
+            "core_vacio": core["vacio"],
+        }
+    eps = base["eps"]
+    x = base["x"]
+    mu = kkt["mu"]
+    lam = kkt["lambda"]
+    excesos = _excesos(tabla, n, x)
+    eps_dual = (
+        sum(mu[S] * tabla[S] for S in mu) - lam * tabla[N]
+    )
+    suma_mu = sum(mu.values(), Fraction(0))
+    holgura_media = sum(
+        mu.get(S, Fraction(0)) * excesos[S] for S in excesos
+    )
+    holgura_maxima = max(excesos.values())
+    return {
+        "disponible": True,
+        "eps_primal": eps,
+        "eps_dual": eps_dual,
+        "identidad_dual": eps_dual == eps,
+        "suma_mu": suma_mu,
+        "lambda": lam,
+        "mu": mu,
+        "holgura_maxima": holgura_maxima,
+        "holgura_media_dual": holgura_media,
+        "holgura_media_igual_maxima": holgura_media == holgura_maxima,
+        "complementariedad": all(
+            mu.get(S, Fraction(0)) * (excesos[S] - eps) == 0 for S in mu
+        ),
+        "estacionariedad": all(
+            lam == sum(mu.get(S, Fraction(0))
+                       for S in mu if (S >> i) & 1)
+            for i in range(n)
+        ),
+        "core_vacio": core["vacio"],
+        "eps_no_positivo_ssi_core": (not core["vacio"]) == (eps <= 0),
+        "bondareva_balanceado": eps <= 0,
+        "lectura": (
+            "El precio dual del desequilibrio es eps* = %s; los pesos mu "
+            "reparten la holgura entre las coaliciones activas." % (eps,)
+        ),
     }
 
 

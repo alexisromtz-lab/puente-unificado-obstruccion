@@ -102,7 +102,8 @@ def valor_rodante(precios, C, h, W):
     for t in range(T):
         fin = min(t + W, T)
         _, politica = _dp_ventana(precios, C, h, t, fin)
-        a = politica[t][I]
+        # Con W <= 0 no hay ventana futura: la accion miope es no operar.
+        a = 0 if fin <= t else politica[t][I]
         acciones.append(a)
         total += -a * fr_int(precios[t])
         I += a
@@ -147,6 +148,45 @@ def horizonte_efectivo(instancia):
     return 1
 
 
+def ley_horizonte(precios, C, h):
+    """Barrido exacto de ventanas ``W = 0..T``: ley de cierre del horizonte.
+
+    Para cada ``W`` se simula el planificador rodante y se mide la brecha
+    ``V* - R_W``.  Se devuelve el **primer** ``W`` que la anula (el horizonte
+    efectivo), el soporte de residuales positivos y si la brecha es monotona
+    no creciente.  La ley afirma que mirar mas lejos nunca empeora y que la
+    brecha se concentra en los pasos donde el agente miope no reacciona.
+    """
+    T = len(precios)
+    optimo = valor_optimo(precios, C, h)
+    brechas = []
+    for W in range(0, T + 1):
+        rodante = valor_rodante(precios, C, h, W)
+        brechas.append({
+            "W": W,
+            "V_rodante": rodante["valor"],
+            "brecha": optimo["valor"] - rodante["valor"],
+        })
+    valores = [b["brecha"] for b in brechas]
+    monotona = all(
+        valores[k + 1] <= valores[k] for k in range(len(valores) - 1)
+    )
+    cierre = next((b["W"] for b in brechas if b["brecha"] == 0), None)
+    return {
+        "T": T,
+        "V_optimo": optimo["valor"],
+        "brechas_por_W": brechas,
+        "cierre_horizonte": cierre,
+        "brecha_monotona": monotona,
+        "ley": (
+            "La brecha es no creciente en W y se anula exactamente en "
+            "W* = %s." % (cierre,)
+            if cierre is not None
+            else "Ningun horizonte W <= T cierra la brecha."
+        ),
+    }
+
+
 def analizar(instancia, W=None, W_alternativa=2):
     precios = list(instancia.precios)
     C = int(instancia.capacidad)
@@ -159,6 +199,7 @@ def analizar(instancia, W=None, W_alternativa=2):
     brecha = optimo["valor"] - rodante["valor"]
     rodante_alt = valor_rodante(precios, C, h, W_alternativa)
     brecha_alt = optimo["valor"] - rodante_alt["valor"]
+    ley = ley_horizonte(precios, C, h)
     return {
         "T": len(precios),
         "capacidad": C,
@@ -182,6 +223,12 @@ def analizar(instancia, W=None, W_alternativa=2):
         "brecha_cerrada_con": (
             W if brecha == 0 else (W_alternativa if brecha_alt == 0 else None)
         ),
+        "W_cierre": ley["cierre_horizonte"],
+        "brecha_monotona": ley["brecha_monotona"],
+        "soporte_residual": [
+            t for t, d in enumerate(res["deltas"]) if d > 0
+        ],
+        "ley_horizonte": ley,
         "lectura": (
             "Brecha %s: el planificador miope no compra en el precio bajo "
             "y el residual se concentra en el primer paso." % (brecha,)

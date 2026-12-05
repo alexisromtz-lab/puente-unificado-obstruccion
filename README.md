@@ -1,6 +1,7 @@
 # Puente Unificado de Obstrucciones de Frontera
 
-**v0.1.0** — una misma obstrucción de frontera, vista por seis lentes exactas.
+**v0.2.0** — una misma obstrucción de frontera, vista por seis lentes exactas,
+más sus correcciones de orden superior (copa, Massey y Möbius ternario).
 
 Este repositorio es una *piedra de Rosetta ejecutable*: no afirma que seis teorías
 "se parezcan", sino que **calcula** un único sistema acoplado canónico y demuestra,
@@ -11,7 +12,7 @@ proyecciones del mismo hecho algebraico.
 - Cero `float`, cero red, cero reloj, cero dependencias externas.
 - Un recibo determinista `RECIBO_UNIFICADO_CORPUS.json` con sello SHA-256
   autorreferente y verificador autónomo independiente.
-- 120 pruebas, `--self-test` con 53 comprobaciones, verificador autónomo con 35.
+- 191 pruebas, `--self-test` con 79 comprobaciones, verificador autónomo con 65.
 
 ---
 
@@ -111,7 +112,34 @@ misma clase que la lente 1, leída como integración sobre la frontera.
 
 ---
 
-## 3. Hipótesis del puente
+## 3. Obstrucciones de orden superior (`v0.2.0`)
+
+`v0.1.0` demuestra que la obstrucción primaria vive en `H^1`. `v0.2.0` no cambia
+la familia canónica: añade, en un bloque `orden_superior` del recibo, tres testigos
+donde **los pares son consistentes pero falla la corrección secundaria**.
+
+| Testigo | Objeto | Lo que prueba |
+|---|---|---|
+| `rp2` | complejo `RP^2` (6 vértices, 15 aristas, 10 caras) | acíclico sobre `Q` (`[1,0,0]`) pero `[1,1,1]` sobre `F_2`; `α ∪ α ≠ 0` |
+| `borromeo` | álgebra exterior en 6 generadores de grado 1 | los tres pares se separan y aun así el producto de Massey de grado 2 es no nulo |
+| `ternario` | hipergrafo `J − I` con aristas de tamaño 3 | todos los subconjuntos propios cierran, pero no hay solución entera; torsión `Z/3` |
+
+Para `RP^2` el diferencial se verifica con `d² = 0`; el residuo mód 2 de `α ∪ α`
+es una única cara, `copa_residuo_mod2 = (0,…,0,1)`, y el núcleo entero es trivial:
+la clase existe solo en característica 2. Para Borromeo, `d(u)=a∧b`, `d(v)=b∧c`,
+`d(w)=−a∧c`, con `dim H = [1,3,8,12,8,3,1]` y producto de Massey de grado 2 no nulo.
+Para el hipergrafo ternario, la forma normal de Smith de la matriz de frontera
+`J − I` es `(1,1,1,3)`: `L_Z = 3`, `L_Q = 1`, `Δ = 2`, sin solución entera pero
+con relajación racional única `(1/3,1/3,1/3,1/3)`.
+
+El **juego de consistencia** `v(S)=0` si y solo si `S = N` es consistente detecta
+el orden de la obstrucción: `C_3` tiene dividendo de Harsanyi en grado 3, `C_4` y
+el árbol son constantes (grado 0), y el testigo ternario tiene grado 4. Los grados
+intermedios se anulan siempre. Esto es `H_UNI_6`.
+
+---
+
+## 4. Hipótesis del puente
 
 - **H_UNI_1 (misma familia):** las seis lentes se calculan sobre la misma matriz
   de incidencia y el mismo vector de holonomía.
@@ -119,15 +147,23 @@ misma clase que la lente 1, leída como integración sobre la frontera.
   "hay obstrucción" / "no hay obstrucción".
 - **H_UNI_3 (misma magnitud):** cuando hay obstrucción, las magnitudes son
   coherentes: torsión `2`, `Δ = 1`, `ε* = 1/3`, brecha `2`, Stokes `1`.
-- **H_UNI_4 (primaria, no secundaria):** como `H^2 = 0` en el grafo, la copa y el
-  Massey se anulan; la obstrucción es una clase primaria de `H^1`, y el motor de
-  Massey se valida en el nilmanifold de Heisenberg.
+- **H_UNI_4 (primaria, no secundaria):** en el grafo canónico, como `H^2 = 0`, la
+  copa y el Massey se anulan; la obstrucción es una clase primaria de `H^1`, y el
+  motor de Massey se valida en el nilmanifold de Heisenberg.
+- **H_UNI_5 (nulidad unificada):** `[b] = 0 ⇔ Δ_Z = 0 ⇔ 1 ∉ I_{F_p} ⇔ ε* = 0`;
+  las cuatro lecturas de "sin obstrucción" coinciden para los cuatro testigos.
+- **H_UNI_6 (orden de interacción):** el orden de la obstrucción es el mayor grado
+  con dividendo de Harsanyi no nulo; los grados intermedios son nulos.
+- **H_UNI_7 (Bondareva–KKT primal–dual):** la identidad primal–dual, la holgura
+  media igual al máximo, la complementariedad y la estacionariedad se cumplen, con
+  holgura pitagórica exacta; `core = ∅ ⇔ ε* > 0`.
 
-Las 15 afirmaciones del recibo comprueban estas hipótesis una por una.
+Las 15 afirmaciones de `v0.1.0` siguen intactas; `H_UNI_5`–`H_UNI_7` se suman en
+el bloque `leyes` y se comprueban tanto en el verificador como en el autónomo.
 
 ---
 
-## 4. Grados de libertad
+## 5. Grados de libertad
 
 El sistema tiene `k` variables `x_i` y `k` restricciones. Para `C_3` el sistema es
 cuadrado con `det A = 2`, sin grados de libertad racionales: la solución es única
@@ -138,7 +174,7 @@ exactamente cuando el grado de libertad racional no contiene ningún punto enter
 
 ---
 
-## 5. Uso
+## 6. Uso
 
 ```bash
 # Pruebas
@@ -164,7 +200,7 @@ Dos emisiones consecutivas son **byte a byte idénticas** (`cmp` RC 0).
 
 ---
 
-## 6. Estructura
+## 7. Estructura
 
 ```
 puente.py                          lanzador de la CLI
@@ -177,10 +213,11 @@ src/puente_unificado/
   algebra_fp.py       Nullstellensatz sobre F_p
   juegos_kkt.py       Shapley, Banzhaf, nucleolo, least core, KKT
   bellman_exacto.py   DP, ventana rodante, residuales
+  orden_superior.py   RP^2, Borromeo, ternario y leyes H_UNI_5-7
   recibo.py           construcción y esquema del recibo
   verificador.py      verificación estructural y por recomputo
   cli.py              códigos de salida
-tests/                120 pruebas exactas
+tests/                191 pruebas exactas
 TEORIA_UNIFICADA.md   desarrollo matemático
 ```
 
