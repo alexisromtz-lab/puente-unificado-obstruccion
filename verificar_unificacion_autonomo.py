@@ -60,6 +60,11 @@ Comprueba, sin importar el paquete:
     torsion de Kirchhoff-Cheeger, equivalencia de Froberg sobre el
     1-esqueleto del dual de Alexander y cotas de Macaulay del ``h``-vector,
     con las leyes ``H_UNI_49``-``H_UNI_52``.
+18. El bloque ``hodge_forman_reisner`` (v0.14.0): proyectores ortogonales
+    racionales de Eckmann-Hodge con el principio de Dirichlet, curvatura de
+    Forman-Ricci con el teorema de Bochner discreto, criterio de Reisner
+    sobre ``Q``, ``F_2`` y ``F_3`` con cascarabilidad, dualidad de
+    Eagon-Reiner y cierre aditivo, con las leyes ``H_UNI_53``-``H_UNI_57``.
 
 No re-deriva las matematicas: eso lo hace ``puente.py --verificar``.  Este
 script prueba integridad, forma y coherencia interna con un unico archivo.
@@ -71,7 +76,7 @@ import os
 import sys
 
 ESQUEMA = "RECIBO_UNIFICADO_CORPUS"
-VERSION = "0.13.0"
+VERSION = "0.14.0"
 INSTANCIAS = ["arbol_abierto", "ciclo_3_frustrado", "ciclo_4_consistente"]
 LENTES = [
     "algebra_fp",
@@ -1288,6 +1293,196 @@ def verificar(recibo):
     check("kf_limites", isinstance(kf.get("limites"), dict)
           and len(kf.get("limites", {})) == 5)
     check("kf_todas", kf.get("todas") is True)
+
+    hfr = recibo.get("hodge_forman_reisner")
+    check("hfr_presente", isinstance(hfr, dict), type(hfr).__name__)
+    if not isinstance(hfr, dict):
+        hfr = {}
+    hfr_vertices = {
+        "ciclo_3_frustrado": 3, "esfera_2": 4, "c3_join_c3": 6,
+        "rp2": 6, "toro_7": 7, "disco_3": 4,
+    }
+    hfr_dim = {
+        "ciclo_3_frustrado": 1, "esfera_2": 2, "c3_join_c3": 3,
+        "rp2": 2, "toro_7": 2, "disco_3": 3,
+    }
+    hfr_f = {
+        "ciclo_3_frustrado": [3, 3], "esfera_2": [4, 6, 4],
+        "c3_join_c3": [6, 15, 18, 9], "rp2": [6, 15, 10],
+        "toro_7": [7, 21, 14], "disco_3": [4, 6, 4, 1],
+    }
+    hfr_beta = {
+        "ciclo_3_frustrado": [1, 1], "esfera_2": [1, 0, 1],
+        "c3_join_c3": [1, 0, 0, 1], "rp2": [1, 0, 0],
+        "toro_7": [1, 2, 1], "disco_3": [1, 0, 0, 0],
+    }
+    hfr_proyectores = {
+        "ciclo_3_frustrado": [("1/1", 2, 0), ("1/1", 0, 2)],
+        "esfera_2": [("1/1", 3, 0), ("0/1", 3, 3), ("1/1", 0, 3)],
+        "c3_join_c3": [("1/1", 5, 0), ("0/1", 10, 5), ("0/1", 8, 10),
+                       ("1/1", 0, 8)],
+        "rp2": [("1/1", 5, 0), ("0/1", 10, 5), ("0/1", 0, 10)],
+        "toro_7": [("1/1", 6, 0), ("2/1", 13, 6), ("1/1", 0, 13)],
+        "disco_3": [("1/1", 3, 0), ("0/1", 3, 3), ("0/1", 1, 3),
+                    ("0/1", 0, 1)],
+    }
+    hfr_forman = {
+        "ciclo_3_frustrado": ([3, 0], [3, 0], [1, 1]),
+        "esfera_2": ([4, 4, 0], [4, 4, 0], [1, 0, 1]),
+        "c3_join_c3": ([6, 3, 3, 0], [6, 6, 3, 0], [1, 0, 0, 1]),
+        "rp2": ([6, 0, 0], [6, 0, 0], [1, 0, 0]),
+        "toro_7": ([7, -2, 0], [7, -2, 0], [1, 2, 1]),
+        "disco_3": ([4, 4, 4, 4], [4, 4, 4, 4], [1, 0, 0, 0]),
+    }
+    hfr_reisner = {
+        "ciclo_3_frustrado": (True, True, True, True, "orden_explicito",
+                              [1, 1, 1], [0, 1, 2]),
+        "esfera_2": (True, True, True, True, "orden_explicito",
+                     [1, 1, 1, 1], [0, 1, 2, 3]),
+        "c3_join_c3": (True, True, True, True, "orden_explicito",
+                       [1, 2, 3, 2, 1],
+                       [0, 1, 2, 1, 2, 3, 2, 3, 4]),
+        "rp2": (True, False, True, False, "no_cohen_macaulay",
+                [1, 3, 6, 0], []),
+        "toro_7": (False, False, False, False, "no_cohen_macaulay",
+                   [1, 4, 10, -1], []),
+        "disco_3": (True, True, True, True, "orden_explicito",
+                    [1, 0, 0, 0, 0], [0]),
+    }
+    hfr_eagon = {
+        "ciclo_3_frustrado": {"Q": (True, 1, 1, 3), "F_2": (True, 1, 1, 3),
+                              "F_3": (True, 1, 1, 3)},
+        "esfera_2": {"Q": (True, 1, 1, 4), "F_2": (True, 1, 1, 4),
+                     "F_3": (True, 1, 1, 4)},
+        "c3_join_c3": {"Q": (True, 2, 2, 5), "F_2": (True, 2, 2, 5),
+                       "F_3": (True, 2, 2, 5)},
+        "rp2": {"Q": (True, 3, 3, 3), "F_2": (False, 4, 3, 4),
+                "F_3": (True, 3, 3, 3)},
+        "toro_7": {"Q": (False, 5, 4, 4), "F_2": (False, 5, 4, 4),
+                   "F_3": (False, 5, 4, 4)},
+    }
+    hfr_propios = set(hfr_eagon)
+    check("hfr_claves",
+          set(hfr) == {"hodge", "forman", "reisner", "eagon_reiner",
+                       "leyes", "todas", "limites", "lectura"},
+          sorted(hfr))
+    for seccion, testigos in (
+            ("hodge", set(hfr_dim)), ("forman", set(hfr_dim)),
+            ("reisner", set(hfr_dim)), ("eagon_reiner", hfr_propios)):
+        datos = hfr.get(seccion, {})
+        check("hfr_%s_testigos" % seccion, set(datos) == testigos,
+              sorted(datos))
+    for clave in sorted(hfr_dim):
+        datos = hfr.get("hodge", {}).get(clave, {})
+        grados = datos.get("grados", [])
+        esperado = hfr_proyectores[clave]
+        check("%s: hfr_hodge" % clave,
+              datos.get("vertices") == hfr_vertices[clave])
+        check("%s: hfr_hodge_estructura" % clave,
+              datos.get("dimension") == hfr_dim[clave]
+              and datos.get("f_vector", [])[:len(hfr_f[clave])]
+              == hfr_f[clave]
+              and datos.get("beta") == hfr_beta[clave]
+              and datos.get("se_cumple") is True
+              and len(grados) == len(esperado))
+        check("%s: hfr_proyectores" % clave,
+              all(g.get("traza_harm") == traza
+                  and g.get("rango_exacto") == rango_e
+                  and g.get("rango_coexacto") == rango_c
+                  and g.get("idempotencia_ok") is True
+                  and g.get("simetria_ok") is True
+                  and g.get("ortogonalidad_ok") is True
+                  and g.get("particion_ok") is True
+                  and g.get("traza_ok") is True
+                  and g.get("pitagoras_ok") is True
+                  and g.get("minimalidad_ok") is True
+                  and g.get("se_cumple") is True
+                  for g, (traza, rango_e, rango_c)
+                  in zip(grados, esperado)))
+        datos_f = hfr.get("forman", {}).get(clave, {})
+        grados_f = datos_f.get("grados", [])
+        minimo, maximo, betas = hfr_forman[clave]
+        check("%s: hfr_forman" % clave,
+              datos_f.get("se_cumple") is True
+              and [g.get("min") for g in grados_f] == minimo
+              and [g.get("max") for g in grados_f] == maximo
+              and [g.get("beta") for g in grados_f] == betas
+              and all(g.get("aristas_formula_ok") is True
+                      and g.get("bochner_ok") is True
+                      and g.get("obstruccion_ok") is True
+                      and g.get("aplica_bochner") is (g.get("grado") >= 1)
+                      for g in grados_f))
+        datos_r = hfr.get("reisner", {}).get(clave, {})
+        cm_q, cm_2, cm_3, shellable, motivo, h, restr = hfr_reisner[clave]
+        campos_r = datos_r.get("reisner", {}).get("campos", {})
+        shelling = datos_r.get("shelling", {})
+        check("%s: hfr_reisner" % clave,
+              datos_r.get("h") == h
+              and datos_r.get("se_cumple") is True
+              and campos_r.get("Q", {}).get("cm") is cm_q
+              and campos_r.get("F_2", {}).get("cm") is cm_2
+              and campos_r.get("F_3", {}).get("cm") is cm_3
+              and datos_r.get("reisner", {}).get("se_cumple") is True)
+        check("%s: hfr_shelling" % clave,
+              shelling.get("shellable") is shellable
+              and shelling.get("motivo") == motivo
+              and shelling.get("restricciones") == restr
+              and (shelling.get("coincide_h") is True
+                   if shellable else True))
+    for clave in sorted(hfr_propios):
+        datos = hfr.get("eagon_reiner", {}).get(clave, {})
+        campos = datos.get("campos", {})
+        esperado = hfr_eagon[clave]
+        check("%s: hfr_eagon" % clave,
+              datos.get("se_cumple") is True
+              and all((campos.get(etiqueta, {}).get("cm"),
+                       campos.get(etiqueta, {}).get("reg_ideal_dual"),
+                       campos.get(etiqueta, {}).get("objetivo"),
+                       campos.get(etiqueta, {}).get("pdim_dual"))
+                      == esperado[etiqueta]
+                      and campos.get(etiqueta, {}).get("lineal")
+                      is esperado[etiqueta][0]
+                      and campos.get(etiqueta, {}).get("eagon_reiner")
+                      is True
+                      for etiqueta in ("Q", "F_2", "F_3")))
+    fallo_rp2 = (hfr.get("reisner", {}).get("rp2", {})
+                 .get("reisner", {}).get("primer_fallo") or {})
+    check("rp2: hfr_fallo_F2",
+          fallo_rp2.get("campo") == "F_2"
+          and fallo_rp2.get("betti") == 1
+          and fallo_rp2.get("grado") == 1)
+    check("rp2: hfr_eagon_ruptura",
+          hfr.get("eagon_reiner", {}).get("rp2", {}).get(
+              "ruptura_dependiente_del_cuerpo") is True
+          and all(hfr.get("eagon_reiner", {}).get(c, {}).get(
+              "ruptura_dependiente_del_cuerpo") is False
+              for c in hfr_propios if c != "rp2"))
+    hfr_leyes = hfr.get("leyes", {})
+    check("hfr_leyes_todas", hfr_leyes.get("todas") is True)
+    for nombre in ("H_UNI_53", "H_UNI_54", "H_UNI_55", "H_UNI_56",
+                   "H_UNI_57"):
+        ley = hfr_leyes.get(nombre, {})
+        check("%s: hfr_se_cumple" % nombre,
+              ley.get("se_cumple") is True)
+        check("%s: hfr_etiqueta" % nombre, ley.get("nombre") == nombre)
+    familias = hfr_leyes.get("H_UNI_54", {}).get("familias", {})
+    check("hfr_familias",
+          hfr_leyes.get("H_UNI_54", {}).get("familias_ok") is True
+          and set(familias) == {"ciclos", "simplices"}
+          and all(familias.get("ciclos", {}).get(str(n), {}).get(
+              "min_ric") == 0
+                  and familias.get("ciclos", {}).get(str(n), {}).get(
+                      "beta1") == 1
+                  and familias.get("simplices", {}).get(str(n), {}).get(
+                      "min_ric") == n
+                  and familias.get("simplices", {}).get(str(n), {}).get(
+                      "beta1") == 0
+                  for n in range(3, 9))
+          and all(d.get("se_cumple") is True
+                  for fam in familias.values() for d in fam.values()))
+    check("hfr_limites", isinstance(hfr.get("limites"), dict)
+          and len(hfr.get("limites", {})) == 5)
+    check("hfr_todas", hfr.get("todas") is True)
 
     consistencia = recibo.get("consistencia", {})
     afirmaciones = consistencia.get("afirmaciones", [])

@@ -40,7 +40,7 @@ class Base(unittest.TestCase):
 
 class PruebasUtilidades(Base):
     def test_version(self):
-        self.assertEqual(__version__, "0.13.0")
+        self.assertEqual(__version__, "0.14.0")
 
     def test_bits(self):
         self.assertEqual(ax._bits(0), 0)

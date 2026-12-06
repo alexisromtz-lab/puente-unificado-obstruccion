@@ -1370,6 +1370,289 @@ def _estructura_kirchhoff(bloque):
     return comprobaciones
 
 
+_HFR_TESTIGOS_HODGE = dict(_BEH_HODGE_TESTIGOS)
+_HFR_TESTIGOS_PROPIOS = dict(_BEH_TESTIGOS)
+
+_HFR_DIM = {
+    "ciclo_3_frustrado": 1,
+    "esfera_2": 2,
+    "c3_join_c3": 3,
+    "rp2": 2,
+    "toro_7": 2,
+    "disco_3": 3,
+}
+
+_HFR_F = {
+    "ciclo_3_frustrado": [3, 3],
+    "esfera_2": [4, 6, 4],
+    "c3_join_c3": [6, 15, 18, 9],
+    "rp2": [6, 15, 10],
+    "toro_7": [7, 21, 14],
+    "disco_3": [4, 6, 4, 1],
+}
+
+_HFR_BETA = {
+    "ciclo_3_frustrado": [1, 1],
+    "esfera_2": [1, 0, 1],
+    "c3_join_c3": [1, 0, 0, 1],
+    "rp2": [1, 0, 0],
+    "toro_7": [1, 2, 1],
+    "disco_3": [1, 0, 0, 0],
+}
+
+# (traza_harmonica, rango_exacto, rango_coexacto) por grado.
+_HFR_PROYECTORES = {
+    "ciclo_3_frustrado": [("1/1", 2, 0), ("1/1", 0, 2)],
+    "esfera_2": [("1/1", 3, 0), ("0/1", 3, 3), ("1/1", 0, 3)],
+    "c3_join_c3": [("1/1", 5, 0), ("0/1", 10, 5), ("0/1", 8, 10),
+                   ("1/1", 0, 8)],
+    "rp2": [("1/1", 5, 0), ("0/1", 10, 5), ("0/1", 0, 10)],
+    "toro_7": [("1/1", 6, 0), ("2/1", 13, 6), ("1/1", 0, 13)],
+    "disco_3": [("1/1", 3, 0), ("0/1", 3, 3), ("0/1", 1, 3),
+                ("0/1", 0, 1)],
+}
+
+# Minimo y maximo de Ric_F por grado y Betti ordinarios por grado.
+_HFR_FORMAN = {
+    "ciclo_3_frustrado": {"min": [3, 0], "max": [3, 0], "beta": [1, 1]},
+    "esfera_2": {"min": [4, 4, 0], "max": [4, 4, 0], "beta": [1, 0, 1]},
+    "c3_join_c3": {"min": [6, 3, 3, 0], "max": [6, 6, 3, 0],
+                   "beta": [1, 0, 0, 1]},
+    "rp2": {"min": [6, 0, 0], "max": [6, 0, 0], "beta": [1, 0, 0]},
+    "toro_7": {"min": [7, -2, 0], "max": [7, -2, 0], "beta": [1, 2, 1]},
+    "disco_3": {"min": [4, 4, 4, 4], "max": [4, 4, 4, 4],
+                "beta": [1, 0, 0, 0]},
+}
+
+_HFR_REISNER = {
+    "ciclo_3_frustrado": {
+        "Q": True, "F_2": True, "F_3": True,
+        "shellable": True, "motivo": "orden_explicito",
+        "h": [1, 1, 1], "restricciones": [0, 1, 2],
+    },
+    "esfera_2": {
+        "Q": True, "F_2": True, "F_3": True,
+        "shellable": True, "motivo": "orden_explicito",
+        "h": [1, 1, 1, 1], "restricciones": [0, 1, 2, 3],
+    },
+    "c3_join_c3": {
+        "Q": True, "F_2": True, "F_3": True,
+        "shellable": True, "motivo": "orden_explicito",
+        "h": [1, 2, 3, 2, 1],
+        "restricciones": [0, 1, 2, 1, 2, 3, 2, 3, 4],
+    },
+    "rp2": {
+        "Q": True, "F_2": False, "F_3": True,
+        "shellable": False, "motivo": "no_cohen_macaulay",
+        "h": [1, 3, 6, 0], "restricciones": [],
+    },
+    "toro_7": {
+        "Q": False, "F_2": False, "F_3": False,
+        "shellable": False, "motivo": "no_cohen_macaulay",
+        "h": [1, 4, 10, -1], "restricciones": [],
+    },
+    "disco_3": {
+        "Q": True, "F_2": True, "F_3": True,
+        "shellable": True, "motivo": "orden_explicito",
+        "h": [1, 0, 0, 0, 0], "restricciones": [0],
+    },
+}
+
+# (cm, reg_ideal_dual, objetivo, pdim_dual) por cuerpo.
+_HFR_EAGON = {
+    "ciclo_3_frustrado": {
+        "Q": (True, 1, 1, 3), "F_2": (True, 1, 1, 3),
+        "F_3": (True, 1, 1, 3),
+    },
+    "esfera_2": {
+        "Q": (True, 1, 1, 4), "F_2": (True, 1, 1, 4),
+        "F_3": (True, 1, 1, 4),
+    },
+    "c3_join_c3": {
+        "Q": (True, 2, 2, 5), "F_2": (True, 2, 2, 5),
+        "F_3": (True, 2, 2, 5),
+    },
+    "rp2": {
+        "Q": (True, 3, 3, 3), "F_2": (False, 4, 3, 4),
+        "F_3": (True, 3, 3, 3),
+    },
+    "toro_7": {
+        "Q": (False, 5, 4, 4), "F_2": (False, 5, 4, 4),
+        "F_3": (False, 5, 4, 4),
+    },
+}
+
+
+def _estructura_hodge_forman_reisner(bloque):
+    """Comprueba las claves de ``hodge_forman_reisner``."""
+    if not isinstance(bloque, dict):
+        return [_comprobacion("hodge_forman_presente", False, None)]
+    comprobaciones = [_comprobacion("hodge_forman_presente", True)]
+    esperadas = {
+        "hodge", "forman", "reisner", "eagon_reiner", "leyes", "todas",
+        "limites", "lectura"}
+    comprobaciones.append(_comprobacion(
+        "hodge_forman_claves", set(bloque) == esperadas,
+        sorted(bloque)))
+
+    hodge = bloque.get("hodge", {})
+    forman = bloque.get("forman", {})
+    reisner = bloque.get("reisner", {})
+    eagon = bloque.get("eagon_reiner", {})
+    for nombre, seccion, testigos in (
+            ("hodge", hodge, _HFR_TESTIGOS_HODGE),
+            ("forman", forman, _HFR_TESTIGOS_HODGE),
+            ("reisner", reisner, _HFR_TESTIGOS_HODGE),
+            ("eagon", eagon, _HFR_TESTIGOS_PROPIOS)):
+        comprobaciones.append(_comprobacion(
+            "hodge_forman_%s_testigos" % nombre,
+            set(seccion) == set(testigos), sorted(seccion)))
+
+    for clave in sorted(_HFR_TESTIGOS_HODGE):
+        n = _HFR_TESTIGOS_HODGE[clave]
+        datos = hodge.get(clave, {})
+        grados = datos.get("grados", [])
+        esperado = _HFR_PROYECTORES[clave]
+        comprobaciones.append(_comprobacion(
+            "%s: hodge_estructura" % clave,
+            datos.get("vertices") == n
+            and datos.get("dimension") == _HFR_DIM[clave]
+            and datos.get("f_vector", [])[:len(_HFR_F[clave])]
+            == _HFR_F[clave]
+            and datos.get("beta") == _HFR_BETA[clave]
+            and datos.get("se_cumple") is True
+            and len(grados) == len(esperado)))
+        comprobaciones.append(_comprobacion(
+            "%s: hodge_proyectores" % clave,
+            all(
+                g.get("traza_harm") == traza
+                and g.get("rango_exacto") == rango_e
+                and g.get("rango_coexacto") == rango_c
+                and g.get("idempotencia_ok") is True
+                and g.get("simetria_ok") is True
+                and g.get("ortogonalidad_ok") is True
+                and g.get("particion_ok") is True
+                and g.get("traza_ok") is True
+                and g.get("pitagoras_ok") is True
+                and g.get("minimalidad_ok") is True
+                and g.get("se_cumple") is True
+                for g, (traza, rango_e, rango_c)
+                in zip(grados, esperado))))
+
+        datos_f = forman.get(clave, {})
+        grados_f = datos_f.get("grados", [])
+        esperado_f = _HFR_FORMAN[clave]
+        comprobaciones.append(_comprobacion(
+            "%s: forman_ricci" % clave,
+            datos_f.get("vertices") == n
+            and datos_f.get("se_cumple") is True
+            and [g.get("min") for g in grados_f] == esperado_f["min"]
+            and [g.get("max") for g in grados_f] == esperado_f["max"]
+            and [g.get("beta") for g in grados_f] == esperado_f["beta"]
+            and all(
+                g.get("aristas_formula_ok") is True
+                and g.get("bochner_ok") is True
+                and g.get("obstruccion_ok") is True
+                and g.get("aplica_bochner") is (g.get("grado") >= 1)
+                for g in grados_f)))
+
+        datos_r = reisner.get(clave, {})
+        esperado_r = _HFR_REISNER[clave]
+        campos_r = datos_r.get("reisner", {}).get("campos", {})
+        shelling = datos_r.get("shelling", {})
+        comprobaciones.append(_comprobacion(
+            "%s: reisner_cm" % clave,
+            datos_r.get("vertices") == n
+            and datos_r.get("dimension") == _HFR_DIM[clave]
+            and datos_r.get("h") == esperado_r["h"]
+            and datos_r.get("se_cumple") is True
+            and all(campos_r.get(etiqueta, {}).get("cm")
+                    is esperado_r[etiqueta]
+                    for etiqueta in ("Q", "F_2", "F_3"))
+            and datos_r.get("reisner", {}).get("se_cumple") is True))
+        comprobaciones.append(_comprobacion(
+            "%s: reisner_shelling" % clave,
+            shelling.get("shellable") is esperado_r["shellable"]
+            and shelling.get("motivo") == esperado_r["motivo"]
+            and shelling.get("restricciones")
+            == esperado_r["restricciones"]
+            and (shelling.get("coincide_h") is True
+                 if esperado_r["shellable"] else True)))
+
+    for clave in sorted(_HFR_TESTIGOS_PROPIOS):
+        datos_e = eagon.get(clave, {})
+        esperado_e = _HFR_EAGON[clave]
+        campos_e = datos_e.get("campos", {})
+        comprobaciones.append(_comprobacion(
+            "%s: eagon_reiner" % clave,
+            datos_e.get("vertices") == _HFR_TESTIGOS_PROPIOS[clave]
+            and datos_e.get("se_cumple") is True
+            and all(
+                (campos_e.get(etiqueta, {}).get("cm"),
+                 campos_e.get(etiqueta, {}).get("reg_ideal_dual"),
+                 campos_e.get(etiqueta, {}).get("objetivo"),
+                 campos_e.get(etiqueta, {}).get("pdim_dual"))
+                == esperado_e[etiqueta]
+                and campos_e.get(etiqueta, {}).get("lineal")
+                is esperado_e[etiqueta][0]
+                and campos_e.get(etiqueta, {}).get("eagon_reiner")
+                is True
+                for etiqueta in ("Q", "F_2", "F_3"))))
+
+    rp2_r = reisner.get("rp2", {}).get("reisner", {})
+    fallo = rp2_r.get("primer_fallo") or {}
+    comprobaciones.append(_comprobacion(
+        "rp2: reisner_fallo_F2",
+        fallo.get("campo") == "F_2"
+        and fallo.get("betti") == 1
+        and fallo.get("grado") == 1))
+    comprobaciones.append(_comprobacion(
+        "rp2: eagon_ruptura",
+        eagon.get("rp2", {}).get("ruptura_dependiente_del_cuerpo") is True
+        and all(eagon.get(clave, {}).get(
+            "ruptura_dependiente_del_cuerpo") is False
+            for clave in _HFR_TESTIGOS_PROPIOS if clave != "rp2")))
+
+    leyes = bloque.get("leyes", {})
+    comprobaciones.append(_comprobacion(
+        "hodge_forman_leyes_todas", leyes.get("todas") is True))
+    for nombre in ("H_UNI_53", "H_UNI_54", "H_UNI_55", "H_UNI_56",
+                   "H_UNI_57"):
+        ley = leyes.get(nombre, {})
+        comprobaciones.append(_comprobacion(
+            "%s_se_cumple" % nombre, ley.get("se_cumple") is True))
+        comprobaciones.append(_comprobacion(
+            "%s_etiqueta" % nombre, ley.get("nombre") == nombre))
+
+    ley_54 = leyes.get("H_UNI_54", {})
+    familias = ley_54.get("familias", {})
+    comprobaciones.append(_comprobacion(
+        "hodge_forman_familias",
+        ley_54.get("familias_ok") is True
+        and set(familias) == {"ciclos", "simplices"}
+        and all(
+            familias.get("ciclos", {}).get(str(n), {}).get("min_ric") == 0
+            and familias.get("ciclos", {}).get(str(n), {}).get("beta1") == 1
+            and familias.get("simplices", {}).get(str(n), {}).get(
+                "min_ric") == n
+            and familias.get("simplices", {}).get(str(n), {}).get(
+                "beta1") == 0
+            for n in range(3, 9))
+        and all(
+            datos.get("se_cumple") is True
+            for familia in familias.values()
+            for datos in familia.values())))
+
+    limites = bloque.get("limites")
+    comprobaciones.append(_comprobacion(
+        "hodge_forman_limites",
+        isinstance(limites, dict) and len(limites) == 5,
+        sorted(limites) if isinstance(limites, dict) else None))
+    comprobaciones.append(_comprobacion(
+        "hodge_forman_todas", bloque.get("todas") is True))
+    return comprobaciones
+
+
 def _estructura_stanley_reisner(bloque):
     """Comprueba las claves del bloque ``stanley_reisner_y_morse``."""
     if not isinstance(bloque, dict):
@@ -1652,6 +1935,8 @@ def verificar_estructura(recibo):
         _estructura_beh(recibo.get("beh_gorenstein_y_hodge_combinatorio")))
     comprobaciones.extend(
         _estructura_kirchhoff(recibo.get("kirchhoff_froberg_y_macaulay")))
+    comprobaciones.extend(_estructura_hodge_forman_reisner(
+        recibo.get("hodge_forman_reisner")))
 
     return {
         "ok": all(c["se_cumple"] for c in comprobaciones),
@@ -2419,6 +2704,132 @@ def self_test():
     for nombre in ("H_UNI_49", "H_UNI_50", "H_UNI_51", "H_UNI_52"):
         check(nombre, kf_leyes[nombre]["se_cumple"])
     check("kf_todas", bloque_kf["todas"])
+
+    # --- Hodge racional, Forman-Ricci, Reisner y Eagon-Reiner (v0.14.0) --
+    from . import hodge_forman_reisner as hf
+
+    for nombre, (n, _, facetas) in hf.testigos_hodge().items():
+        datos = hf.auditar_proyectores_hodge(facetas, n)
+        grados = datos["grados"]
+        esperado = _HFR_PROYECTORES[nombre]
+        check("%s_hodge" % nombre,
+              datos["vertices"] == n
+              and datos["dimension"] == _HFR_DIM[nombre]
+              and datos["f_vector"][:len(_HFR_F[nombre])] == _HFR_F[nombre]
+              and datos["beta"] == _HFR_BETA[nombre]
+              and datos["se_cumple"] is True
+              and len(grados) == len(esperado)
+              and all(
+                  g["traza_harm"] == traza
+                  and g["rango_exacto"] == rango_e
+                  and g["rango_coexacto"] == rango_c
+                  and g["idempotencia_ok"] is True
+                  and g["simetria_ok"] is True
+                  and g["ortogonalidad_ok"] is True
+                  and g["particion_ok"] is True
+                  and g["traza_ok"] is True
+                  and g["pitagoras_ok"] is True
+                  and g["minimalidad_ok"] is True
+                  for g, (traza, rango_e, rango_c)
+                  in zip(grados, esperado)))
+
+    ciclo = hf.testigos_hodge()["ciclo_3_frustrado"]
+    datos_ciclo = hf.auditar_proyectores_hodge(
+        ciclo[2], ciclo[0], matrices=True)
+    check("ciclo_3_proyectores_ratonales",
+          all(grado["proyectores"] == hf._PROYECTORES_CICLO3[grado["grado"]]
+              for grado in datos_ciclo["grados"]))
+
+    for nombre, (n, _, facetas) in hf.testigos_hodge().items():
+        datos = hf.auditar_forman_ricci(facetas, n)
+        esperado = _HFR_FORMAN[nombre]
+        grados = datos["grados"]
+        check("%s_forman" % nombre,
+              datos["vertices"] == n
+              and datos["se_cumple"] is True
+              and [g["min"] for g in grados] == esperado["min"]
+              and [g["max"] for g in grados] == esperado["max"]
+              and [g["beta"] for g in grados] == esperado["beta"]
+              and all(
+                  g["aristas_formula_ok"] is True
+                  and g["bochner_ok"] is True
+                  and g["obstruccion_ok"] is True
+                  and g["aplica_bochner"] is (g["grado"] >= 1)
+                  for g in grados))
+
+    # Identidades puntuales de la curvatura de Forman-Ricci.
+    esfera = hf.testigos_hodge()["esfera_2"]
+    ric_esfera = hf._ricci_forman(
+        esfera[0], hf.hm._cerrar(esfera[2]), 1)
+    check("forman_esfera_aristas_cuatro",
+          [valor for _, valor in ric_esfera] == [4] * 6)
+    toro = hf.testigos_hodge()["toro_7"]
+    ric_toro = hf._ricci_forman(toro[0], hf.hm._cerrar(toro[2]), 1)
+    check("forman_toro_min_negativo",
+          min(valor for _, valor in ric_toro) == -2)
+
+    familias = hf.ley_forman_bochner()["familias"]
+    check("forman_familias_ciclos",
+          all(familias["ciclos"][str(n)]["min_ric"] == 0
+              and familias["ciclos"][str(n)]["beta1"] == 1
+              for n in range(3, 9)))
+    check("forman_familias_simplices",
+          all(familias["simplices"][str(n)]["min_ric"] == n
+              and familias["simplices"][str(n)]["beta1"] == 0
+              for n in range(3, 9)))
+
+    for nombre, (n, _, facetas) in hf.testigos_hodge().items():
+        datos = hf.auditar_reisner_shelling(facetas, n)
+        esperado = _HFR_REISNER[nombre]
+        campos = datos["reisner"]["campos"]
+        shelling = datos["shelling"]
+        check("%s_reisner_shelling" % nombre,
+              datos["vertices"] == n
+              and datos["h"] == esperado["h"]
+              and datos["se_cumple"] is True
+              and all(campos[etiqueta]["cm"] is esperado[etiqueta]
+                      for etiqueta in ("Q", "F_2", "F_3"))
+              and shelling["shellable"] is esperado["shellable"]
+              and shelling["motivo"] == esperado["motivo"]
+              and shelling["restricciones"] == esperado["restricciones"]
+              and (shelling["coincide_h"] is True
+                   if esperado["shellable"] else True))
+
+    for nombre in sorted(hf.testigos()):
+        n, _, facetas = hf.testigos()[nombre]
+        datos = hf.auditar_eagon_reiner(facetas, n)
+        esperado = _HFR_EAGON[nombre]
+        campos = datos["campos"]
+        check("%s_eagon_reiner" % nombre,
+              datos["vertices"] == n
+              and datos["se_cumple"] is True
+              and all(
+                  (campos[etiqueta]["cm"],
+                   campos[etiqueta]["reg_ideal_dual"],
+                   campos[etiqueta]["objetivo"],
+                   campos[etiqueta]["pdim_dual"]) == esperado[etiqueta]
+                  and campos[etiqueta]["lineal"] is esperado[etiqueta][0]
+                  and campos[etiqueta]["eagon_reiner"] is True
+                  for etiqueta in ("Q", "F_2", "F_3")))
+
+    rp2 = hf.testigos()["rp2"]
+    rp2_eagon = hf.auditar_eagon_reiner(rp2[2], rp2[0])
+    check("rp2_eagon_ruptura_mod2",
+          rp2_eagon["campos"]["Q"]["lineal"] is True
+          and rp2_eagon["campos"]["F_3"]["lineal"] is True
+          and rp2_eagon["campos"]["F_2"]["lineal"] is False
+          and rp2_eagon["campos"]["F_2"]["reg_ideal_dual"] == 4
+          and rp2_eagon["campos"]["F_2"]["objetivo"] == 3
+          and rp2_eagon["ruptura_dependiente_del_cuerpo"] is True)
+
+    bloque_hfr = hf.construir_hodge_forman_reisner()
+    hfr_leyes = bloque_hfr["leyes"]
+    check("hfr_leyes_todas", hfr_leyes["todas"])
+    for nombre in ("H_UNI_53", "H_UNI_54", "H_UNI_55", "H_UNI_56",
+                   "H_UNI_57"):
+        check(nombre, hfr_leyes[nombre]["se_cumple"])
+    check("hfr_limites_cinco", len(bloque_hfr["limites"]) == 5)
+    check("hfr_todas", bloque_hfr["todas"])
 
     return {
         "ok": all(c["se_cumple"] for c in comprobaciones),

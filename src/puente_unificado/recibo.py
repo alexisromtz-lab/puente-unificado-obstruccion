@@ -8,7 +8,7 @@ Estructura::
 
     {
       "esquema": "RECIBO_UNIFICADO_CORPUS",
-      "version": "0.13.0",
+      "version": "0.14.0",
       "sistema": {...},
       "instancias": {
          "ciclo_3_frustrado": {"lentes": {...}, "obstruccion": true},
@@ -111,6 +111,11 @@ Laplaciano combinatorio de Eckmann-Hodge con la identidad de McKean-Singer
 exacto del Laplaciano con sus pseudo-determinantes y la torsion de
 Kirchhoff-Cheeger, la equivalencia de Froberg sobre el 1-esqueleto del dual
 de Alexander y las cotas de Macaulay del ``h``-vector ``H_UNI_49``-``H_UNI_52``.
+El bloque ``hodge_forman_reisner`` (v0.14.0) anade los proyectores
+ortogonales racionales de Eckmann-Hodge con el principio de Dirichlet, la
+curvatura de Forman-Ricci con la ley de Bochner discreta, el criterio de
+Reisner sobre tres cuerpos con shelling explicito y la dualidad de
+Eagon-Reiner entre Cohen-Macaulay y resolucion lineal ``H_UNI_53``-``H_UNI_57``.
 """
 
 from . import __version__
@@ -121,6 +126,7 @@ from . import (
     beh_hodge,
     cohomologia_entera,
     complejo_consistencia,
+    hodge_forman_reisner,
     hochster_morse,
     joins,
     juegos_kkt,
@@ -414,6 +420,8 @@ def construir_recibo():
             beh_hodge.construir_beh_hodge(),
         "kirchhoff_froberg_y_macaulay":
             kirchhoff_froberg.construir_kirchhoff_froberg(),
+        "hodge_forman_reisner":
+            hodge_forman_reisner.construir_hodge_forman_reisner(),
     }
     cuerpo["consistencia"] = _consistencia(instancias)
     return sellar(cuerpo)

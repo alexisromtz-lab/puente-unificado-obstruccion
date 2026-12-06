@@ -1824,7 +1824,173 @@ cinco testigos propios y en `Δ³`, no sobre familias infinitas.
 
 ---
 
-## 19. Determinismo y verificabilidad
+## 19. Proyectores de Eckmann–Hodge, Forman–Ricci, Reisner y Eagon–Reiner (`v0.14.0`)
+
+Esta sección cierra el tránsito entre la geometría diferencial discreta, la
+topología algebraica y el álgebra conmutativa graduada. Se apoya en los cinco
+testigos propios de `v0.11.0` y añade la bola sólida `Δ³` donde el cálculo
+ortogonal y el *shelling* lo requieren.
+
+### 19.1 Teorema 19.1 (descomposición ortogonal racional y principio de Dirichlet)
+
+Sea `K` un complejo simplicial finito sobre `n` vértices, `C_k = Q^{f_k}` y
+`L_k = d_{k+1} d_{k+1}^T + d_k^T d_k` el Laplaciano entero de `v0.12.0`. Entonces
+
+```
+C_k = ker L_k  ⊕  im d_{k+1}  ⊕  im d_k^T
+```
+
+es una descomposición ortogonal sobre `Q`. Cada sumando admite un proyector
+racional `Π = B(B^T B)^{-1}B^T` construido desde una base exacta `B`, y se cumple:
+
+1. `Π² = Π`, `Π^T = Π`;
+2. `Π_harm Π_exact = Π_harm Π_coexact = Π_exact Π_coexact = 0`;
+3. `Π_harm + Π_exact + Π_coexact = I`;
+4. `Tr Π_harm = β_k = dim H_k(K; Q)`.
+
+Para cualquier cocadena `ω`, sea `ω_harm = Π_harm ω`. Entonces `ω − ω_harm` es
+imagen exacta de `L_k`, luego ortogonal a `ker L_k`, y
+
+```
+||ω||² = ||ω_harm||² + ||ω − ω_harm||².
+```
+
+Así `ω_harm` es el único minimizador global de la norma en su clase de
+cohomología (principio de Dirichlet discreto). El certificado es exacto: no
+interviene ningún autovalor real ni aproximación numérica.
+
+Verificación (traza armónica y rangos por grado):
+
+```
+testigo      β           Tr(Π_harm)       (rango exacto, rango coexacto)
+C_3          [1,1]       [1, 1]           (2,0) (0,2)
+∂Δ³          [1,0,1]     [1, 0, 1]        (3,0) (3,3) (0,3)
+C_3 * C_3    [1,0,0,1]   [1, 0, 0, 1]     (5,0) (10,5) (8,10) (0,8)
+RP²          [1,0,0]     [1, 0, 0]        (5,0) (10,5) (0,10)
+T²           [1,2,1]     [1, 2, 1]        (6,0) (13,6) (0,13)
+Δ³           [1,0,0,0]   [1, 0, 0, 0]     (3,0) (3,3) (1,3) (0,1)
+```
+
+Los proyectores de `C_3` se escriben explícitamente: en grado `0`,
+`Π_harm = (1/3) J` y `Π_exact = I − (1/3) J`; en grado `1` se intercambian los
+papeles con la orientación cíclica. Las matrices se comparan entrada a entrada
+contra la tabla exacta `_PROYECTORES_CICLO3`.
+
+### 19.2 Teorema 19.2 (curvatura de Forman–Ricci y Bochner discreto)
+
+Para un `k`-símplice `σ` de `K`, defínase
+
+```
+Ric_F(σ) = (k+1) + #cofac_{k+1}(σ)
+           − Σ_{ρ < σ, dim ρ = k−1}
+             (#cofac_k(ρ) − 1 − #cofac_{k+1}(σ)).
+```
+
+En aristas la fórmula se cierra como `Ric_F(e) = 4 + 3t(e) − deg(u) − deg(v)`,
+donde `t(e)` es el número de triángulos que contienen a `e`. Entonces:
+
+1. **Bochner–Forman:** si `min_{σ ∈ Δ_k} Ric_F(σ) ≥ 1` con `k ≥ 1`, entonces
+   `β_k(K; Q) = 0`.
+2. **Obstrucción:** si `β_k(K; Q) > 0`, entonces `min Ric_F ≤ 0` en grado `k`.
+
+El grado `0` se excluye: `H_0 = Q` para todo complejo conexo y `min Ric_F > 0` en
+vértices no obstruye nada. La ley se certifica, por tanto, solo para `k ≥ 1` y el
+campo `aplica_bochner` de cada grado lo declara.
+
+Verificación:
+
+```
+testigo      min Ric_F por grado   β por grado
+C_3          [3, 0]                [1,1]
+∂Δ³          [4, 4, 0]             [1,0,1]
+C_3 * C_3    [6, 3, 3, 0]          [1,0,0,1]
+RP²          [6, 0, 0]             [1,0,0]
+T²           [7, −2, 0]            [1,2,1]
+Δ³           [4, 4, 4, 4]          [1,0,0,0]
+```
+
+Las familias `C_n` y `Δ^{n−1}`, `3 ≤ n ≤ 8`, separan los dos regímenes:
+`min Ric_F(C_n) = 0` con `β_1 = 1`, y `min Ric_F(Δ^{n−1}) = n` con `β_1 = 0`.
+El toro minimal `T²` muestra que la curvatura negativa (`−2`) es compatible con
+`β_1 = 2`: la obstrucción topológica obliga a que la curvatura mínima no sea
+positiva.
+
+### 19.3 Teorema 19.3 (criterio de Reisner y cascarabilidad)
+
+Sea `Δ` un complejo simplicial puro de dimensión `d` sobre `n` vértices. El
+criterio de Reisner afirma que `Δ` es Cohen–Macaulay sobre un cuerpo `K` si y solo
+si, para todo enlace `lk(F)` (incluido `F = ∅`),
+
+```
+H~_i(lk(F); K) = 0    para todo   i < dim lk(F).
+```
+
+Se evalúa sobre `Q`, `F_2` y `F_3`, con la homología reducida exacta por rangos
+sobre el cuerpo correspondiente. Además, para los complejos puros que admiten un
+orden de *shelling*, se construye una ordenación explícita `F_1, …, F_m` y se
+verifica que los tamaños de las caras de restricción `r_i` reproducen el
+`h`-vector:
+
+```
+h_i = #{ j : |r_j| = i }.
+```
+
+Verificación:
+
+```
+testigo      CM (Q,F_2,F_3)     h               shellable   restricciones
+C_3          sí, sí, sí         [1,1,1]         sí          [0,1,2]
+∂Δ³          sí, sí, sí         [1,1,1,1]       sí          [0,1,2,3]
+C_3 * C_3    sí, sí, sí         [1,2,3,2,1]     sí          [0,1,2,1,2,3,2,3,4]
+RP²          sí, no, sí         [1,3,6,0]       no          []  (H~_1 mod 2)
+T²           no, no, no         [1,4,10,−1]     no          []  (h negativo)
+Δ³           sí, sí, sí         [1,0,0,0,0]     sí          [0]
+```
+
+La triangulación minimal de `RP²` (6 vértices, 15 aristas, 10 triángulos) es el
+testigo clave: es Cohen–Macaulay sobre `Q` y `F_3`, pero falla sobre `F_2` porque
+`H~_1(RP²; F_2) = F_2`. El toro no es Cohen–Macaulay sobre ningún cuerpo y su
+`h`-vector tiene una entrada negativa (`h_3 = −1`), obstrucción que Reisner
+detecta en el enlace vacío.
+
+### 19.4 Teorema 19.4 (dualidad de Eagon–Reiner y cierre aditivo)
+
+Con los Betti bigraduados de Hochster (`v0.10.0`) y el dual de Alexander
+(`v0.5.0`), para un complejo `Δ` de dimensión `d` y su ideal dual `I_{Δ^dual}`:
+
+```
+Δ es Cohen–Macaulay sobre K
+  ⇔  I_{Δ^dual} tiene resolución lineal sobre K
+  ⇔  reg(I_{Δ^dual}) = n − d − 1.
+```
+
+Verificación sobre los cinco testigos propios (`reg`, objetivo y Cohen–Macaulay):
+
+```
+testigo      Q (CM, reg, obj)   F_2 (CM, reg, obj)   F_3 (CM, reg, obj)
+C_3          sí, 1, 1           sí, 1, 1             sí, 1, 1
+∂Δ³          sí, 1, 1           sí, 1, 1             sí, 1, 1
+C_3 * C_3    sí, 2, 2           sí, 2, 2             sí, 2, 2
+RP²          sí, 3, 3           no, 4, 3             sí, 3, 3
+T²           no, 5, 4           no, 5, 4             no, 5, 4
+```
+
+`RP²` es el único testigo con ruptura dependiente del cuerpo: sobre `F_2` la
+regularidad sube de `3` a `4` y la resolución deja de ser lineal, en sincronía
+exacta con el fallo de Reisner. El cierre `H_UNI_57` certifica que el bloque
+`hodge_forman_reisner` solo añade claves al recibo, que sus secciones cubren los
+testigos declarados, que no contiene `float` ni rutas absolutas y que las cuatro
+leyes anteriores se cumplen.
+
+Límites: los proyectores son racionales y se obtienen por eliminación exacta, no
+por descomposición espectral real; `Ric_F` es la curvatura combinatoria de Forman,
+no la curvatura de Ricci riemanniana; el *shelling* se busca con un orden explícito
+acotado; y la dualidad de Eagon–Reiner se apoya en los Betti bigraduados de
+Hochster, no en una resolución libre construida.
+
+---
+
+## 20. Determinismo y verificabilidad
 
 El recibo se serializa con JSON canónico (claves ordenadas, sin espacios, ASCII),
 se sella con SHA-256 sobre el cuerpo sin el campo `sha256`, y se verifica en dos
@@ -1842,7 +2008,7 @@ solo la biblioteca estándar.
 
 ---
 
-## 20. Resumen de magnitudes exactas
+## 21. Resumen de magnitudes exactas
 
 ```
 C_3:  det A = 2,  SNF (1,1,2),  torsión Z/2,  Δ = 1,

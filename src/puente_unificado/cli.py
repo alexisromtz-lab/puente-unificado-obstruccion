@@ -69,7 +69,7 @@ def _mutar(recibo):
     """Devuelve una copia alterada y **re-sellada**: el sello es valido para
     el cuerpo falso, de modo que solo el recomputo matematico lo detecta.
 
-    Se alteran trece capas: una lente primaria de ``v0.1.0``, un testigo del
+    Se alteran catorce capas: una lente primaria de ``v0.1.0``, un testigo del
     bloque ``orden_superior`` de ``v0.2.0``, la ``torre_obstruccion`` de
     ``v0.3.0``, la ``persistencia_consistencia`` de ``v0.4.0``, la
     ``dualidad_alexander`` de ``v0.5.0``, el bloque
@@ -79,10 +79,10 @@ def _mutar(recibo):
     ``stanley_reisner_y_morse`` de ``v0.9.0``, el bloque
     ``hochster_morse_complejo_y_ls`` de ``v0.10.0``, el bloque
     ``auslander_terai_uct_y_colapso`` de ``v0.11.0``, el bloque
-    ``beh_gorenstein_y_hodge_combinatorio`` de ``v0.12.0`` y el bloque
-    ``kirchhoff_froberg_y_macaulay`` de ``v0.13.0``.  El sello
-    re-hecho es correcto, asi que la unica defensa posible es recalcular las
-    matematicas.
+    ``beh_gorenstein_y_hodge_combinatorio`` de ``v0.12.0``, el bloque
+    ``kirchhoff_froberg_y_macaulay`` de ``v0.13.0`` y el bloque
+    ``hodge_forman_reisner`` de ``v0.14.0``.  El sello re-hecho es correcto,
+    asi que la unica defensa posible es recalcular las matematicas.
     """
     copia = json.loads(json_canonico(recibo))
     objetivo = copia["instancias"]["ciclo_3_frustrado"]["lentes"][
@@ -152,16 +152,31 @@ def _mutar(recibo):
     kf["leyes"]["H_UNI_49"]["se_cumple"] = False
     kf["leyes"]["H_UNI_50"]["se_cumple"] = False
     kf["leyes"]["H_UNI_51"]["se_cumple"] = False
+    hfr = copia["hodge_forman_reisner"]
+    hfr["hodge"]["rp2"]["grados"][1]["traza_harm"] = "1/1"
+    hfr["hodge"]["esfera_2"]["grados"][2]["rango_coexacto"] = 2
+    hfr["forman"]["toro_7"]["grados"][1]["min"] = 0
+    hfr["forman"]["c3_join_c3"]["grados"][2]["max"] = 4
+    hfr["reisner"]["rp2"]["reisner"]["campos"]["F_2"]["cm"] = True
+    hfr["reisner"]["toro_7"]["shelling"]["shellable"] = True
+    hfr["reisner"]["disco_3"]["h"] = [1, 1, 0, 0, 0]
+    hfr["eagon_reiner"]["rp2"]["campos"]["F_2"]["reg_ideal_dual"] = 3
+    hfr["eagon_reiner"]["toro_7"]["campos"]["Q"]["objetivo"] = 5
+    hfr["leyes"]["H_UNI_53"]["se_cumple"] = False
+    hfr["leyes"]["H_UNI_54"]["se_cumple"] = False
+    hfr["leyes"]["H_UNI_55"]["se_cumple"] = False
+    hfr["leyes"]["H_UNI_56"]["se_cumple"] = False
+    hfr["leyes"]["H_UNI_57"]["se_cumple"] = False
     return sellar(copia)
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(
         prog="puente.py",
-        description="Puente unificado de obstrucciones de frontera (v0.13.0).",
+        description="Puente unificado de obstrucciones de frontera (v0.14.0).",
     )
     parser.add_argument("--self-test", action="store_true",
-                        help="prueba las seis lentes, la torre, la persistencia, la dualidad, los joins, la homologia entera, Stanley-Reisner/Morse, Hochster/Morse/copa, Auslander-Terai/colapso/UCT, BEH/Gorenstein/Hodge y Kirchhoff/Froberg/Macaulay")
+                        help="prueba las seis lentes, la torre, la persistencia, la dualidad, los joins, la homologia entera, Stanley-Reisner/Morse, Hochster/Morse/copa, Auslander-Terai/colapso/UCT, BEH/Gorenstein/Hodge, Kirchhoff/Froberg/Macaulay y Hodge/Forman/Reisner")
     parser.add_argument("--generar", nargs="?", const=NOMBRE_POR_DEFECTO,
                         default=None, metavar="RUTA",
                         help="genera el recibo sellado (por defecto %s)"

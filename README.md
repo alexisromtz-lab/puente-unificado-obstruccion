@@ -1,6 +1,6 @@
 # Puente Unificado de Obstrucciones de Frontera
 
-**v0.13.0** — una misma obstrucción de frontera, vista por seis lentes exactas,
+**v0.14.0** — una misma obstrucción de frontera, vista por seis lentes exactas,
 con sus correcciones de orden superior (copa, Massey y Möbius ternario), su
 geometría (el complejo de consistencia y la torre de la obstrucción), su
 **progresión** (la persistencia exacta de la filtración por tamaño de coalición),
@@ -22,7 +22,11 @@ Buchsbaum–Eisenbud–Horrocks, la simetría de Dehn–Sommerville con el vecto
 el Laplaciano de Eckmann–Hodge con la identidad de McKean–Singer, y su
 **espectro integral y algebraico**: el polinomio característico exacto del
 Laplaciano con sus pseudo-determinantes y la torsión de Kirchhoff–Cheeger, la
-equivalencia de Fröberg sobre el dual de Alexander y las cotas de Macaulay.
+equivalencia de Fröberg sobre el dual de Alexander y las cotas de Macaulay, y su
+**geometría espectral y algebraica fina**: los proyectores ortogonales racionales
+de Eckmann–Hodge con el principio de Dirichlet, la curvatura de Forman–Ricci con
+el teorema de Bochner discreto, el criterio de Reisner en tres cuerpos con
+cascarabilidad explícita y la dualidad de Eagon–Reiner.
 
 Este repositorio es una *piedra de Rosetta ejecutable*: no afirma que seis teorías
 "se parezcan", sino que **calcula** un único sistema acoplado canónico y demuestra,
@@ -33,7 +37,7 @@ proyecciones del mismo hecho algebraico.
 - Cero `float`, cero red, cero reloj, cero dependencias externas.
 - Un recibo determinista `RECIBO_UNIFICADO_CORPUS.json` con sello SHA-256
   autorreferente y verificador autónomo independiente.
-- 1100 pruebas, `--self-test` con 419 comprobaciones, verificador autónomo con 688.
+- 1212 pruebas, `--self-test` con 456 comprobaciones, verificador autónomo con 751.
 
 ---
 
@@ -766,7 +770,104 @@ construida; las leyes se verifican en cinco testigos más `Δ³`.
 
 ---
 
-## 14. Hipótesis del puente
+## 14. Proyectores de Hodge, Forman–Ricci, Reisner y Eagon–Reiner (`v0.14.0`)
+
+`v0.13.0` extrajo el espectro del Laplaciano; `v0.14.0` lo convierte en la
+geometría ortogonal del complejo y la cruza con la curvatura combinatoria, el
+criterio de Reisner en tres cuerpos y la dualidad de Eagon–Reiner.
+
+**Proyectores racionales de Eckmann–Hodge (`H_UNI_53`).** Con `L_k` entero y las
+fronteras `d_k` se descompone `Q^{f_k} = ker L_k ⊕ im d_{k+1} ⊕ im d_k^T`. Cada
+proyector se construye como `P = B(B^T B)^{-1}B^T` con bases exactas y se certifica
+idempotencia, simetría, ortogonalidad mutua, partición de la unidad,
+`Tr(Π_harm) = β_k` y la descomposición pitagórica exacta de la energía. Para el
+representante armónico `ω_harm = Π_harm ω` se verifica el **principio de
+Dirichlet**: `ω − ω_harm = L_k x` es ortogonal al núcleo, luego `ω_harm` es el único
+minimizador de norma en su clase de cohomología.
+
+```
+testigo      β           Tr(Π_harm) por grado   (rango exacto, rango coexacto)
+C_3          [1,1]       [1, 1]                  (2,0) (0,2)
+∂Δ³          [1,0,1]     [1, 0, 1]               (3,0) (3,3) (0,3)
+C_3 * C_3    [1,0,0,1]   [1, 0, 0, 1]            (5,0) (10,5) (8,10) (0,8)
+RP²          [1,0,0]     [1, 0, 0]               (5,0) (10,5) (0,10)
+T²           [1,2,1]     [1, 2, 1]               (6,0) (13,6) (0,13)
+Δ³           [1,0,0,0]   [1, 0, 0, 0]            (3,0) (3,3) (1,3) (0,1)
+```
+
+Energías de la cocadena constante: `C_3` `[3, 3/1 | 3/1, 1/3]`, `∂Δ³`
+`[4, 6, 4 | 4, 0, 0]`, `C_3*C_3` `[6, 15, 18, 9 | 6, 0, 0, 1/9]`, `T²`
+`[7, 21, 14 | 7, 8/3, 0]`.
+
+**Curvatura de Forman–Ricci y Bochner discreto (`H_UNI_54`).** Para cada
+`k`-símplice,
+
+```
+Ric_F(σ) = (k+1) + #cofac_{k+1}(σ)
+           − Σ_{ρ<σ} (#cofac_k(ρ) − 1 − #cofac_{k+1}(σ)),
+```
+
+y en aristas `Ric_F(e) = 4 + 3t(e) − deg(u) − deg(v)`. Se certifica que
+`min Ric_F ≥ 1` en grado `k ≥ 1` implica `β_k = 0`, y que todo ciclo armónico
+(`β_k > 0`) obliga a `min Ric_F ≤ 0`. El grado `0` queda exento: `H_0 = Q` para
+todo complejo conexo no es una obstrucción.
+
+```
+testigo      min Ric_F por grado   β por grado
+C_3          [3, 0]                [1,1]
+∂Δ³          [4, 4, 0]             [1,0,1]
+C_3 * C_3    [6, 3, 3, 0]          [1,0,0,1]
+RP²          [6, 0, 0]             [1,0,0]
+T²           [7, −2, 0]            [1,2,1]
+Δ³           [4, 4, 4, 4]          [1,0,0,0]
+```
+
+Familias de cierre para `3 ≤ n ≤ 8`: los ciclos `C_n` tienen `min Ric_F = 0` y
+`β_1 = 1`; los simplejos `Δ^{n−1}` tienen `min Ric_F = n` y `β_1 = 0`.
+
+**Criterio de Reisner y cascarabilidad (`H_UNI_55`).** Se evalúa Reisner sobre
+todos los enlaces, incluido el vacío, en `Q`, `F_2` y `F_3`; para los complejos
+puros se construye un orden de *shelling* explícito y se comprueba que los tamaños
+de las caras de restricción reproducen el `h`-vector.
+
+```
+testigo      CM (Q,F_2,F_3)     h               shellable   restricciones
+C_3          sí, sí, sí         [1,1,1]         sí          [0,1,2]
+∂Δ³          sí, sí, sí         [1,1,1,1]       sí          [0,1,2,3]
+C_3 * C_3    sí, sí, sí         [1,2,3,2,1]     sí          [0,1,2,1,2,3,2,3,4]
+RP²          sí, no, sí         [1,3,6,0]       no          []  (H~_1 mod 2)
+T²           no, no, no         [1,4,10,−1]     no          []  (h negativo)
+Δ³           sí, sí, sí         [1,0,0,0,0]     sí          [0]
+```
+
+**Dualidad de Eagon–Reiner (`H_UNI_56`).** Sobre los cinco testigos propios se
+certifica `Δ` Cohen–Macaulay sobre `K` ⇔ `I_{Δ^dual}` tiene resolución lineal
+sobre `K`, es decir `reg(I_{Δ^dual}) = n − dim Δ − 1`:
+
+```
+testigo      Q (CM, reg, obj)   F_2 (CM, reg, obj)   F_3 (CM, reg, obj)
+C_3          sí, 1, 1           sí, 1, 1             sí, 1, 1
+∂Δ³          sí, 1, 1           sí, 1, 1             sí, 1, 1
+C_3 * C_3    sí, 2, 2           sí, 2, 2             sí, 2, 2
+RP²          sí, 3, 3           no, 4, 3             sí, 3, 3
+T²           no, 5, 4           no, 5, 4             no, 5, 4
+```
+
+`RP²` es el único testigo cuya linealidad depende del cuerpo: se rompe exactamente
+en `F_2`, en sincronía con la ruptura de Reisner.
+
+El bloque aditivo `hodge_forman_reisner` no altera ninguna clave anterior y su
+cierre `H_UNI_57` comprueba conjuntos de testigos, ausencia de `float` y de rutas
+absolutas, y la verdad de las cuatro leyes anteriores. Límites: los proyectores son
+racionales y se obtienen por eliminación exacta, no por descomposición espectral
+real; `Ric_F` es la curvatura combinatoria de Forman, no la curvatura de Ricci
+riemanniana; el *shelling* se busca con un orden explícito acotado; la dualidad de
+Eagon–Reiner se apoya en los Betti bigraduados de Hochster, no en una resolución
+libre construida.
+
+---
+
+## 15. Hipótesis del puente
 
 - **H_UNI_1 (misma familia):** las seis lentes se calculan sobre la misma matriz
   de incidencia y el mismo vector de holonomía.
@@ -862,13 +963,14 @@ en `persistencia_consistencia["leyes"]`, `H_UNI_17`–`H_UNI_20` en
 `stanley_reisner_y_morse["leyes"]`, `H_UNI_37`–`H_UNI_40` en
 `hochster_morse_complejo_y_ls["leyes"]`, `H_UNI_41`–`H_UNI_44` en
 `auslander_terai_uct_y_colapso["leyes"]`, `H_UNI_45`–`H_UNI_48` en
-`beh_gorenstein_y_hodge_combinatorio["leyes"]` y `H_UNI_49`–`H_UNI_52` en
-`kirchhoff_froberg_y_macaulay["leyes"]`, comprobadas tanto en el verificador como
+`beh_gorenstein_y_hodge_combinatorio["leyes"]`, `H_UNI_49`–`H_UNI_52` en
+`kirchhoff_froberg_y_macaulay["leyes"]` y `H_UNI_53`–`H_UNI_57` en
+`hodge_forman_reisner["leyes"]`, comprobadas tanto en el verificador como
 en el autónomo.
 
 ---
 
-## 15. Grados de libertad
+## 16. Grados de libertad
 
 El sistema tiene `k` variables `x_i` y `k` restricciones. Para `C_3` el sistema es
 cuadrado con `det A = 2`, sin grados de libertad racionales: la solución es única
@@ -881,7 +983,7 @@ reaparece como clase topológica esencial de `K` (`dof_algebraico + dof_topologi
 
 ---
 
-## 16. Uso
+## 17. Uso
 
 ```bash
 # Pruebas
@@ -907,7 +1009,7 @@ Dos emisiones consecutivas son **byte a byte idénticas** (`cmp` RC 0).
 
 ---
 
-## 17. Estructura
+## 18. Estructura
 
 ```
 puente.py                          lanzador de la CLI
@@ -932,10 +1034,11 @@ src/puente_unificado/
   auslander_terai.py  Auslander-Buchsbaum, Terai, colapso y UCT H_UNI_41-44
   beh_hodge.py        Betti BEH, Dehn-Sommerville y Laplaciano H_UNI_45-48
   kirchhoff_froberg.py  caracteristico, Kirchhoff-Cheeger, Froberg y Macaulay H_UNI_49-52
+  hodge_forman_reisner.py  proyectores de Hodge, Forman-Ricci, Reisner y Eagon-Reiner H_UNI_53-57
   recibo.py           construcción y esquema del recibo
   verificador.py      verificación estructural y por recomputo
   cli.py              códigos de salida
-tests/                1100 pruebas exactas
+tests/                1212 pruebas exactas
 TEORIA_UNIFICADA.md   desarrollo matemático
 ```
 
