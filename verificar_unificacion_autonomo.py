@@ -65,6 +65,11 @@ Comprueba, sin importar el paquete:
     Forman-Ricci con el teorema de Bochner discreto, criterio de Reisner
     sobre ``Q``, ``F_2`` y ``F_3`` con cascarabilidad, dualidad de
     Eagon-Reiner y cierre aditivo, con las leyes ``H_UNI_53``-``H_UNI_57``.
+19. El bloque ``betti_graduados_calor_ollivier_y_rigidez`` (v0.15.0): numeros
+    de Betti bigraduados por cuerpo con Hilbert y Auslander-Buchsbaum,
+    momentos exactos del Laplaciano con McKean-Singer y Green, curvatura de
+    Ollivier-Ricci primal-dual con Lichnerowicz y rigidez de
+    Cauchy-Dehn-Gluck con autotensiones, con las leyes ``H_UNI_58``-``H_UNI_62``.
 
 No re-deriva las matematicas: eso lo hace ``puente.py --verificar``.  Este
 script prueba integridad, forma y coherencia interna con un unico archivo.
@@ -76,7 +81,7 @@ import os
 import sys
 
 ESQUEMA = "RECIBO_UNIFICADO_CORPUS"
-VERSION = "0.14.0"
+VERSION = "0.15.0"
 INSTANCIAS = ["arbol_abierto", "ciclo_3_frustrado", "ciclo_4_consistente"]
 LENTES = [
     "algebra_fp",
@@ -1483,6 +1488,184 @@ def verificar(recibo):
     check("hfr_limites", isinstance(hfr.get("limites"), dict)
           and len(hfr.get("limites", {})) == 5)
     check("hfr_todas", hfr.get("todas") is True)
+
+    # --- Betti, calor, Ollivier y rigidez (v0.15.0) ---------------------
+    bcr = recibo.get("betti_graduados_calor_ollivier_y_rigidez", {})
+    check("bcr_presente", isinstance(bcr, dict) and bool(bcr))
+    check("bcr_claves",
+          set(bcr) == {"betti", "calor", "ollivier", "rigidez", "leyes",
+                       "todas", "limites", "lectura"}, sorted(bcr))
+    bcr_testigos = {
+        "ciclo_3_frustrado": 3, "esfera_2": 4, "c3_join_c3": 6,
+        "rp2": 6, "toro_7": 7, "disco_3": 4,
+    }
+    bcr_dim = {
+        "ciclo_3_frustrado": 1, "esfera_2": 2, "c3_join_c3": 3,
+        "rp2": 2, "toro_7": 2, "disco_3": 3,
+    }
+    bcr_pdim = {
+        "ciclo_3_frustrado": [1, 1, 1], "esfera_2": [1, 1, 1],
+        "c3_join_c3": [2, 2, 2], "rp2": [3, 4, 3],
+        "toro_7": [5, 5, 5], "disco_3": [0, 0, 0],
+    }
+    bcr_cm = {
+        "ciclo_3_frustrado": [True, True, True], "esfera_2": [True] * 3,
+        "c3_join_c3": [True] * 3, "rp2": [True, False, True],
+        "toro_7": [False, False, False], "disco_3": [True] * 3,
+    }
+    bcr_betti = {
+        "ciclo_3_frustrado": [[0, 0, 1], [1, 3, 1]],
+        "esfera_2": [[0, 0, 1], [1, 4, 1]],
+        "c3_join_c3": [[0, 0, 1], [1, 3, 2], [2, 6, 1]],
+        "rp2": [[0, 0, 1], [1, 3, 10], [2, 4, 15], [3, 5, 6]],
+        "toro_7": [[0, 0, 1], [1, 3, 21], [2, 4, 49], [3, 5, 42],
+                   [4, 6, 14], [4, 7, 1], [5, 7, 2]],
+        "disco_3": [[0, 0, 1]],
+    }
+    bcr_green = {
+        "c3_join_c3": ["12/7", "33/14", "45/14", "18/7"],
+        "ciclo_3_frustrado": ["3/2", "3/2"],
+        "disco_3": ["8/5", "6/5", "4/5", "1/5"],
+        "esfera_2": ["8/5", "6/5", "8/5"],
+        "rp2": ["12/7", "300/77", "35/11"],
+        "toro_7": ["7/4", "177/28", "32/7"],
+    }
+    bcr_ollivier = {
+        "c3_join_c3": [15, "4/5", "3/5"],
+        "ciclo_3_frustrado": [3, "1/2", "3/4"],
+        "disco_3": [6, "2/3", "2/3"],
+        "esfera_2": [6, "2/3", "2/3"],
+        "rp2": [15, "4/5", "3/5"],
+        "toro_7": [21, "5/6", "7/12"],
+    }
+    bcr_rig = {
+        "esfera_2": [4, 6, 6, 0, 0],
+        "octaedro": [6, 12, 12, 0, 0],
+        "icosaedro": [12, 30, 30, 0, 0],
+        "toro_7": [7, 21, 15, 0, 6],
+    }
+    etiquetas = ("Q", "F_2", "F_3")
+
+    bcr_betti_sec = bcr.get("betti", {})
+    check("bcr_betti_todas", bcr_betti_sec.get("se_cumple") is True)
+    check("bcr_betti_testigos",
+          set(bcr_betti_sec.get("testigos", {})) == set(bcr_testigos))
+    for clave in sorted(bcr_testigos):
+        datos = bcr_betti_sec.get("testigos", {}).get(clave, {})
+        n = bcr_testigos[clave]
+        prof = [n - p for p in bcr_pdim[clave]]
+        check("%s: bcr_betti" % clave,
+              datos.get("vertices") == n
+              and datos.get("dimension") == bcr_dim[clave]
+              and datos.get("krull") == bcr_dim[clave] + 1
+              and datos.get("pdim") == dict(zip(etiquetas, bcr_pdim[clave]))
+              and datos.get("profundidad") == dict(
+                  zip(etiquetas, prof))
+              and datos.get("cohen_macaulay") == dict(
+                  zip(etiquetas, bcr_cm[clave]))
+              and datos.get("tablas_ok") is True
+              and datos.get("se_cumple") is True)
+    rp2_betti = bcr_betti_sec.get("rp2", {})
+    check("rp2: bcr_salto_mod2",
+          rp2_betti.get("salto_ok") is True
+          and rp2_betti.get("beta_3_6") == {"Q": 0, "F_2": 1, "F_3": 0}
+          and rp2_betti.get("beta_4_6") == {"Q": 0, "F_2": 1, "F_3": 0}
+          and rp2_betti.get("profundidad") == {"Q": 3, "F_2": 2, "F_3": 3})
+    check("toro: bcr_no_cm",
+          bcr_betti_sec.get("toro_no_cohen_macaulay_ok") is True)
+
+    bcr_calor = bcr.get("calor", {})
+    check("bcr_calor_todas", bcr_calor.get("se_cumple") is True)
+    for clave in sorted(bcr_testigos):
+        datos = bcr_calor.get("testigos", {}).get(clave, {})
+        grados = datos.get("grados", [])
+        check("%s: bcr_calor" % clave,
+              datos.get("vertices") == bcr_testigos[clave]
+              and datos.get("dimension") == bcr_dim[clave]
+              and datos.get("estructura_ok") is True
+              and datos.get("momentos_ok") is True
+              and datos.get("green_ok") is True
+              and datos.get("se_cumple") is True
+              and datos.get("mckean_singer") == ["0/1", "0/1", "0/1"]
+              and datos.get("euler_hodge") == datos.get("euler_combinatoria")
+              and len(grados) == bcr_dim[clave] + 1
+              and [g.get("traza_green") for g in grados]
+              == bcr_green[clave]
+              and all(
+                  g.get("descomposicion_ok") is True
+                  and g.get("aditividad_ok") is True
+                  and g.get("traza_cerrada_ok") is True
+                  and g.get("determinante_ok") is True
+                  and g.get("hodge_ok") is True
+                  for g in grados))
+
+    bcr_oll_sec = bcr.get("ollivier", {})
+    check("bcr_ollivier_todas", bcr_oll_sec.get("se_cumple") is True)
+    for clave in sorted(bcr_testigos):
+        datos = bcr_oll_sec.get("testigos", {}).get(clave, {})
+        aristas, min0, min12 = bcr_ollivier[clave]
+        check("%s: bcr_ollivier" % clave,
+              datos.get("vertices") == bcr_testigos[clave]
+              and datos.get("aristas") == aristas
+              and datos.get("diametro") == 1
+              and datos.get("alfa_0", {}).get("min") == min0
+              and datos.get("alfa_0", {}).get("max") == min0
+              and datos.get("alfa_1_2", {}).get("min") == min12
+              and datos.get("alfa_1_2", {}).get("max") == min12
+              and datos.get("alfa_0", {}).get("lichnerowicz_ok") is True
+              and datos.get("alfa_1_2", {}).get("lichnerowicz_ok") is True
+              and datos.get("esperado_ok") is True
+              and datos.get("se_cumple") is True)
+        testigo = datos.get("testigo_primal_dual") or {}
+        check("%s: bcr_dual_primal" % clave,
+              testigo.get("dual") == testigo.get("coste")
+              and testigo.get("caudal") == testigo.get("masa")
+              and len(testigo.get("plan", [])) >= 1)
+    bcr_familias = bcr_oll_sec.get("familias", {})
+    check("bcr_ollivier_familias",
+          bcr_oll_sec.get("familias_ok") is True
+          and set(bcr_familias) == {"ciclos", "simplices"}
+          and all(bcr_familias.get("ciclos", {}).get(str(n), {}).get(
+              "kappa_min") == ("1/2" if n == 3 else "0/1")
+                  for n in range(3, 9))
+          and all(bcr_familias.get("simplices", {}).get(str(n), {}).get(
+              "kappa_min") == "%d/%d" % (n - 2, n - 1)
+              for n in range(3, 9)))
+
+    bcr_rig_sec = bcr.get("rigidez", {})
+    check("bcr_rigidez_todas", bcr_rig_sec.get("se_cumple") is True)
+    for clave in sorted(bcr_rig):
+        datos = bcr_rig_sec.get("marcos", {}).get(clave, {})
+        v, e, rk, dof, tension = bcr_rig[clave]
+        check("%s: bcr_rigidez" % clave,
+              datos.get("vertices") == v
+              and datos.get("aristas") == e
+              and datos.get("rango") == rk
+              and datos.get("dof_flex") == dof
+              and datos.get("autotension") == tension
+              and datos.get("esperado_ok") is True
+              and datos.get("se_cumple") is True)
+    check("bcr_esferas_isostaticas",
+          bcr_rig_sec.get("esferas_isostaticas_ok") is True)
+    check("bcr_toro_autotension",
+          bcr_rig_sec.get("toro_autotension_ok") is True)
+    for n in range(4, 9):
+        datos = bcr_rig_sec.get("ciclos", {}).get(str(n), {})
+        check("ciclo_%d: bcr_rigidez" % n,
+              datos.get("rango") == n
+              and datos.get("dof_flex") == 2 * n - 6
+              and datos.get("autotension") == 0)
+
+    bcr_leyes = bcr.get("leyes", {})
+    check("bcr_leyes_todas", bcr_leyes.get("todas") is True)
+    for nombre in ("H_UNI_58", "H_UNI_59", "H_UNI_60", "H_UNI_61",
+                   "H_UNI_62"):
+        ley = bcr_leyes.get(nombre, {})
+        check("%s: bcr_se_cumple" % nombre, ley.get("se_cumple") is True)
+        check("%s: bcr_etiqueta" % nombre, ley.get("nombre") == nombre)
+    check("bcr_limites", isinstance(bcr.get("limites"), dict)
+          and len(bcr.get("limites", {})) == 5)
+    check("bcr_todas", bcr.get("todas") is True)
 
     consistencia = recibo.get("consistencia", {})
     afirmaciones = consistencia.get("afirmaciones", [])

@@ -8,7 +8,7 @@ Estructura::
 
     {
       "esquema": "RECIBO_UNIFICADO_CORPUS",
-      "version": "0.14.0",
+      "version": "0.15.0",
       "sistema": {...},
       "instancias": {
          "ciclo_3_frustrado": {"lentes": {...}, "obstruccion": true},
@@ -116,6 +116,12 @@ ortogonales racionales de Eckmann-Hodge con el principio de Dirichlet, la
 curvatura de Forman-Ricci con la ley de Bochner discreta, el criterio de
 Reisner sobre tres cuerpos con shelling explicito y la dualidad de
 Eagon-Reiner entre Cohen-Macaulay y resolucion lineal ``H_UNI_53``-``H_UNI_57``.
+El bloque ``betti_graduados_calor_ollivier_y_rigidez`` (v0.15.0) anade los
+numeros de Betti bigraduados por cuerpo con la identidad de Hilbert y la
+desigualdad de Auslander-Buchsbaum, los momentos exactos del Laplaciano con la
+cancelacion de McKean-Singer y la traza de Green, la curvatura de
+Ollivier-Ricci primal-dual con la desigualdad de Lichnerowicz y la rigidez
+infinitesimal de Cauchy-Dehn-Gluck con sus autotensiones ``H_UNI_58``-``H_UNI_62``.
 """
 
 from . import __version__
@@ -124,6 +130,7 @@ from . import (
     alexander,
     auslander_terai,
     beh_hodge,
+    betti_calor_ollivier_rigidez,
     cohomologia_entera,
     complejo_consistencia,
     hodge_forman_reisner,
@@ -422,6 +429,9 @@ def construir_recibo():
             kirchhoff_froberg.construir_kirchhoff_froberg(),
         "hodge_forman_reisner":
             hodge_forman_reisner.construir_hodge_forman_reisner(),
+        "betti_graduados_calor_ollivier_y_rigidez":
+            betti_calor_ollivier_rigidez
+            .construir_betti_calor_ollivier_rigidez(),
     }
     cuerpo["consistencia"] = _consistencia(instancias)
     return sellar(cuerpo)

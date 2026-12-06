@@ -18,6 +18,7 @@ from fractions import Fraction
 from .exacto import (
     contiene_float,
     contiene_ruta_absoluta,
+    fstr,
     json_canonico,
     verificar_sello,
     sha256_texto,
@@ -1653,6 +1654,391 @@ def _estructura_hodge_forman_reisner(bloque):
     return comprobaciones
 
 
+def _bco_s(valor):
+    """Serializa un entero como fraccion ``p/1`` (ya serializado si es texto)."""
+    if isinstance(valor, str):
+        return valor
+    return "%d/1" % (valor,)
+
+
+_BCO_TESTIGOS = dict(_BEH_HODGE_TESTIGOS)
+
+_BCO_DIM = {
+    "ciclo_3_frustrado": 1,
+    "esfera_2": 2,
+    "c3_join_c3": 3,
+    "rp2": 2,
+    "toro_7": 2,
+    "disco_3": 3,
+}
+
+_BCO_F = {
+    "ciclo_3_frustrado": [3, 3],
+    "esfera_2": [4, 6, 4],
+    "c3_join_c3": [6, 15, 18, 9],
+    "rp2": [6, 15, 10],
+    "toro_7": [7, 21, 14],
+    "disco_3": [4, 6, 4, 1],
+}
+
+_BCO_BETTI = {
+    "c3_join_c3": {
+        "Q": [(0, 0, 1), (1, 3, 2), (2, 6, 1)],
+        "F_2": [(0, 0, 1), (1, 3, 2), (2, 6, 1)],
+        "F_3": [(0, 0, 1), (1, 3, 2), (2, 6, 1)],
+    },
+    "ciclo_3_frustrado": {
+        "Q": [(0, 0, 1), (1, 3, 1)],
+        "F_2": [(0, 0, 1), (1, 3, 1)],
+        "F_3": [(0, 0, 1), (1, 3, 1)],
+    },
+    "disco_3": {
+        "Q": [(0, 0, 1)],
+        "F_2": [(0, 0, 1)],
+        "F_3": [(0, 0, 1)],
+    },
+    "esfera_2": {
+        "Q": [(0, 0, 1), (1, 4, 1)],
+        "F_2": [(0, 0, 1), (1, 4, 1)],
+        "F_3": [(0, 0, 1), (1, 4, 1)],
+    },
+    "rp2": {
+        "Q": [(0, 0, 1), (1, 3, 10), (2, 4, 15), (3, 5, 6)],
+        "F_2": [(0, 0, 1), (1, 3, 10), (2, 4, 15), (3, 5, 6),
+                (3, 6, 1), (4, 6, 1)],
+        "F_3": [(0, 0, 1), (1, 3, 10), (2, 4, 15), (3, 5, 6)],
+    },
+    "toro_7": {
+        "Q": [(0, 0, 1), (1, 3, 21), (2, 4, 49), (3, 5, 42),
+              (4, 6, 14), (4, 7, 1), (5, 7, 2)],
+        "F_2": [(0, 0, 1), (1, 3, 21), (2, 4, 49), (3, 5, 42),
+                (4, 6, 14), (4, 7, 1), (5, 7, 2)],
+        "F_3": [(0, 0, 1), (1, 3, 21), (2, 4, 49), (3, 5, 42),
+                (4, 6, 14), (4, 7, 1), (5, 7, 2)],
+    },
+}
+
+_BCO_PDIM = {
+    "c3_join_c3": {"Q": 2, "F_2": 2, "F_3": 2},
+    "ciclo_3_frustrado": {"Q": 1, "F_2": 1, "F_3": 1},
+    "disco_3": {"Q": 0, "F_2": 0, "F_3": 0},
+    "esfera_2": {"Q": 1, "F_2": 1, "F_3": 1},
+    "rp2": {"Q": 3, "F_2": 4, "F_3": 3},
+    "toro_7": {"Q": 5, "F_2": 5, "F_3": 5},
+}
+
+_BCO_CM = {
+    "c3_join_c3": {"Q": True, "F_2": True, "F_3": True},
+    "ciclo_3_frustrado": {"Q": True, "F_2": True, "F_3": True},
+    "disco_3": {"Q": True, "F_2": True, "F_3": True},
+    "esfera_2": {"Q": True, "F_2": True, "F_3": True},
+    "rp2": {"Q": True, "F_2": False, "F_3": True},
+    "toro_7": {"Q": False, "F_2": False, "F_3": False},
+}
+
+_BCO_TOTAL = {
+    "c3_join_c3": {"Q": 4, "F_2": 4, "F_3": 4},
+    "ciclo_3_frustrado": {"Q": 2, "F_2": 2, "F_3": 2},
+    "disco_3": {"Q": 1, "F_2": 1, "F_3": 1},
+    "esfera_2": {"Q": 2, "F_2": 2, "F_3": 2},
+    "rp2": {"Q": 32, "F_2": 34, "F_3": 32},
+    "toro_7": {"Q": 130, "F_2": 130, "F_3": 130},
+}
+
+# (grado, filas, ((M_1, bajada, subida), (M_2, ...), (M_3, ...)))
+_BCO_MOMENTOS = {
+    "c3_join_c3": [
+        (0, 6, ((30, 0, 30), (180, 0, 180), (1080, 0, 1080))),
+        (1, 15, ((84, 30, 54), (486, 180, 306), (2862, 1080, 1782))),
+        (2, 18, ((90, 54, 36), (486, 306, 180), (2754, 1782, 972))),
+        (3, 9, ((36, 36, 0), (180, 180, 0), (972, 972, 0))),
+    ],
+    "ciclo_3_frustrado": [
+        (0, 3, ((6, 0, 6), (18, 0, 18), (54, 0, 54))),
+        (1, 3, ((6, 6, 0), (18, 18, 0), (54, 54, 0))),
+    ],
+    "disco_3": [
+        (0, 4, ((12, 0, 12), (48, 0, 48), (192, 0, 192))),
+        (1, 6, ((24, 12, 12), (96, 48, 48), (384, 192, 192))),
+        (2, 4, ((16, 12, 4), (64, 48, 16), (256, 192, 64))),
+        (3, 1, ((4, 4, 0), (16, 16, 0), (64, 64, 0))),
+    ],
+    "esfera_2": [
+        (0, 4, ((12, 0, 12), (48, 0, 48), (192, 0, 192))),
+        (1, 6, ((24, 12, 12), (96, 48, 48), (384, 192, 192))),
+        (2, 4, ((12, 12, 0), (48, 48, 0), (192, 192, 0))),
+    ],
+    "rp2": [
+        (0, 6, ((30, 0, 30), (180, 0, 180), (1080, 0, 1080))),
+        (1, 15, ((60, 30, 30), (300, 180, 120), (1620, 1080, 540))),
+        (2, 10, ((30, 30, 0), (120, 120, 0), (540, 540, 0))),
+    ],
+    "toro_7": [
+        (0, 7, ((42, 0, 42), (294, 0, 294), (2058, 0, 2058))),
+        (1, 21, ((84, 42, 42), (462, 294, 168), (2814, 2058, 756))),
+        (2, 14, ((42, 42, 0), (168, 168, 0), (756, 756, 0))),
+    ],
+}
+
+_BCO_GREEN = {
+    "c3_join_c3": ["12/7", "33/14", "45/14", "18/7"],
+    "ciclo_3_frustrado": ["3/2", "3/2"],
+    "disco_3": ["8/5", "6/5", "4/5", "1/5"],
+    "esfera_2": ["8/5", "6/5", "8/5"],
+    "rp2": ["12/7", "300/77", "35/11"],
+    "toro_7": ["7/4", "177/28", "32/7"],
+}
+
+# (vertices, aristas, alfa_0 min, alfa_0 max, alfa_1_2 min, alfa_1_2 max)
+_BCO_OLIVIER = {
+    "c3_join_c3": (6, 15, "4/5", "4/5", "3/5", "3/5"),
+    "ciclo_3_frustrado": (3, 3, "1/2", "1/2", "3/4", "3/4"),
+    "disco_3": (4, 6, "2/3", "2/3", "2/3", "2/3"),
+    "esfera_2": (4, 6, "2/3", "2/3", "2/3", "2/3"),
+    "rp2": (6, 15, "4/5", "4/5", "3/5", "3/5"),
+    "toro_7": (7, 21, "5/6", "5/6", "7/12", "7/12"),
+}
+
+# (vertices, aristas, rango, dof_flex, autotension)
+_BCO_RIG = {
+    "esfera_2": (4, 6, 6, 0, 0),
+    "octaedro": (6, 12, 12, 0, 0),
+    "icosaedro": (12, 30, 30, 0, 0),
+    "toro_7": (7, 21, 15, 0, 6),
+}
+
+
+def _estructura_betti_calor(bloque):
+    """Comprueba las claves de ``betti_graduados_calor_ollivier_y_rigidez``."""
+    if not isinstance(bloque, dict):
+        return [_comprobacion("betti_calor_presente", False, None)]
+    comprobaciones = [_comprobacion("betti_calor_presente", True)]
+    comprobaciones.append(_comprobacion(
+        "betti_calor_claves",
+        set(bloque) == {"betti", "calor", "ollivier", "rigidez", "leyes",
+                        "todas", "limites", "lectura"},
+        sorted(bloque)))
+
+    betti = bloque.get("betti", {})
+    calor = bloque.get("calor", {})
+    ollivier = bloque.get("ollivier", {})
+    rigidez = bloque.get("rigidez", {})
+
+    testigos_betti = betti.get("testigos", {})
+    comprobaciones.append(_comprobacion(
+        "betti_calor_testigos_betti",
+        set(testigos_betti) == set(_BCO_TESTIGOS)
+        and betti.get("se_cumple") is True))
+    for clave in sorted(_BCO_TESTIGOS):
+        datos = testigos_betti.get(clave, {})
+        comprobaciones.append(_comprobacion(
+            "%s: betti_graduados" % clave,
+            datos.get("vertices") == _BCO_TESTIGOS[clave]
+            and datos.get("dimension") == _BCO_DIM[clave]
+            and datos.get("krull") == _BCO_DIM[clave] + 1
+            and datos.get("profundidad") == _BCO_PROF_ESPERADA(clave)
+            and datos.get("pdim") == _BCO_PDIM[clave]
+            and datos.get("cohen_macaulay") == _BCO_CM[clave]
+            and datos.get("total_betti") == _BCO_TOTAL[clave]
+            and datos.get("tablas_ok") is True
+            and datos.get("se_cumple") is True
+            and all(
+                datos.get("profundidad", {}).get(etiqueta)
+                == _BCO_TESTIGOS[clave] - _BCO_PDIM[clave][etiqueta]
+                for etiqueta in ("Q", "F_2", "F_3"))))
+
+    rp2 = betti.get("rp2", {})
+    comprobaciones.append(_comprobacion(
+        "rp2: betti_salto_mod2",
+        rp2.get("salto_ok") is True
+        and rp2.get("beta_3_6") == {"Q": 0, "F_2": 1, "F_3": 0}
+        and rp2.get("beta_4_6") == {"Q": 0, "F_2": 1, "F_3": 0}
+        and rp2.get("profundidad") == {"Q": 3, "F_2": 2, "F_3": 3}
+        and rp2.get("cohen_macaulay") == {"Q": True, "F_2": False,
+                                          "F_3": True}
+        and rp2.get("krull") == 3))
+    comprobaciones.append(_comprobacion(
+        "toro_no_cohen_macaulay",
+        betti.get("toro_no_cohen_macaulay_ok") is True))
+
+    testigos_calor = calor.get("testigos", {})
+    comprobaciones.append(_comprobacion(
+        "betti_calor_testigos_calor",
+        set(testigos_calor) == set(_BCO_TESTIGOS)
+        and calor.get("se_cumple") is True))
+    for clave in sorted(_BCO_TESTIGOS):
+        datos = testigos_calor.get(clave, {})
+        grados = datos.get("grados", [])
+        esperado = _BCO_MOMENTOS[clave]
+        comprobaciones.append(_comprobacion(
+            "%s: calor_espectro" % clave,
+            datos.get("vertices") == _BCO_TESTIGOS[clave]
+            and datos.get("dimension") == _BCO_DIM[clave]
+            and datos.get("f_vector", [])[:len(_BCO_F[clave])]
+            == _BCO_F[clave]
+            and datos.get("estructura_ok") is True
+            and datos.get("momentos_ok") is True
+            and datos.get("green_ok") is True
+            and datos.get("se_cumple") is True
+            and datos.get("mckean_singer") == ["0/1", "0/1", "0/1"]
+            and datos.get("euler_hodge") == datos.get("euler_combinatoria")
+            and len(grados) == len(esperado)
+            and [
+                (g.get("grado"), g.get("filas")) for g in grados
+            ] == [(k, filas) for k, filas, _ in esperado]
+            and [
+                [[_bco_s(x) for x in triples] for triples in g.get(
+                    "momentos", [])]
+                for g in grados
+            ] == [
+                [[_bco_s(x) for x in triples] for triples in triples_l]
+                for _, _, triples_l in esperado
+            ]
+            and [g.get("traza_green") for g in grados] == _BCO_GREEN[clave]
+            and all(
+                g.get("traza_cerrada_ok") is True
+                and g.get("descomposicion_ok") is True
+                and g.get("aditividad_ok") is True
+                and g.get("determinante_ok") is True
+                and g.get("hodge_ok") is True
+                for g in grados)))
+
+    testigos_oll = ollivier.get("testigos", {})
+    comprobaciones.append(_comprobacion(
+        "betti_calor_testigos_ollivier",
+        set(testigos_oll) == set(_BCO_TESTIGOS)
+        and ollivier.get("se_cumple") is True))
+    for clave in sorted(_BCO_TESTIGOS):
+        datos = testigos_oll.get(clave, {})
+        vertices, aristas, min0, max0, min12, max12 = _BCO_OLIVIER[clave]
+        alfa_0 = datos.get("alfa_0", {})
+        alfa_12 = datos.get("alfa_1_2", {})
+        comprobaciones.append(_comprobacion(
+            "%s: ollivier_ricci" % clave,
+            datos.get("vertices") == vertices
+            and datos.get("aristas") == aristas
+            and datos.get("diametro") == 1
+            and alfa_0.get("min") == min0
+            and alfa_0.get("max") == max0
+            and alfa_12.get("min") == min12
+            and alfa_12.get("max") == max12
+            and alfa_0.get("lichnerowicz_ok") is True
+            and alfa_12.get("lichnerowicz_ok") is True
+            and datos.get("esperado_ok") is True
+            and datos.get("se_cumple") is True))
+        testigo = datos.get("testigo_primal_dual") or {}
+        comprobaciones.append(_comprobacion(
+            "%s: ollivier_dual_primal" % clave,
+            testigo.get("dual") == testigo.get("coste")
+            and testigo.get("caudal") == testigo.get("masa")
+            and len(testigo.get("plan", [])) >= 1
+            and len(testigo.get("potencial", [])) == vertices))
+
+    familias = ollivier.get("familias", {})
+    comprobaciones.append(_comprobacion(
+        "ollivier_familias",
+        ollivier.get("ciclos_ok") is True
+        and ollivier.get("simplices_ok") is True
+        and ollivier.get("familias_ok") is True
+        and set(familias) == {"ciclos", "simplices"}
+        and all(
+            familias.get("ciclos", {}).get(str(n), {}).get("kappa_min")
+            == ("1/2" if n == 3 else "0/1")
+            and familias.get("ciclos", {}).get(str(n), {}).get("kappa_min")
+            == familias.get("ciclos", {}).get(str(n), {}).get("kappa_max")
+            for n in range(3, 9))
+        and all(
+            familias.get("simplices", {}).get(str(n), {}).get(
+                "kappa_min") == _fraccion_texto(n - 2, n - 1)
+            and familias.get("simplices", {}).get(str(n), {}).get(
+                "kappa_min")
+            == familias.get("simplices", {}).get(str(n), {}).get(
+                "kappa_max")
+            for n in range(3, 9))
+        and all(
+            datos.get("dualidad_ok") is True
+            and datos.get("lichnerowicz_ok") is True
+            for familia in familias.values()
+            for datos in familia.values())))
+
+    marcos = rigidez.get("marcos", {})
+    comprobaciones.append(_comprobacion(
+        "rigidez_marcos_claves",
+        set(marcos) == set(_BCO_RIG) and rigidez.get("se_cumple") is True))
+    for clave in sorted(_BCO_RIG):
+        datos = marcos.get(clave, {})
+        vertices, aristas, rango, dof, tension = _BCO_RIG[clave]
+        comprobaciones.append(_comprobacion(
+            "%s: rigidez_marco" % clave,
+            datos.get("vertices") == vertices
+            and datos.get("aristas") == aristas
+            and datos.get("rango") == rango
+            and datos.get("filas_rigidez") == aristas
+            and datos.get("columnas_rigidez") == 3 * vertices
+            and datos.get("cuerpo_libre") == 3 * vertices - 6
+            and datos.get("dof_flex") == dof
+            and datos.get("autotension") == tension
+            and datos.get("esperado_ok") is True
+            and datos.get("se_cumple") is True))
+    comprobaciones.append(_comprobacion(
+        "rigidez_esferas_isostaticas",
+        rigidez.get("esferas_isostaticas_ok") is True
+        and all(marcos.get(nombre, {}).get("isostatico") is True
+                for nombre in ("esfera_2", "octaedro", "icosaedro"))))
+    comprobaciones.append(_comprobacion(
+        "rigidez_toro_autotension",
+        rigidez.get("toro_autotension_ok") is True
+        and marcos.get("toro_7", {}).get("autotension") == 6
+        and marcos.get("toro_7", {}).get("isostatico") is False))
+    ciclos = rigidez.get("ciclos", {})
+    comprobaciones.append(_comprobacion(
+        "rigidez_ciclos",
+        rigidez.get("ciclos_ok") is True
+        and set(ciclos) == {str(n) for n in range(4, 9)}
+        and all(
+            ciclos.get(str(n), {}).get("rango") == n
+            and ciclos.get(str(n), {}).get("dof_flex") == 2 * n - 6
+            and ciclos.get(str(n), {}).get("autotension") == 0
+            and ciclos.get(str(n), {}).get("esperado_ok") is True
+            for n in range(4, 9))))
+
+    leyes = bloque.get("leyes", {})
+    comprobaciones.append(_comprobacion(
+        "betti_calor_leyes_todas", leyes.get("todas") is True))
+    for nombre in ("H_UNI_58", "H_UNI_59", "H_UNI_60", "H_UNI_61",
+                   "H_UNI_62"):
+        ley = leyes.get(nombre, {})
+        comprobaciones.append(_comprobacion(
+            "%s_se_cumple" % nombre, ley.get("se_cumple") is True))
+        comprobaciones.append(_comprobacion(
+            "%s_etiqueta" % nombre, ley.get("nombre") == nombre))
+
+    limites = bloque.get("limites")
+    comprobaciones.append(_comprobacion(
+        "betti_calor_limites",
+        isinstance(limites, dict) and len(limites) == 5,
+        sorted(limites) if isinstance(limites, dict) else None))
+    comprobaciones.append(_comprobacion(
+        "betti_calor_todas", bloque.get("todas") is True))
+    return comprobaciones
+
+
+def _BCO_PROF_ESPERADA(clave):
+    """Profundidad esperada ``{campo: n - pdim}`` de un testigo."""
+    return {
+        etiqueta: _BCO_TESTIGOS[clave] - _BCO_PDIM[clave][etiqueta]
+        for etiqueta in ("Q", "F_2", "F_3")
+    }
+
+
+def _fraccion_texto(numerador, denominador):
+    """Minima fraccion ``p/q`` en texto canonico."""
+    a, b = numerador, denominador
+    while b:
+        a, b = b, a % b
+    return "%d/%d" % (numerador // a, denominador // a)
+
+
 def _estructura_stanley_reisner(bloque):
     """Comprueba las claves del bloque ``stanley_reisner_y_morse``."""
     if not isinstance(bloque, dict):
@@ -1937,6 +2323,8 @@ def verificar_estructura(recibo):
         _estructura_kirchhoff(recibo.get("kirchhoff_froberg_y_macaulay")))
     comprobaciones.extend(_estructura_hodge_forman_reisner(
         recibo.get("hodge_forman_reisner")))
+    comprobaciones.extend(_estructura_betti_calor(
+        recibo.get("betti_graduados_calor_ollivier_y_rigidez")))
 
     return {
         "ok": all(c["se_cumple"] for c in comprobaciones),
@@ -2830,6 +3218,106 @@ def self_test():
         check(nombre, hfr_leyes[nombre]["se_cumple"])
     check("hfr_limites_cinco", len(bloque_hfr["limites"]) == 5)
     check("hfr_todas", bloque_hfr["todas"])
+
+    # --- Betti, calor, Ollivier y rigidez (v0.15.0) ----------------------
+    from . import betti_calor_ollivier_rigidez as bcr
+
+    for nombre, (n, caras, facetas) in bcr.testigos_hodge().items():
+        datos = bcr.auditar_betti(n, facetas)
+        check("%s_betti_grados" % nombre,
+              datos["vertices"] == n
+              and datos["dimension"] == _BCO_DIM[nombre]
+              and datos["krull"] == _BCO_DIM[nombre] + 1
+              and datos["se_cumple"] is True
+              and all(
+                  datos["campos"][etiqueta]["pdim"]
+                  == _BCO_PDIM[nombre][etiqueta]
+                  and datos["campos"][etiqueta]["profundidad"]
+                  == n - _BCO_PDIM[nombre][etiqueta]
+                  and datos["campos"][etiqueta]["cohen_macaulay"]
+                  is _BCO_CM[nombre][etiqueta]
+                  and [tuple(fila)
+                       for fila in datos["campos"][etiqueta]["tabla"]]
+                  == _BCO_BETTI[nombre][etiqueta]
+                  and datos["campos"][etiqueta]["total_betti"]
+                  == _BCO_TOTAL[nombre][etiqueta]
+                  and datos["campos"][etiqueta]["identidad_hilbert_ok"]
+                  is True
+                  for etiqueta in ("Q", "F_2", "F_3")))
+
+    for nombre, (n, caras, _) in bcr.testigos_hodge().items():
+        datos = bcr.auditar_calor(n, caras)
+        esperado = _BCO_MOMENTOS[nombre]
+        check("%s_calor_momentos" % nombre,
+              datos["se_cumple"] is True
+              and datos["mckean_singer"] == [Fraction(0)] * 3
+              and datos["euler_hodge"] == datos["euler_combinatoria"]
+              and [
+                  (g["grado"], g["filas"]) for g in datos["grados"]
+              ] == [(k, filas) for k, filas, _ in esperado]
+              and [
+                  [tuple(momento) for momento in g["momentos"]]
+                  for g in datos["grados"]
+              ] == [[tuple(t) for t in triples] for _, _, triples
+                    in esperado]
+              and [fstr(g["traza_green"]) for g in datos["grados"]]
+              == _BCO_GREEN[nombre]
+              and all(g["traza_cerrada_ok"] and g["aditividad_ok"]
+                      and g["determinante_ok"] and g["hodge_ok"]
+                      for g in datos["grados"]))
+
+    for nombre, (n, caras, _) in bcr.testigos_hodge().items():
+        datos = bcr.auditar_ollivier(n, caras)
+        vertices, aristas, min0, max0, min12, max12 = _BCO_OLIVIER[nombre]
+        check("%s_ollivier" % nombre,
+              datos["vertices"] == vertices
+              and datos["aristas"] == aristas
+              and fstr(datos["alfa_0"]["min"]) == min0
+              and fstr(datos["alfa_0"]["max"]) == max0
+              and fstr(datos["alfa_1_2"]["min"]) == min12
+              and fstr(datos["alfa_1_2"]["max"]) == max12
+              and datos["alfa_0"]["lichnerowicz_ok"] is True
+              and datos["alfa_1_2"]["lichnerowicz_ok"] is True
+              and datos["se_cumple"] is True)
+
+    familias_oll = bcr.ley_ollivier_ricci()["familias"]
+    check("ollivier_familias_ciclos",
+          all(familias_oll["ciclos"][str(n)]["kappa_min"]
+              == ("1/2" if n == 3 else "0/1")
+              for n in range(3, 9)))
+    check("ollivier_familias_simplices",
+          all(familias_oll["simplices"][str(n)]["kappa_min"]
+              == fstr(Fraction(n - 2, n - 1))
+              for n in range(3, 9)))
+
+    for nombre in sorted(_BCO_RIG):
+        n, aristas = bcr._vigas_de_testigo(nombre)
+        datos = bcr.auditar_rigidez(n, aristas, bcr.puntos_momento(n))
+        vertices, aristas_n, rango, dof, tension = _BCO_RIG[nombre]
+        check("%s_rigidez" % nombre,
+              datos["vertices"] == vertices
+              and datos["aristas"] == aristas_n
+              and datos["rango"] == rango
+              and datos["dof_flex"] == dof
+              and datos["autotension"] == tension
+              and datos["se_cumple"] is True)
+
+    for n in range(4, 9):
+        aristas = sorted((i, (i + 1) % n) for i in range(n))
+        datos = bcr.auditar_rigidez(n, aristas, bcr.puntos_momento(n))
+        check("ciclo_%d_rigidez" % n,
+              datos["rango"] == n
+              and datos["dof_flex"] == 2 * n - 6
+              and datos["autotension"] == 0)
+
+    bloque_bcr = bcr.construir_betti_calor_ollivier_rigidez()
+    bcr_leyes = bloque_bcr["leyes"]
+    check("bcr_leyes_todas", bcr_leyes["todas"])
+    for nombre in ("H_UNI_58", "H_UNI_59", "H_UNI_60", "H_UNI_61",
+                   "H_UNI_62"):
+        check(nombre, bcr_leyes[nombre]["se_cumple"])
+    check("bcr_limites_cinco", len(bloque_bcr["limites"]) == 5)
+    check("bcr_todas", bloque_bcr["todas"])
 
     return {
         "ok": all(c["se_cumple"] for c in comprobaciones),

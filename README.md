@@ -1,6 +1,6 @@
 # Puente Unificado de Obstrucciones de Frontera
 
-**v0.14.0** — una misma obstrucción de frontera, vista por seis lentes exactas,
+**v0.15.0** — una misma obstrucción de frontera, vista por seis lentes exactas,
 con sus correcciones de orden superior (copa, Massey y Möbius ternario), su
 geometría (el complejo de consistencia y la torre de la obstrucción), su
 **progresión** (la persistencia exacta de la filtración por tamaño de coalición),
@@ -26,7 +26,11 @@ equivalencia de Fröberg sobre el dual de Alexander y las cotas de Macaulay, y s
 **geometría espectral y algebraica fina**: los proyectores ortogonales racionales
 de Eckmann–Hodge con el principio de Dirichlet, la curvatura de Forman–Ricci con
 el teorema de Bochner discreto, el criterio de Reisner en tres cuerpos con
-cascarabilidad explícita y la dualidad de Eagon–Reiner.
+cascarabilidad explícita y la dualidad de Eagon–Reiner, y su **radiografía
+numérica**: los Betti bigraduados por cuerpo, los momentos exactos del
+Laplaciano con McKean–Singer y la traza de Green, la curvatura de Ollivier–Ricci
+primal–dual con Lichnerowicz y la rigidez de Cauchy–Dehn–Gluck con
+autotensiones.
 
 Este repositorio es una *piedra de Rosetta ejecutable*: no afirma que seis teorías
 "se parezcan", sino que **calcula** un único sistema acoplado canónico y demuestra,
@@ -37,7 +41,7 @@ proyecciones del mismo hecho algebraico.
 - Cero `float`, cero red, cero reloj, cero dependencias externas.
 - Un recibo determinista `RECIBO_UNIFICADO_CORPUS.json` con sello SHA-256
   autorreferente y verificador autónomo independiente.
-- 1212 pruebas, `--self-test` con 456 comprobaciones, verificador autónomo con 751.
+- 1274 pruebas, `--self-test` con 493 comprobaciones, verificador autónomo con 809.
 
 ---
 
@@ -867,7 +871,111 @@ libre construida.
 
 ---
 
-## 15. Hipótesis del puente
+## 15. Betti graduados, calor, Ollivier–Ricci y rigidez (`v0.15.0`)
+
+`v0.14.0` describió la geometría ortogonal del complejo; `v0.15.0` la resume en
+números finitos y exactos: las tablas de Betti bigraduados por cuerpo, los
+momentos del Laplaciano, la curvatura métrica del 1-esqueleto y la rigidez del
+marco de barras.
+
+**Betti bigraduados y dependencia del cuerpo (`H_UNI_58`).** Sobre los seis
+testigos de `testigos_hodge()` se calculan los Betti bigraduados de Hochster en
+`Q`, `F_2` y `F_3`. Con `D = dim K + 1` se certifica la identidad de Hilbert
+grado a grado, la cota de Auslander–Buchsbaum `prof = n − pdim ≤ D` y la Euler
+graduada `Σ_i (−1)^i β_{i,*} = 1` si `D = n` y `0` en otro caso. Ser
+Cohen–Macaulay equivale a `prof = D`.
+
+```
+testigo      n  dim  Krull  pdim (Q,F_2,F_3)  prof (Q,F_2,F_3)  CM (Q,F_2,F_3)  Σβ
+C_3          3  1    2      1,1,1             2,2,2             sí,sí,sí        2
+∂Δ³          4  2    3      1,1,1             3,3,3             sí,sí,sí        2
+C_3 * C_3    6  3    4      2,2,2             4,4,4             sí,sí,sí        4
+RP²          6  2    3      3,4,3             3,2,3             sí,no,sí        32,34,32
+T²           7  2    3      5,5,5             2,2,2             no,no,no        130
+Δ³           4  3    4      0,0,0             4,4,4             sí,sí,sí        1
+```
+
+El único salto modular está en `RP²`: en `F_2` aparecen
+`β_{3,6} = β_{4,6} = 1`, `pdim` sube a `4`, la profundidad baja a `2` y el
+complejo deja de ser Cohen–Macaulay. El toro no es Cohen–Macaulay en ningún
+cuerpo. Los vectores `h` son `[1,1,1]`, `[1,1,1,1]`, `[1,2,3,2,1]`,
+`[1,3,6,0]`, `[1,4,10,−1]` y `[1,0,0,0,0]` en el orden de la tabla.
+
+**Calor exacto y McKean–Singer (`H_UNI_59`).** Con el Laplaciano no normalizado
+`L_k = L_k^- + L_k^+`, donde `L_k^- = d_k^T d_k` y `L_k^+ = d_{k+1} d_{k+1}^T`,
+se comprueba `L_k^- L_k^+ = 0`, la aditividad de los momentos
+`M_m(k) = Tr(L_k^m) = Tr((L_k^-)^m) + Tr((L_k^+)^m)` para `m = 1,2,3`, la traza
+cerrada `M_1(k) = (k+2) f_{k+1} + [k ≥ 1](k+1) f_k`, la cancelación de
+McKean–Singer `Σ_k (−1)^k M_m(k) = 0` y la euleridad de Hodge
+`Σ_k (−1)^k dim ker L_k = χ`.
+
+```
+testigo      M_1 por grado (total; bajo, alto)              Green Tr((I+L_k)^{-1})
+C_3          (6;0,6) (6;6,0)                                3/2, 3/2
+∂Δ³          (12;0,12) (24;12,12) (12;12,0)                 8/5, 6/5, 8/5
+C_3 * C_3    (30;0,30) (84;30,54) (90;54,36) (36;36,0)      12/7, 33/14, 45/14, 18/7
+RP²          (30;0,30) (60;30,30) (30;30,0)                 12/7, 300/77, 35/11
+T²           (42;0,42) (84;42,42) (42;42,0)                 7/4, 177/28, 32/7
+Δ³           (12;0,12) (24;12,12) (16;12,4) (4;4,0)         8/5, 6/5, 4/5, 1/5
+```
+
+La traza de Green se obtiene por Faddeev–LeVerrier, se contrasta con
+`det(I + L_k)` calculado por eliminación entera y, en los grados con
+`f_k ≤ 4`, con la inversa directa.
+
+**Ollivier–Ricci primal–dual (`H_UNI_60`).** Para cada arista se resuelve el
+transporte óptimo `W_1` con dos certificados independientes: el dual
+`max Σ φ_i (m_u − m_v)_i` sobre potenciales `1`-Lipschitz
+(Kantorovich–Rubinstein) y un plan primal sobre los pares tensos
+`d(i,j) = φ_i − φ_j`. Se exige `dual = coste` y `caudal = masa`, no solo la
+igualdad de valores. Con `α = 0` y `α = 1/2` se contrasta la ley de
+Lichnerowicz discreta `λ_1(L_0, D) ≥ κ_min` mediante el test exacto de
+semidefinición positiva de `L_0 − κ D` en `1^⊥`.
+
+```
+testigo      aristas  κ (α=0)  κ (α=1/2)
+C_3          3        1/2      3/4
+∂Δ³          6        2/3      2/3
+C_3 * C_3    15       4/5      3/5
+RP²          15       4/5      3/5
+T²           21       5/6      7/12
+Δ³           6        2/3      2/3
+```
+
+Familias para `3 ≤ n ≤ 8`: `κ(C_3) = 1/2`, `κ(C_n) = 0` para `n ≥ 4` y
+`κ(Δ^{n−1}) = (n−2)/(n−1)`.
+
+**Rigidez de Cauchy–Dehn–Gluck (`H_UNI_61`).** Con la realización genérica
+`t ↦ (t, t², t³)` se construye la matriz de rigidez `R(p)` de tamaño `|E| × 3|V|`
+y se calculan `dof_flex = (3V − 6) − rk R` y
+`autotension = |E| − rk R`, con un testigo entero primitivo en el núcleo de
+`R^T`.
+
+```
+marco        V   E   rk R  3V−6  dof_flex  autotensión
+∂Δ³          4   6   6     6     0         0
+octaedro     6   12  12    12    0         0
+icosaedro    12  30  30    30    0         0
+T²           7   21  15    15    0         6
+C_n (4≤n≤8)  n   n   n     3n−6  2n−6      0
+```
+
+Las tres esferas trianguladas son isostáticas; el toro de `7` vértices tiene
+`6` autotensiones; los ciclos conservan `2n − 6` grados de libertad de flexión.
+
+El bloque aditivo `betti_graduados_calor_ollivier_y_rigidez` no altera ninguna
+clave anterior y su cierre `H_UNI_62` comprueba conjuntos de testigos, ausencia
+de `float` y de rutas absolutas, y la verdad de las cuatro leyes anteriores.
+Límites: los Betti se certifican por la fórmula de Hochster, no construyendo la
+resolución libre minimal; los momentos se limitan a `m = 1,2,3` y la traza de
+Green usa `(I + L_k)`, no el seudoinverso armónico; Ollivier–Ricci solo ve el
+1-esqueleto, de modo que `C_3 * C_3` y `RP²` comparten la misma curvatura; y la
+rigidez se afirma sobre la realización genérica, no sobre todas las
+realizaciones.
+
+---
+
+## 16. Hipótesis del puente
 
 - **H_UNI_1 (misma familia):** las seis lentes se calculan sobre la misma matriz
   de incidencia y el mismo vector de holonomía.
@@ -964,13 +1072,14 @@ en `persistencia_consistencia["leyes"]`, `H_UNI_17`–`H_UNI_20` en
 `hochster_morse_complejo_y_ls["leyes"]`, `H_UNI_41`–`H_UNI_44` en
 `auslander_terai_uct_y_colapso["leyes"]`, `H_UNI_45`–`H_UNI_48` en
 `beh_gorenstein_y_hodge_combinatorio["leyes"]`, `H_UNI_49`–`H_UNI_52` en
-`kirchhoff_froberg_y_macaulay["leyes"]` y `H_UNI_53`–`H_UNI_57` en
-`hodge_forman_reisner["leyes"]`, comprobadas tanto en el verificador como
-en el autónomo.
+`kirchhoff_froberg_y_macaulay["leyes"]`, `H_UNI_53`–`H_UNI_57` en
+`hodge_forman_reisner["leyes"]` y `H_UNI_58`–`H_UNI_62` en
+`betti_graduados_calor_ollivier_y_rigidez["leyes"]`, comprobadas tanto en el
+verificador como en el autónomo.
 
 ---
 
-## 16. Grados de libertad
+## 17. Grados de libertad
 
 El sistema tiene `k` variables `x_i` y `k` restricciones. Para `C_3` el sistema es
 cuadrado con `det A = 2`, sin grados de libertad racionales: la solución es única
@@ -983,7 +1092,7 @@ reaparece como clase topológica esencial de `K` (`dof_algebraico + dof_topologi
 
 ---
 
-## 17. Uso
+## 18. Uso
 
 ```bash
 # Pruebas
@@ -1009,7 +1118,7 @@ Dos emisiones consecutivas son **byte a byte idénticas** (`cmp` RC 0).
 
 ---
 
-## 18. Estructura
+## 19. Estructura
 
 ```
 puente.py                          lanzador de la CLI
@@ -1035,10 +1144,11 @@ src/puente_unificado/
   beh_hodge.py        Betti BEH, Dehn-Sommerville y Laplaciano H_UNI_45-48
   kirchhoff_froberg.py  caracteristico, Kirchhoff-Cheeger, Froberg y Macaulay H_UNI_49-52
   hodge_forman_reisner.py  proyectores de Hodge, Forman-Ricci, Reisner y Eagon-Reiner H_UNI_53-57
+  betti_calor_ollivier_rigidez.py  Betti graduados, calor, Ollivier-Ricci y rigidez H_UNI_58-62
   recibo.py           construcción y esquema del recibo
   verificador.py      verificación estructural y por recomputo
   cli.py              códigos de salida
-tests/                1212 pruebas exactas
+tests/                1274 pruebas exactas
 TEORIA_UNIFICADA.md   desarrollo matemático
 ```
 

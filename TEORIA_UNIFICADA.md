@@ -1990,7 +1990,170 @@ Hochster, no en una resolución libre construida.
 
 ---
 
-## 20. Determinismo y verificabilidad
+## 20. Betti graduados, calor, Ollivier–Ricci y rigidez (`v0.15.0`)
+
+Esta sección cuantifica la geometría de `v0.14.0`. Los mismos seis testigos
+propios, más la bola `Δ³`, se someten a cuatro lecturas numéricas exactas: los
+Betti bigraduados por cuerpo, los momentos del Laplaciano, la curvatura de
+Ollivier–Ricci del 1-esqueleto y la rigidez infinitesimal de un marco de barras.
+
+### 20.1 Teorema 20.1 (Betti bigraduados, Hilbert y Auslander–Buchsbaum)
+
+Sea `K` un complejo simplicial sobre `n` vértices, `I_K ⊂ Q[x_1,…,x_n]` su ideal
+de Stanley–Reisner y `D = dim K + 1`. Para cada cuerpo `K ∈ {Q, F_2, F_3}` la
+fórmula de Hochster da
+
+```
+β_{i,j}(K; K) = dim_K T̃or_i^{K[x]}(K[x]/I_K, K)_j
+              = Σ_{S ⊆ [n]} dim_K H̃_{j-i-1}(K[S]; K).
+```
+
+El módulo bigraduado satisface la identidad de Hilbert grado a grado
+
+```
+Σ_{i,j} (−1)^i β_{i,j} t^j = (1 − t)^D · H_{K}(t),
+```
+
+la cota de Auslander–Buchsbaum `prof K[x]/I_K = n − pdim ≤ D`, y la Euler
+graduada `Σ_i (−1)^i β_{i,*} = 1` si `D = n` y `0` en otro caso. Además `K` es
+Cohen–Macaulay sobre `K` si y solo si `prof = D`.
+
+Verificación (`pdim` y `prof` en el orden `Q, F_2, F_3`):
+
+```
+testigo      n  dim  D  pdim        prof        CM            Σβ
+C_3          3  1    2  1,1,1       2,2,2       sí,sí,sí      2
+∂Δ³          4  2    3  1,1,1       3,3,3       sí,sí,sí      2
+C_3 * C_3    6  3    4  2,2,2       4,4,4       sí,sí,sí      4
+RP²          6  2    3  3,4,3       3,2,3       sí,no,sí      32,34,32
+T²           7  2    3  5,5,5       2,2,2       no,no,no      130
+Δ³           4  3    4  0,0,0       4,4,4       sí,sí,sí      1
+```
+
+`RP²` es el único testigo cuyo `pdim` depende del cuerpo: sobre `F_2` aparecen
+`β_{3,6} = β_{4,6} = 1`, la profundidad cae de `3` a `2` y el complejo deja de
+ser Cohen–Macaulay. El toro falla en los tres cuerpos con `prof = 2 < 3`.
+
+### 20.2 Teorema 20.2 (calor exacto, McKean–Singer y traza de Green)
+
+Con `L_k = L_k^- + L_k^+`, `L_k^- = d_k^T d_k` y `L_k^+ = d_{k+1} d_{k+1}^T`,
+se cumple `L_k^- L_k^+ = 0` y, para `m = 1,2,3`,
+
+```
+M_m(k) = Tr(L_k^m) = Tr((L_k^-)^m) + Tr((L_k^+)^m),
+M_1(k) = (k+2) f_{k+1} + [k ≥ 1] (k+1) f_k,
+Σ_k (−1)^k M_m(k) = 0,                     (McKean–Singer)
+Σ_k (−1)^k dim ker L_k = χ(K).             (euleridad de Hodge)
+```
+
+La traza de Green `G_k = Tr((I + L_k)^{-1})` se calcula por Faddeev–LeVerrier:
+
+```
+G_k = (−1)^{f_k−1} c_{f_k−1} / det(I + L_k),
+```
+
+donde `c_j` son los coeficientes del polinomio característico de `I + L_k`. Se
+contrasta con el determinante entero de `I + L_k` y, cuando `f_k ≤ 4`, con la
+inversa racional directa.
+
+Verificación (momentos `M_1` por grado y traza de Green):
+
+```
+testigo      M_1 (total; bajo, alto)                        G_k
+C_3          (6;0,6) (6;6,0)                                3/2, 3/2
+∂Δ³          (12;0,12) (24;12,12) (12;12,0)                 8/5, 6/5, 8/5
+C_3 * C_3    (30;0,30) (84;30,54) (90;54,36) (36;36,0)      12/7, 33/14, 45/14, 18/7
+RP²          (30;0,30) (60;30,30) (30;30,0)                 12/7, 300/77, 35/11
+T²           (42;0,42) (84;42,42) (42;42,0)                 7/4, 177/28, 32/7
+Δ³           (12;0,12) (24;12,12) (16;12,4) (4;4,0)         8/5, 6/5, 4/5, 1/5
+```
+
+Los momentos superiores `M_2` y `M_3` se certifican del mismo modo; por ejemplo,
+en `C_3 * C_3` el grado `1` da `M_2 = (486; 180, 306)` y
+`M_3 = (2862; 1080, 1782)`.
+
+### 20.3 Teorema 20.3 (Ollivier–Ricci primal–dual y Lichnerowicz)
+
+Para una arista `(u,v)` del 1-esqueleto y `α ∈ [0,1]`, sea
+`m_x = α δ_x + (1−α) · unif(N(x))`. La curvatura de Ollivier–Ricci es
+
+```
+κ_α(u,v) = 1 − W_1(m_u, m_v) / d(u,v),
+```
+
+y `W_1` se resuelve como el programa lineal de transporte
+
+```
+W_1(m_u,m_v) = max { Σ_i φ_i (m_u − m_v)_i : φ_i − φ_j ≤ d(i,j) }.
+```
+
+Se certifican dos objetos independientes: el potencial dual `φ` y un plan primal
+`π` soportado en los pares tensos `d(i,j) = φ_i − φ_j`. La verificación exige
+`dual = coste` **y** `caudal = masa`, no solo la igualdad de valores. La ley de
+Lichnerowicz discreta se comprueba mediante el test exacto de semidefinición
+positiva de `L_0 − κ D` sobre `1^⊥`, equivalente a `λ_1(L_0,D) ≥ κ_min`.
+
+Verificación:
+
+```
+testigo      aristas  κ (α=0)  κ (α=1/2)
+C_3          3        1/2      3/4
+∂Δ³          6        2/3      2/3
+C_3 * C_3    15       4/5      3/5
+RP²          15       4/5      3/5
+T²           21       5/6      7/12
+Δ³           6        2/3      2/3
+```
+
+Como la curvatura solo ve el 1-esqueleto, `C_3 * C_3` y `RP²` comparten `K_6` y
+por tanto la misma `κ`. Para las familias, `κ(C_3) = 1/2`, `κ(C_n) = 0` si
+`n ≥ 4`, y `κ(Δ^{n−1}) = (n−2)/(n−1)`.
+
+### 20.4 Teorema 20.4 (rigidez de Cauchy–Dehn–Gluck y cierre aditivo)
+
+Sea `p : V → R³` la realización genérica `t ↦ (t,t²,t³)` y `R(p)` la matriz de
+rigidez de tamaño `|E| × 3|V|`, cuyas filas son `p_u − p_v` en los bloques `u` y
+`v`. Entonces
+
+```
+dof_flex = (3|V| − 6) − rk R,       autotensión = |E| − rk R.
+```
+
+Un marco es isostático si `|E| = 3|V| − 6` y `rk R = 3|V| − 6`. Se construye
+además una base entera primitiva del núcleo de `R^T`, cuyo tamaño coincide con la
+autotensión.
+
+Verificación:
+
+```
+marco        V   E   rk R  3V−6  dof_flex  autotensión
+∂Δ³          4   6   6     6     0         0
+octaedro     6   12  12    12    0         0
+icosaedro    12  30  30    30    0         0
+T²           7   21  15    15    0         6
+C_n (4≤n≤8)  n   n   n     3n−6  2n−6      0
+```
+
+Las tres esferas trianguladas son isostáticas, como predice
+Cauchy–Dehn–Gluck; el toro minimal tiene `6` autotensiones; los ciclos conservan
+`2n − 6` grados de libertad de flexión y ninguna autotensión.
+
+El cierre `H_UNI_62` certifica que el bloque
+`betti_graduados_calor_ollivier_y_rigidez` solo añade claves al recibo, que sus
+secciones cubren los testigos declarados, que no contiene `float` ni rutas
+absolutas y que las cuatro leyes anteriores se cumplen.
+
+Límites: los Betti se certifican por la fórmula de Hochster, no construyendo la
+resolución libre minimal; los momentos se limitan a `m = 1,2,3` y la traza de
+Green usa `(I + L_k)`, no el seudoinverso armónico; Ollivier–Ricci solo ve el
+1-esqueleto y no distingue complejos con el mismo grafo; y la rigidez se afirma
+sobre la realización genérica, no sobre todas las realizaciones.
+
+---
+
+## 21. Determinismo y verificabilidad
+
+
 
 El recibo se serializa con JSON canónico (claves ordenadas, sin espacios, ASCII),
 se sella con SHA-256 sobre el cuerpo sin el campo `sha256`, y se verifica en dos
@@ -2008,7 +2171,7 @@ solo la biblioteca estándar.
 
 ---
 
-## 21. Resumen de magnitudes exactas
+## 22. Resumen de magnitudes exactas
 
 ```
 C_3:  det A = 2,  SNF (1,1,2),  torsión Z/2,  Δ = 1,
