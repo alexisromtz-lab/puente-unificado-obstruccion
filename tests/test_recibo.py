@@ -144,6 +144,7 @@ class PruebasRecibo(unittest.TestCase):
              "kirchhoff_froberg_y_macaulay",
              "hodge_forman_reisner",
              "betti_graduados_calor_ollivier_y_rigidez",
+             "nucleo_fraccionario_obstruccion",
              "consistencia", "sha256"},
         )
         c3 = self.recibo["instancias"]["ciclo_3_frustrado"]["lentes"][
@@ -151,8 +152,8 @@ class PruebasRecibo(unittest.TestCase):
         self.assertEqual(c3["delta_global"], 1)
         self.assertEqual(c3["invariantes_smith"], [1, 1, 2])
 
-    def test_version_quince(self):
-        self.assertEqual(self.recibo["version"], "0.15.0")
+    def test_version_dieciseis(self):
+        self.assertEqual(self.recibo["version"], "0.16.0")
 
     def test_bloque_torre_presente(self):
         torre = self.recibo["torre_obstruccion"]

@@ -66,7 +66,7 @@ class Base(unittest.TestCase):
 
 class PruebasUtilidades(Base):
     def test_version(self):
-        self.assertEqual(__version__, "0.15.0")
+        self.assertEqual(__version__, "0.16.0")
 
     def test_bits(self):
         self.assertEqual(ce._bits(0), 0)
@@ -569,7 +569,7 @@ class PruebasBloque(Base):
         recibo = construir_recibo()
         self.assertIn("cohomologia_uct_y_h_algebra", recibo)
         self.assertTrue(recibo["cohomologia_uct_y_h_algebra"]["todas"])
-        self.assertEqual(recibo["version"], "0.15.0")
+        self.assertEqual(recibo["version"], "0.16.0")
 
 
 if __name__ == "__main__":

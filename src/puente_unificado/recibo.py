@@ -8,7 +8,7 @@ Estructura::
 
     {
       "esquema": "RECIBO_UNIFICADO_CORPUS",
-      "version": "0.15.0",
+      "version": "0.16.0",
       "sistema": {...},
       "instancias": {
          "ciclo_3_frustrado": {"lentes": {...}, "obstruccion": true},
@@ -122,6 +122,10 @@ desigualdad de Auslander-Buchsbaum, los momentos exactos del Laplaciano con la
 cancelacion de McKean-Singer y la traza de Green, la curvatura de
 Ollivier-Ricci primal-dual con la desigualdad de Lichnerowicz y la rigidez
 infinitesimal de Cauchy-Dehn-Gluck con sus autotensiones ``H_UNI_58``-``H_UNI_62``.
+El bloque ``nucleo_fraccionario_obstruccion`` (v0.16.0) anade el juego
+canonico de inconsistencia determinado por el complejo, la identidad
+``eps* = 1 - 1/tau*``, los certificados primal-dual exactos ``(x, Z)``, el
+criterio de veto y la monotonia de la reparacion ``H_UNI_63``-``H_UNI_67``.
 """
 
 from . import __version__
@@ -139,6 +143,7 @@ from . import (
     juegos_kkt,
     kirchhoff_froberg,
     morse_reisner,
+    nucleo_fraccionario_obstruccion,
     orden_superior,
     persistencia,
     torsion,
@@ -432,6 +437,9 @@ def construir_recibo():
         "betti_graduados_calor_ollivier_y_rigidez":
             betti_calor_ollivier_rigidez
             .construir_betti_calor_ollivier_rigidez(),
+        "nucleo_fraccionario_obstruccion":
+            nucleo_fraccionario_obstruccion
+            .construir_nucleo_fraccionario_obstruccion(),
     }
     cuerpo["consistencia"] = _consistencia(instancias)
     return sellar(cuerpo)

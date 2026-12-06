@@ -553,8 +553,8 @@ class PruebasIntegracion(unittest.TestCase):
         cls.recibo = rc.construir_recibo()
 
     def test_version(self):
-        self.assertEqual(__version__, "0.15.0")
-        self.assertEqual(self.recibo["version"], "0.15.0")
+        self.assertEqual(__version__, "0.16.0")
+        self.assertEqual(self.recibo["version"], "0.16.0")
 
     def test_recibo_contiene_bloque(self):
         self.assertIn("hochster_morse_complejo_y_ls", self.recibo)

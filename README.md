@@ -1,6 +1,6 @@
 # Puente Unificado de Obstrucciones de Frontera
 
-**v0.15.0** — una misma obstrucción de frontera, vista por seis lentes exactas,
+**v0.16.0** — una misma obstrucción de frontera, vista por seis lentes exactas,
 con sus correcciones de orden superior (copa, Massey y Möbius ternario), su
 geometría (el complejo de consistencia y la torre de la obstrucción), su
 **progresión** (la persistencia exacta de la filtración por tamaño de coalición),
@@ -30,7 +30,9 @@ cascarabilidad explícita y la dualidad de Eagon–Reiner, y su **radiografía
 numérica**: los Betti bigraduados por cuerpo, los momentos exactos del
 Laplaciano con McKean–Singer y la traza de Green, la curvatura de Ollivier–Ricci
 primal–dual con Lichnerowicz y la rigidez de Cauchy–Dehn–Gluck con
-autotensiones.
+autotensiones, y su **lente cooperativa**: el juego canónico de inconsistencia,
+el núcleo fraccionario con la identidad `ε* = 1 − 1/τ*` y certificados
+primal–dual exactos que se comprueban sin resolver ningún LP.
 
 Este repositorio es una *piedra de Rosetta ejecutable*: no afirma que seis teorías
 "se parezcan", sino que **calcula** un único sistema acoplado canónico y demuestra,
@@ -41,7 +43,7 @@ proyecciones del mismo hecho algebraico.
 - Cero `float`, cero red, cero reloj, cero dependencias externas.
 - Un recibo determinista `RECIBO_UNIFICADO_CORPUS.json` con sello SHA-256
   autorreferente y verificador autónomo independiente.
-- 1274 pruebas, `--self-test` con 493 comprobaciones, verificador autónomo con 809.
+- 1311 pruebas, `--self-test` con 539 comprobaciones, verificador autónomo con 841.
 
 ---
 
@@ -975,7 +977,56 @@ realizaciones.
 
 ---
 
-## 16. Hipótesis del puente
+## 16. Núcleo fraccionario de obstrucción (`v0.16.0`)
+
+`v0.15.0` midió el complejo con Laplacianos y geometría; `v0.16.0` lo lee como un
+juego cooperativo. La lente 4 histórica usaba pesos y cuota externos `(2,2,1;3)`;
+aquí el juego queda determinado por el propio `K`:
+
+`v_K(S) = 1 ⇔ S ∉ K`, con `v_K(∅) = 0` y `v_K(N) = 1` para `K` propio.
+
+**Identidad núcleo–transversal (`H_UNI_63`).** Sea `M(K)` el hipergrafo de caras
+minimales no faciales y `τ*(K)` su número transversal fraccionario. Entonces
+`ε*(K) = 1 − 1/τ*(K)`: el least core mide cuán repartida está la inconsistencia
+entre sus coaliciones minimales.
+
+**Certificado primal–dual (`H_UNI_64`).** Cada testigo emite `x ∈ Qⁿ≥0` con
+`Σx = 1` y `t = min_M x(M)`, y `Z ∈ Q^{|M|}` con cargas `Σ_{M∋i} Z_M ≤ 1` y
+`ΣZ = τ*`. La igualdad `t·ΣZ = 1` certifica optimalidad exacta **sin solver**:
+`t = 1/τ*` y `ε* = 1 − t`. El verificador autónomo solo comprueba desigualdades
+racionales, de modo que no incorpora ningún programa lineal.
+
+```
+testigo                n  |M(K)|  τ*    ε*    veto
+ciclo_3_frustrado      3    1    1     0     3 vértices
+esfera_2               4    1    1     0     4 vértices
+hipergrafo_ternario    4    1    1     0     4 vértices
+c3_join_c3             6    2    2    1/2   —
+dos_triangulos (S³)    6    2    2    1/2   —
+rp2                    6   10    2    1/2   —
+toro_7                 7   21   7/3   4/7   —
+```
+
+**Veto y conos (`H_UNI_65`).** `ε* = 0 ⇔ τ* = 1 ⇔ ∩_{M∈M(K)} M ≠ ∅ ⇔` existe
+un jugador `i` con `N∖{i} ∈ K` (el complejo es un cono sobre `i`). La obstrucción
+uniforme `∂Δ^{n−1}` cae en este caso: su único minimal es `N`, luego `ε* = 0`.
+
+**Reparación (`H_UNI_66`).** Añadir una cara minimal no facial nunca aumenta
+`τ*` ni `ε*`. En `S³ = ∂Δ² * ∂Δ²` hay dos minimales disjuntos: `ε* = 1/2`;
+reparar una cara da `ε* = 2/5` y sube el `dof` topológico de `1` a `2`. En `C_3`
+el juego canónico da `ε* = 0`, mientras que el juego de capacidad externo da
+`1/3`: **no son el mismo juego** y el `1/3` no es una propiedad de `K`.
+
+**Cierre (`H_UNI_67`).** El bloque `nucleo_fraccionario_obstruccion` es aditivo,
+determinista, sin `float` ni rutas absolutas. Barrido exhaustivo: `7767`
+complejos propios con `n ≤ 5`, `0` fallos; `486` reparaciones con `n ≤ 4`, `0`
+aumentos de `ε*`. Límites: el recibo certifica siete testigos y los esqueletos;
+el barrido exhaustivo vive en las pruebas; la optimalidad se certifica por
+`(x,Z)`, no por una base de simplex concreta.
+
+---
+
+## 17. Hipótesis del puente
 
 - **H_UNI_1 (misma familia):** las seis lentes se calculan sobre la misma matriz
   de incidencia y el mismo vector de holonomía.
@@ -1079,7 +1130,7 @@ verificador como en el autónomo.
 
 ---
 
-## 17. Grados de libertad
+## 18. Grados de libertad
 
 El sistema tiene `k` variables `x_i` y `k` restricciones. Para `C_3` el sistema es
 cuadrado con `det A = 2`, sin grados de libertad racionales: la solución es única
@@ -1092,7 +1143,7 @@ reaparece como clase topológica esencial de `K` (`dof_algebraico + dof_topologi
 
 ---
 
-## 18. Uso
+## 19. Uso
 
 ```bash
 # Pruebas
@@ -1118,7 +1169,7 @@ Dos emisiones consecutivas son **byte a byte idénticas** (`cmp` RC 0).
 
 ---
 
-## 19. Estructura
+## 20. Estructura
 
 ```
 puente.py                          lanzador de la CLI
@@ -1145,10 +1196,11 @@ src/puente_unificado/
   kirchhoff_froberg.py  caracteristico, Kirchhoff-Cheeger, Froberg y Macaulay H_UNI_49-52
   hodge_forman_reisner.py  proyectores de Hodge, Forman-Ricci, Reisner y Eagon-Reiner H_UNI_53-57
   betti_calor_ollivier_rigidez.py  Betti graduados, calor, Ollivier-Ricci y rigidez H_UNI_58-62
+  nucleo_fraccionario_obstruccion.py  juego canonico, nucleo y certificados H_UNI_63-67
   recibo.py           construcción y esquema del recibo
   verificador.py      verificación estructural y por recomputo
   cli.py              códigos de salida
-tests/                1274 pruebas exactas
+tests/                1311 pruebas exactas
 TEORIA_UNIFICADA.md   desarrollo matemático
 ```
 

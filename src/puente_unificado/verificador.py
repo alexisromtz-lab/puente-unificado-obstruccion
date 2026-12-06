@@ -2245,6 +2245,230 @@ def _estructura_hochster(bloque):
     return comprobaciones
 
 
+# (vertices, tau, eps, numero de jugadores veto)
+_NUC_TESTIGOS = {
+    "ciclo_3_frustrado": (3, "1", "0", 3),
+    "esfera_2": (4, "1", "0", 4),
+    "hipergrafo_ternario": (4, "1", "0", 4),
+    "c3_join_c3": (6, "2", "1/2", 0),
+    "dos_triangulos": (6, "2", "1/2", 0),
+    "rp2": (6, "2", "1/2", 0),
+    "toro_7": (7, "7/3", "4/7", 0),
+}
+
+_NUC_CASOS = {
+    "ciclo_3_frustrado": 0,
+    "esfera_2": 0,
+    "hipergrafo_ternario": 0,
+    "c3_join_c3": 2,
+    "dos_triangulos": 2,
+    "rp2": 10,
+    "toro_7": 21,
+}
+
+
+def _nu_caras(n, facetas):
+    caras = {0}
+    for F in facetas:
+        S = F
+        while True:
+            caras.add(S)
+            if S == 0:
+                break
+            S = (S - 1) & F
+    return caras
+
+
+def _nu_minimales(n, caras):
+    minimales = []
+    for S in range(1, 1 << n):
+        if S in caras:
+            continue
+        if all((S & ~(1 << v)) in caras
+               for v in range(n) if (S >> v) & 1):
+            minimales.append(S)
+    return sorted(minimales)
+
+
+def _nu_certificado(datos):
+    """Comprueba el par primal-dual exacto sin resolver ningun LP."""
+    try:
+        n = int(datos["vertices"])
+        facetas = sorted(int(F) for F in datos["facetas"])
+        caras = _nu_caras(n, facetas)
+        minimales = _nu_minimales(n, caras)
+        x = [Fraction(str(v)) for v in datos["x"]]
+        z = {int(k): Fraction(str(v)) for k, v in datos["z"].items()}
+        tau = Fraction(str(datos["tau"]))
+        eps = Fraction(str(datos["eps"]))
+        t = min(sum(x[i] for i in range(n) if (M >> i) & 1)
+                for M in minimales)
+        cargas = [sum(z.get(M, Fraction(0)) for M in minimales
+                      if (M >> i) & 1) for i in range(n)]
+        veto = [i for i in range(n) if ((1 << n) - 1) ^ (1 << i) in caras]
+        return bool(
+            len(x) == n
+            and all(v >= 0 for v in x)
+            and sum(x, Fraction(0)) == 1
+            and sorted(z) == minimales
+            and all(v >= 0 for v in z.values())
+            and sum(z.values(), Fraction(0)) == tau
+            and all(c <= 1 for c in cargas)
+            and t > 0
+            and t * tau == 1
+            and eps == 1 - Fraction(1, 1) / tau
+            and Fraction(str(datos["eps_formula"])) == eps
+            and Fraction(str(datos["min_exceso"])) == t
+            and Fraction(str(datos["suma_z"])) == tau
+            and Fraction(str(datos["producto"])) == 1
+            and datos.get("tau") == datos.get("tau_dual")
+            and datos.get("tau_ok") is True
+            and datos.get("primal_ok") is True
+            and datos.get("dual_ok") is True
+            and datos.get("dualidad_ok") is True
+            and datos.get("eps_ok") is True
+            and datos.get("jugadores_veto") == veto
+            and ((eps == 0) == (tau == 1))
+            and ((tau == 1) == (bool(veto)))
+            and datos.get("veto_ok") is True
+            and datos.get("caras") == len(caras)
+            and datos.get("minimales_no_caras") == minimales
+            and datos.get("se_cumple") is True
+        )
+    except (KeyError, TypeError, ValueError, ZeroDivisionError):
+        return False
+
+
+def _estructura_nucleo(bloque):
+    """Comprueba ``nucleo_fraccionario_obstruccion`` (v0.16.0)."""
+    if not isinstance(bloque, dict):
+        return [_comprobacion("nucleo_presente", False, None)]
+    comprobaciones = [_comprobacion("nucleo_presente", True)]
+    comprobaciones.append(_comprobacion(
+        "nucleo_claves",
+        set(bloque) == {"testigos", "esqueletos", "contraste_c3",
+                        "reparaciones", "auditoria_exhaustiva", "leyes",
+                        "todas", "limites", "lectura"},
+        sorted(bloque)))
+
+    testigos = bloque.get("testigos", {})
+    comprobaciones.append(_comprobacion(
+        "nucleo_testigos",
+        set(testigos) == set(_NUC_TESTIGOS), sorted(testigos)))
+    for nombre in sorted(_NUC_TESTIGOS):
+        n, tau, eps, veto = _NUC_TESTIGOS[nombre]
+        datos = testigos.get(nombre, {})
+        comprobaciones.append(_comprobacion(
+            "%s: nucleo_testigo" % nombre,
+            datos.get("vertices") == n
+            and datos.get("tau") == tau
+            and datos.get("eps") == eps
+            and len(datos.get("jugadores_veto", [])) == veto
+            and _nu_certificado(datos)))
+
+    esqueletos = bloque.get("esqueletos", [])
+    ok_esq = len(esqueletos) == 27
+    vistos = set()
+    for e in esqueletos:
+        try:
+            n, k = int(e["n"]), int(e["k"])
+        except (KeyError, TypeError, ValueError):
+            ok_esq = False
+            continue
+        vistos.add((n, k))
+        tau = Fraction(n, k + 2)
+        eps = Fraction(1) - Fraction(k + 2, n)
+        ok_esq = ok_esq and bool(
+            e.get("tau") == str(tau)
+            and e.get("eps") == str(eps)
+            and e.get("predicho") == str(eps)
+            and e.get("se_cumple") is True
+        )
+    ok_esq = ok_esq and vistos == {
+        (n, k) for n in range(3, 9) for k in range(0, n - 1)}
+    comprobaciones.append(_comprobacion("nucleo_esqueletos", ok_esq))
+
+    contraste = bloque.get("contraste_c3", {})
+    comprobaciones.append(_comprobacion(
+        "nucleo_contraste_c3",
+        contraste.get("eps_juego_capacidad") == "1/3"
+        and contraste.get("eps_juego_canonico") == "0"
+        and contraste.get("tau_juego_canonico") == "1"
+        and contraste.get("coinciden") is False
+        and contraste.get("se_cumple") is True))
+
+    reparaciones = bloque.get("reparaciones", {})
+    comprobaciones.append(_comprobacion(
+        "nucleo_reparaciones_claves",
+        set(reparaciones) == set(_NUC_TESTIGOS)))
+    ok_rep = True
+    for nombre in sorted(_NUC_TESTIGOS):
+        rep = reparaciones.get(nombre, {})
+        casos = rep.get("casos", [])
+        antes = testigos.get(nombre, {})
+        ok = (len(casos) == _NUC_CASOS[nombre]
+              and rep.get("se_cumple") is True)
+        for caso in casos:
+            despues = caso.get("despues", {})
+            try:
+                esperadas = sorted(set(antes.get("facetas", []))
+                                   | {int(caso["anadida"])})
+                ok = ok and bool(
+                    caso.get("monotono") is True
+                    and Fraction(str(caso["eps_despues"]))
+                    <= Fraction(str(caso["eps_antes"]))
+                    and Fraction(str(caso["tau_despues"]))
+                    <= Fraction(str(caso["tau_antes"]))
+                    and despues.get("facetas") == esperadas
+                    and _nu_certificado(despues)
+                )
+            except (KeyError, TypeError, ValueError):
+                ok = False
+        comprobaciones.append(_comprobacion(
+            "%s: nucleo_reparaciones" % nombre, ok))
+        ok_rep = ok_rep and ok
+    comprobaciones.append(_comprobacion("nucleo_reparaciones", ok_rep))
+
+    auditoria = bloque.get("auditoria_exhaustiva", {})
+    filas = auditoria.get("por_n", [])
+    esperado = [(2, 5, 4, 0), (3, 19, 18, 0), (4, 167, 166, 0)]
+    comprobaciones.append(_comprobacion(
+        "nucleo_auditoria",
+        [(f.get("n"), f.get("complejos"), f.get("propios"),
+          f.get("fallos")) for f in filas] == esperado
+        and auditoria.get("propios") == 188
+        and auditoria.get("se_cumple") is True))
+
+    leyes = bloque.get("leyes", {})
+    nombres = ("H_UNI_63", "H_UNI_64", "H_UNI_65", "H_UNI_66",
+               "H_UNI_67")
+    comprobaciones.append(_comprobacion(
+        "nucleo_leyes_claves",
+        set(leyes) == set(nombres) | {"todas"}, sorted(leyes)))
+    for nombre in nombres:
+        ley = leyes.get(nombre, {})
+        comprobaciones.append(_comprobacion(
+            "%s: nucleo_se_cumple" % nombre,
+            ley.get("se_cumple") is True and ley.get("nombre") == nombre))
+    cierre = leyes.get("H_UNI_67", {})
+    comprobaciones.append(_comprobacion(
+        "nucleo_cierre",
+        cierre.get("sin_float") is True
+        and cierre.get("sin_rutas_absolutas") is True
+        and cierre.get("corpus_ok") is True
+        and cierre.get("leyes_ok") is True))
+    comprobaciones.append(_comprobacion(
+        "nucleo_leyes_todas", leyes.get("todas") is True))
+    comprobaciones.append(_comprobacion(
+        "nucleo_limites",
+        isinstance(bloque.get("limites"), dict)
+        and len(bloque.get("limites", {})) == 4,
+        sorted(bloque.get("limites", {}))))
+    comprobaciones.append(_comprobacion(
+        "nucleo_todas", bloque.get("todas") is True))
+    return comprobaciones
+
+
 def verificar_estructura(recibo):
     comprobaciones = []
     comprobaciones.append(_comprobacion(
@@ -2325,6 +2549,8 @@ def verificar_estructura(recibo):
         recibo.get("hodge_forman_reisner")))
     comprobaciones.extend(_estructura_betti_calor(
         recibo.get("betti_graduados_calor_ollivier_y_rigidez")))
+    comprobaciones.extend(_estructura_nucleo(
+        recibo.get("nucleo_fraccionario_obstruccion")))
 
     return {
         "ok": all(c["se_cumple"] for c in comprobaciones),
@@ -3318,6 +3544,59 @@ def self_test():
         check(nombre, bcr_leyes[nombre]["se_cumple"])
     check("bcr_limites_cinco", len(bloque_bcr["limites"]) == 5)
     check("bcr_todas", bloque_bcr["todas"])
+
+    # --- nucleo fraccionario de obstruccion (v0.16.0) -------------------
+    from . import nucleo_fraccionario_obstruccion as nfo
+
+    propios = nfo.testigos_propios()
+    check("nuc_siete_testigos", len(propios) == 7)
+    esperado = {
+        "ciclo_3_frustrado": (1, "0"),
+        "esfera_2": (1, "0"),
+        "hipergrafo_ternario": (1, "0"),
+        "c3_join_c3": (2, "1/2"),
+        "dos_triangulos": (2, "1/2"),
+        "rp2": (2, "1/2"),
+        "toro_7": ("7/3", "4/7"),
+    }
+    for nombre, (n, caras, facetas) in propios.items():
+        datos = nfo.analizar(nombre, n, caras, facetas)
+        tau, eps = esperado[nombre]
+        check("%s: nuc_tau_eps" % nombre,
+              datos["tau"] == str(tau) and datos["eps"] == eps)
+        check("%s: nuc_certificado" % nombre,
+              datos["primal_ok"] and datos["dual_ok"]
+              and datos["dualidad_ok"] and datos["producto"] == "1")
+        check("%s: nuc_veto" % nombre, datos["veto_ok"])
+        check("%s: nuc_eps_formula" % nombre, datos["eps_ok"])
+
+    c3 = nfo.analizar("c3", *propios["ciclo_3_frustrado"])
+    check("nuc_c3_veto_total", c3["jugadores_veto"] == [0, 1, 2])
+    dos = nfo.analizar("dos", *propios["dos_triangulos"])
+    check("nuc_s3_repartido", dos["tau"] == "2" and dos["eps"] == "1/2")
+
+    esqueletos = nfo._esqueletos()
+    check("nuc_veintisiete_esqueletos", len(esqueletos) == 27)
+    check("nuc_esqueletos_ok", all(e["se_cumple"] for e in esqueletos))
+    check("nuc_esqueleto_n4_k0", nfo.analizar(
+        "e", 4, nfo._esqueleto(4, 0))["eps"] == "1/2")
+
+    auditoria = nfo.auditoria_exhaustiva(4)
+    check("nuc_auditoria_188", auditoria["propios"] == 188)
+    check("nuc_auditoria_ok", auditoria["se_cumple"])
+    monotona = nfo.auditoria_monotona(4)
+    check("nuc_monotona_486", monotona["reparaciones"] == 486)
+    check("nuc_monotona_sin_subidas", monotona["sube"] == 0)
+
+    bloque_nuc = nfo.construir_nucleo_fraccionario_obstruccion()
+    check("nuc_leyes_todas", bloque_nuc["leyes"]["todas"])
+    for nombre in ("H_UNI_63", "H_UNI_64", "H_UNI_65", "H_UNI_66",
+                   "H_UNI_67"):
+        check(nombre, bloque_nuc["leyes"][nombre]["se_cumple"])
+    check("nuc_contraste",
+          bloque_nuc["contraste_c3"]["eps_juego_capacidad"] == "1/3"
+          and bloque_nuc["contraste_c3"]["eps_juego_canonico"] == "0")
+    check("nuc_todas", bloque_nuc["todas"])
 
     return {
         "ok": all(c["se_cumple"] for c in comprobaciones),

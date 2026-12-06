@@ -70,6 +70,11 @@ Comprueba, sin importar el paquete:
     momentos exactos del Laplaciano con McKean-Singer y Green, curvatura de
     Ollivier-Ricci primal-dual con Lichnerowicz y rigidez de
     Cauchy-Dehn-Gluck con autotensiones, con las leyes ``H_UNI_58``-``H_UNI_62``.
+20. El bloque ``nucleo_fraccionario_obstruccion`` (v0.16.0): juego canonico
+    de inconsistencia, identidad ``eps* = 1 - 1/tau*``, certificados
+    primal-dual ``(x, Z)`` comprobados sin LP, criterio de veto, monotonia de
+    la reparacion y contraste con el juego de capacidad, con las leyes
+    ``H_UNI_63``-``H_UNI_67``.
 
 No re-deriva las matematicas: eso lo hace ``puente.py --verificar``.  Este
 script prueba integridad, forma y coherencia interna con un unico archivo.
@@ -79,9 +84,10 @@ import hashlib
 import json
 import os
 import sys
+from fractions import Fraction
 
 ESQUEMA = "RECIBO_UNIFICADO_CORPUS"
-VERSION = "0.15.0"
+VERSION = "0.16.0"
 INSTANCIAS = ["arbol_abierto", "ciclo_3_frustrado", "ciclo_4_consistente"]
 LENTES = [
     "algebra_fp",
@@ -127,6 +133,83 @@ def _tiene_ruta(obj):
     if isinstance(obj, (list, tuple)):
         return any(_tiene_ruta(v) for v in obj)
     return False
+
+
+def _nuc_fr(valor):
+    return Fraction(str(valor))
+
+
+def _nuc_caras(n, facetas):
+    caras = {0}
+    for F in facetas:
+        S = F
+        while True:
+            caras.add(S)
+            if S == 0:
+                break
+            S = (S - 1) & F
+    return caras
+
+
+def _nuc_minimales(n, caras):
+    minimales = []
+    for S in range(1, 1 << n):
+        if S in caras:
+            continue
+        if all((S & ~(1 << v)) in caras
+               for v in range(n) if (S >> v) & 1):
+            minimales.append(S)
+    return sorted(minimales)
+
+
+def _nuc_certificado(datos):
+    """Comprueba ``(x, Z)`` y ``t * sum Z = 1`` sin resolver ningun LP."""
+    try:
+        n = int(datos["vertices"])
+        facetas = sorted(int(F) for F in datos["facetas"])
+        caras = _nuc_caras(n, facetas)
+        minimales = _nuc_minimales(n, caras)
+        x = [_nuc_fr(v) for v in datos["x"]]
+        z = {int(k): _nuc_fr(v) for k, v in datos["z"].items()}
+        tau = _nuc_fr(datos["tau"])
+        eps = _nuc_fr(datos["eps"])
+        t = min(sum(x[i] for i in range(n) if (M >> i) & 1)
+                for M in minimales)
+        cargas = [sum(z.get(M, Fraction(0)) for M in minimales
+                      if (M >> i) & 1) for i in range(n)]
+        veto = [i for i in range(n)
+                if (((1 << n) - 1) ^ (1 << i)) in caras]
+        return bool(
+            len(x) == n
+            and all(v >= 0 for v in x)
+            and sum(x, Fraction(0)) == 1
+            and sorted(z) == minimales
+            and all(v >= 0 for v in z.values())
+            and sum(z.values(), Fraction(0)) == tau
+            and all(c <= 1 for c in cargas)
+            and t > 0
+            and t * tau == 1
+            and eps == 1 - Fraction(1, 1) / tau
+            and _nuc_fr(datos["eps_formula"]) == eps
+            and _nuc_fr(datos["min_exceso"]) == t
+            and _nuc_fr(datos["suma_z"]) == tau
+            and _nuc_fr(datos["producto"]) == 1
+            and datos.get("tau") == datos.get("tau_dual")
+            and datos.get("tau_ok") is True
+            and datos.get("primal_ok") is True
+            and datos.get("dual_ok") is True
+            and datos.get("dualidad_ok") is True
+            and datos.get("eps_ok") is True
+            and datos.get("jugadores_veto") == veto
+            and ((eps == 0) == (tau == 1))
+            and ((tau == 1) == bool(veto))
+            and datos.get("veto_ok") is True
+            and datos.get("caras") == len(caras)
+            and datos.get("minimales_no_caras") == minimales
+            and datos.get("se_cumple") is True
+        )
+    except (KeyError, TypeError, ValueError, ZeroDivisionError):
+        return False
 
 
 def verificar(recibo):
@@ -1666,6 +1749,123 @@ def verificar(recibo):
     check("bcr_limites", isinstance(bcr.get("limites"), dict)
           and len(bcr.get("limites", {})) == 5)
     check("bcr_todas", bcr.get("todas") is True)
+
+    # --- nucleo fraccionario de obstruccion (v0.16.0) ------------------
+    nuc = recibo.get("nucleo_fraccionario_obstruccion", {})
+    check("nuc_presente", isinstance(nuc, dict) and bool(nuc))
+    check("nuc_claves",
+          set(nuc) == {"testigos", "esqueletos", "contraste_c3",
+                       "reparaciones", "auditoria_exhaustiva", "leyes",
+                       "todas", "limites", "lectura"}, sorted(nuc))
+    nuc_esperado = {
+        "ciclo_3_frustrado": (3, "1", "0", 3),
+        "esfera_2": (4, "1", "0", 4),
+        "hipergrafo_ternario": (4, "1", "0", 4),
+        "c3_join_c3": (6, "2", "1/2", 0),
+        "dos_triangulos": (6, "2", "1/2", 0),
+        "rp2": (6, "2", "1/2", 0),
+        "toro_7": (7, "7/3", "4/7", 0),
+    }
+    nuc_casos = {
+        "ciclo_3_frustrado": 0, "esfera_2": 0, "hipergrafo_ternario": 0,
+        "c3_join_c3": 2, "dos_triangulos": 2, "rp2": 10, "toro_7": 21,
+    }
+    nuc_testigos = nuc.get("testigos", {})
+    check("nuc_testigos", set(nuc_testigos) == set(nuc_esperado))
+    for nombre in sorted(nuc_esperado):
+        n, tau, eps, nveto = nuc_esperado[nombre]
+        datos = nuc_testigos.get(nombre, {})
+        check("%s: nuc_testigo" % nombre,
+              datos.get("vertices") == n
+              and datos.get("tau") == tau
+              and datos.get("eps") == eps
+              and len(datos.get("jugadores_veto", [])) == nveto
+              and _nuc_certificado(datos))
+
+    nuc_esq = nuc.get("esqueletos", [])
+    ok_esq = len(nuc_esq) == 27
+    vistos = set()
+    for e in nuc_esq:
+        try:
+            n, k = int(e["n"]), int(e["k"])
+        except (KeyError, TypeError, ValueError):
+            ok_esq = False
+            continue
+        vistos.add((n, k))
+        tau = Fraction(n, k + 2)
+        eps = Fraction(1) - Fraction(k + 2, n)
+        ok_esq = ok_esq and bool(
+            e.get("tau") == str(tau)
+            and e.get("eps") == str(eps)
+            and e.get("predicho") == str(eps)
+            and e.get("se_cumple") is True)
+    ok_esq = ok_esq and vistos == {
+        (n, k) for n in range(3, 9) for k in range(0, n - 1)}
+    check("nuc_esqueletos", ok_esq)
+
+    nuc_con = nuc.get("contraste_c3", {})
+    check("nuc_contraste",
+          nuc_con.get("eps_juego_capacidad") == "1/3"
+          and nuc_con.get("eps_juego_canonico") == "0"
+          and nuc_con.get("tau_juego_canonico") == "1"
+          and nuc_con.get("coinciden") is False
+          and nuc_con.get("se_cumple") is True)
+
+    nuc_rep = nuc.get("reparaciones", {})
+    check("nuc_reparaciones_claves", set(nuc_rep) == set(nuc_esperado))
+    ok_rep = True
+    for nombre in sorted(nuc_esperado):
+        rep = nuc_rep.get(nombre, {})
+        casos = rep.get("casos", [])
+        antes = nuc_testigos.get(nombre, {})
+        ok = (len(casos) == nuc_casos[nombre]
+              and rep.get("se_cumple") is True)
+        for caso in casos:
+            try:
+                esperadas = sorted(set(antes.get("facetas", []))
+                                   | {int(caso["anadida"])})
+                ok = ok and bool(
+                    caso.get("monotono") is True
+                    and _nuc_fr(caso["eps_despues"])
+                    <= _nuc_fr(caso["eps_antes"])
+                    and _nuc_fr(caso["tau_despues"])
+                    <= _nuc_fr(caso["tau_antes"])
+                    and caso["despues"].get("facetas") == esperadas
+                    and _nuc_certificado(caso["despues"]))
+            except (KeyError, TypeError, ValueError):
+                ok = False
+        check("%s: nuc_reparaciones" % nombre, ok)
+        ok_rep = ok_rep and ok
+    check("nuc_reparaciones", ok_rep)
+
+    nuc_aud = nuc.get("auditoria_exhaustiva", {})
+    filas = nuc_aud.get("por_n", [])
+    check("nuc_auditoria",
+          [(f.get("n"), f.get("complejos"), f.get("propios"),
+            f.get("fallos")) for f in filas]
+          == [(2, 5, 4, 0), (3, 19, 18, 0), (4, 167, 166, 0)]
+          and nuc_aud.get("propios") == 188
+          and nuc_aud.get("se_cumple") is True)
+
+    nuc_leyes = nuc.get("leyes", {})
+    nuc_nombres = ("H_UNI_63", "H_UNI_64", "H_UNI_65", "H_UNI_66",
+                   "H_UNI_67")
+    check("nuc_leyes_claves",
+          set(nuc_leyes) == set(nuc_nombres) | {"todas"}, sorted(nuc_leyes))
+    for nombre in nuc_nombres:
+        ley = nuc_leyes.get(nombre, {})
+        check("%s: nuc_se_cumple" % nombre,
+              ley.get("se_cumple") is True and ley.get("nombre") == nombre)
+    cierre = nuc_leyes.get("H_UNI_67", {})
+    check("nuc_cierre",
+          cierre.get("sin_float") is True
+          and cierre.get("sin_rutas_absolutas") is True
+          and cierre.get("corpus_ok") is True
+          and cierre.get("leyes_ok") is True)
+    check("nuc_leyes_todas", nuc_leyes.get("todas") is True)
+    check("nuc_limites", isinstance(nuc.get("limites"), dict)
+          and len(nuc.get("limites", {})) == 4)
+    check("nuc_todas", nuc.get("todas") is True)
 
     consistencia = recibo.get("consistencia", {})
     afirmaciones = consistencia.get("afirmaciones", [])

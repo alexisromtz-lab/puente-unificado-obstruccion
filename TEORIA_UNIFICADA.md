@@ -2151,7 +2151,153 @@ sobre la realización genérica, no sobre todas las realizaciones.
 
 ---
 
-## 21. Determinismo y verificabilidad
+## 21. El núcleo fraccionario: el juego canónico de obstrucción (`v0.16.0`)
+
+### 21.1 El juego que determina el complejo
+
+La lente 4 histórica resolvía un juego de capacidad $v(S) = [\mathrm{peso}(S) \ge
+\mathrm{cuota}]$ con pesos y cuota elegidos a mano, por ejemplo $(2,2,1;3)$ para
+$C_3$. Esos pesos no son función de la matriz de incidencia ni del complejo de
+consistencia $K$: dos instancias con el mismo $K$ pueden producir valores
+distintos de $\varepsilon^*$. `v0.16.0` sustituye ese dato externo por el único
+juego que $K$ determina:
+
+$$
+v_K(S) = \begin{cases} 1 & S \notin K,\\ 0 & S \in K, \end{cases}
+\qquad v_K(\varnothing) = 0,
+$$
+
+con $v_K(N) = 1$ cuando $K$ es propio. Es el complemento del juego de
+consistencia de `juegos_kkt`, donde $v(S) = 1$ significa que el subsistema
+cierra. El least core canónico es
+
+$$
+\varepsilon^*(K) = \min\Big\{ \varepsilon \ge 0 : \exists x \ge 0,\ \sum_i x_i = 1,\ x(M) \ge 1 - \varepsilon\ \ \forall M \in \mathcal{M}(K) \Big\},
+$$
+
+donde $\mathcal{M}(K)$ son las caras minimales no faciales de $K$.
+
+### 21.2 Identidad núcleo–transversal (`H_UNI_63`)
+
+Sea
+
+$$
+\tau^*(K) = \min\Big\{ \sum_i z_i : z \ge 0,\ z(M) \ge 1\ \ \forall M \in \mathcal{M}(K) \Big\}
+$$
+
+el número transversal fraccionario del hipergrafo de inconsistencias minimales.
+
+**Teorema.** Para todo complejo propio $K$,
+
+$$
+\varepsilon^*(K) = 1 - \frac{1}{\tau^*(K)}.
+$$
+
+*Demostración.* El máximo $t^* = \max_x \min_M x(M)$ y el recubrimiento $\tau^*$
+son duales: si $x$ es factible con valor $t$, entonces $z = x/t$ recubre y
+$\sum z = 1/t$, luego $\tau^* \le 1/t$; recíprocamente, si $z$ recubre con
+$\sum z = \tau$, entonces $x = z/\tau$ da $x(M) \ge 1/\tau$, luego
+$t^* \ge 1/\tau^*$. Ambas desigualdades dan $t^*\tau^* = 1$; como
+$\varepsilon^* = 1 - t^*$, se sigue la identidad. $\square$
+
+**Corolarios.** Para el esqueleto $k$ de $\Delta^{n-1}$ ($0 \le k \le n-2$), los
+minimales son las caras de tamaño $k+2$, la cobertura uniforme da
+$\tau^* = n/(k+2)$ y $\varepsilon^* = 1 - (k+2)/n$; en $n = 4$: $1/2, 1/4, 0$.
+Para la obstrucción uniforme $K = \partial\Delta^{n-1}$ hay un solo minimal
+$N$, luego $\tau^* = 1$ y $\varepsilon^* = 0$: el least core canónico es
+**ciego** a la obstrucción uniforme. El $1/3$ de `v0.1.0` era un artefacto del
+juego de capacidad, no una propiedad de $K$.
+
+### 21.3 Certificados primal–dual (`H_UNI_64`)
+
+Un par racional $(x, Z)$ certifica la optimalidad sin resolver ningún LP:
+
+$$
+x \ge 0,\quad \sum_i x_i = 1,\quad t = \min_{M} x(M);\qquad
+Z \ge 0,\quad \sum_{M \ni i} Z_M \le 1,\quad \sum_M Z_M = \tau^*,
+$$
+
+y la igualdad de dualidad fuerte
+
+$$
+t \cdot \sum_M Z_M = 1.
+$$
+
+De ahí $t = 1/\tau^*$ y $\varepsilon^* = 1 - t$. El verificador autónomo solo
+comprueba estas desigualdades y la igualdad, en tiempo lineal en el tamaño del
+hipergrafo, **sin incorporar ningún solver**. Los siete testigos propios del
+recibo son:
+
+```
+testigo                n  |M(K)|  tau*  eps*  veto
+ciclo_3_frustrado      3    1     1     0     3 vertices
+esfera_2               4    1     1     0     4 vertices
+hipergrafo_ternario    4    1     1     0     4 vertices
+c3_join_c3             6    2     2     1/2   -
+dos_triangulos (S^3)   6    2     2     1/2   -
+rp2                    6   10     2     1/2   -
+toro_7                 7   21    7/3    4/7   -
+```
+
+En el caso $\tau^* = 1$ el certificado canónico es $x = e_v$ y $Z = e_{M_0}$,
+con $v$ un vértice veto y $M_0$ cualquier minimal.
+
+### 21.4 Veto y conos (`H_UNI_65`)
+
+**Teorema.** Son equivalentes:
+
+1. $\varepsilon^*(K) = 0$;
+2. $\tau^*(K) = 1$;
+3. $\bigcap_{M \in \mathcal{M}(K)} M \neq \varnothing$;
+4. existe $i \in V$ con $N \setminus \{i\} \in K$;
+5. $K$ es un cono sobre $i$.
+
+*Demostración.* (1) $\Leftrightarrow$ (2) por `H_UNI_63`. (2) $\Leftrightarrow$
+(3): un recubrimiento de suma $1$ con $z \ge 0$ debe concentrar toda la masa en
+un vértice común a todos los minimales; recíprocamente, si la intersección no es
+vacía, $z = e_v$ recubre con suma $1$. (3) $\Leftrightarrow$ (4): si todo minimal
+contiene $i$, entonces $N \setminus \{i\}$ no contiene ningún minimal, luego es
+cara; si $N \setminus \{i\} \in K$, cualquier no-cara debe contener $i$.
+(4) $\Leftrightarrow$ (5) es la definición de cono. $\square$
+
+### 21.5 Reparación y el espejismo del $1/3$ (`H_UNI_66`)
+
+**Teorema (monotonía).** Si $M \in \mathcal{M}(K)$ y $K' = K \cup \{M\}$ sigue
+siendo propio, entonces $\tau^*(K') \le \tau^*(K)$ y
+$\varepsilon^*(K') \le \varepsilon^*(K)$.
+
+*Demostración.* Al añadir $M$, las restricciones de cobertura pasan de
+$z(M) \ge 1$ a $z(M + \{i\}) \ge 1$ para los nuevos minimales $M + \{i\}$; son
+más débiles, el poliedro de transversales crece y su mínimo no aumenta. La
+monotonía de $\varepsilon^*$ se sigue de `H_UNI_63`. $\square$
+
+En $S^3 = \partial\Delta^2 * \partial\Delta^2$ los minimales son dos triángulos
+disjuntos: $\tau^* = 2$, $\varepsilon^* = 1/2$. Reparar una cara elimina un
+minimal pero crea los minimales $M + \{i\}$, de modo que $\varepsilon^*$ baja a
+$2/5$ y sigue positivo, mientras el `dof` topológico sube de $1$ a $2$. Las dos
+lentes miden cosas distintas: el núcleo mide dispersión fraccionaria, el `dof`
+mide clases nuevas.
+
+En $C_3 = \partial\Delta^2$ hay un único minimal $N$: el juego canónico da
+$\tau^* = 1$, $\varepsilon^* = 0$ y los tres vértices son veto. El valor
+$\varepsilon^* = 1/3$ ($\tau^* = 3/2$) corresponde al **juego de capacidad**
+$(2,2,1;3)$, que no es función de $K$. El recibo guarda ambos y certifica que no
+coinciden.
+
+### 21.6 Cierre y auditoría (`H_UNI_67`)
+
+El bloque `nucleo_fraccionario_obstruccion` es aditivo, determinista, sin `float`
+ni rutas absolutas. La auditoría exhaustiva comprueba la identidad y el criterio
+de veto en los **7767** complejos propios con $n \le 5$ ($4 + 18 + 166 + 7579$),
+con $0$ fallos; la monotonía se comprueba en las **486** reparaciones de los
+complejos con $n \le 4$, con $0$ aumentos de $\varepsilon^*$ y $0$ subidas de
+$\tau^*$. Límites: el recibo certifica los siete testigos y los 27 esqueletos;
+el barrido exhaustivo vive en las pruebas; la optimalidad se certifica por el par
+$(x, Z)$, no por una base de simplex concreta.
+
+---
+
+## 22. Determinismo y verificabilidad
 
 
 
@@ -2171,7 +2317,7 @@ solo la biblioteca estándar.
 
 ---
 
-## 22. Resumen de magnitudes exactas
+## 23. Resumen de magnitudes exactas
 
 ```
 C_3:  det A = 2,  SNF (1,1,2),  torsión Z/2,  Δ = 1,

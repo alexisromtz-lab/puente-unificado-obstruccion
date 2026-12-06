@@ -69,7 +69,7 @@ def _mutar(recibo):
     """Devuelve una copia alterada y **re-sellada**: el sello es valido para
     el cuerpo falso, de modo que solo el recomputo matematico lo detecta.
 
-    Se alteran quince capas: una lente primaria de ``v0.1.0``, un testigo del
+    Se alteran dieciseis capas: una lente primaria de ``v0.1.0``, un testigo del
     bloque ``orden_superior`` de ``v0.2.0``, la ``torre_obstruccion`` de
     ``v0.3.0``, la ``persistencia_consistencia`` de ``v0.4.0``, la
     ``dualidad_alexander`` de ``v0.5.0``, el bloque
@@ -82,8 +82,9 @@ def _mutar(recibo):
     ``beh_gorenstein_y_hodge_combinatorio`` de ``v0.12.0``, el bloque
     ``kirchhoff_froberg_y_macaulay`` de ``v0.13.0``, el bloque
     ``hodge_forman_reisner`` de ``v0.14.0`` y el bloque
-    ``betti_graduados_calor_ollivier_y_rigidez`` de ``v0.15.0``.  El sello re-hecho es correcto,
-    asi que la unica defensa posible es recalcular las matematicas.
+    ``betti_graduados_calor_ollivier_y_rigidez`` de ``v0.15.0`` y el bloque
+    ``nucleo_fraccionario_obstruccion`` de ``v0.16.0``.  El sello re-hecho es
+    correcto, asi que la unica defensa posible es recalcular las matematicas.
     """
     copia = json.loads(json_canonico(recibo))
     objetivo = copia["instancias"]["ciclo_3_frustrado"]["lentes"][
@@ -184,16 +185,29 @@ def _mutar(recibo):
     bcr["leyes"]["H_UNI_60"]["se_cumple"] = False
     bcr["leyes"]["H_UNI_61"]["se_cumple"] = False
     bcr["leyes"]["H_UNI_62"]["se_cumple"] = False
+    nuc = copia["nucleo_fraccionario_obstruccion"]
+    nuc["testigos"]["toro_7"]["tau"] = "2"
+    nuc["testigos"]["toro_7"]["eps"] = "1/2"
+    nuc["testigos"]["rp2"]["x"][0] = "1/2"
+    nuc["testigos"]["dos_triangulos"]["z"]["7"] = "1"
+    nuc["esqueletos"][0]["eps"] = "0"
+    nuc["contraste_c3"]["eps_juego_canonico"] = "1/3"
+    nuc["reparaciones"]["toro_7"]["casos"][0]["eps_despues"] = "1"
+    nuc["auditoria_exhaustiva"]["propios"] = 187
+    for nombre in ("H_UNI_63", "H_UNI_64", "H_UNI_65", "H_UNI_66",
+                   "H_UNI_67"):
+        nuc["leyes"][nombre]["se_cumple"] = False
+    nuc["todas"] = False
     return sellar(copia)
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(
         prog="puente.py",
-        description="Puente unificado de obstrucciones de frontera (v0.15.0).",
+        description="Puente unificado de obstrucciones de frontera (v0.16.0).",
     )
     parser.add_argument("--self-test", action="store_true",
-                        help="prueba las seis lentes, la torre, la persistencia, la dualidad, los joins, la homologia entera, Stanley-Reisner/Morse, Hochster/Morse/copa, Auslander-Terai/colapso/UCT, BEH/Gorenstein/Hodge, Kirchhoff/Froberg/Macaulay, Hodge/Forman/Reisner y Betti/calor/Ollivier/rigidez")
+                        help="prueba las seis lentes, la torre, la persistencia, la dualidad, los joins, la homologia entera, Stanley-Reisner/Morse, Hochster/Morse/copa, Auslander-Terai/colapso/UCT, BEH/Gorenstein/Hodge, Kirchhoff/Froberg/Macaulay, Hodge/Forman/Reisner, Betti/calor/Ollivier/rigidez y el nucleo fraccionario")
     parser.add_argument("--generar", nargs="?", const=NOMBRE_POR_DEFECTO,
                         default=None, metavar="RUTA",
                         help="genera el recibo sellado (por defecto %s)"
