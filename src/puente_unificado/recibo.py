@@ -8,7 +8,7 @@ Estructura::
 
     {
       "esquema": "RECIBO_UNIFICADO_CORPUS",
-      "version": "0.12.0",
+      "version": "0.13.0",
       "sistema": {...},
       "instancias": {
          "ciclo_3_frustrado": {"lentes": {...}, "obstruccion": true},
@@ -58,6 +58,10 @@ Estructura::
          "beh": {...}, "gorenstein": {...}, "hodge": {...},
          "leyes": {"H_UNI_45": {...}, ...}
       },
+      "kirchhoff_froberg_y_macaulay": {
+         "espectro": {...}, "froberg": {...}, "macaulay": {...},
+         "leyes": {"H_UNI_49": {...}, ...}
+      },
       "consistencia": {"afirmaciones": [...], "todas": true},
       "sha256": "..."
     }
@@ -102,7 +106,11 @@ modular de la profundidad proyectiva ``H_UNI_41``-``H_UNI_44``.  El bloque
 cota de Buchsbaum-Eisenbud-Horrocks, la simetria de Dehn-Sommerville con el
 vector ``g`` y el criterio de Gorenstein sobre el ``h``-vector, y el
 Laplaciano combinatorio de Eckmann-Hodge con la identidad de McKean-Singer
-``H_UNI_45``-``H_UNI_48``.
+``H_UNI_45``-``H_UNI_48``.  El bloque
+``kirchhoff_froberg_y_macaulay`` (v0.13.0) anade el polinomio caracteristico
+exacto del Laplaciano con sus pseudo-determinantes y la torsion de
+Kirchhoff-Cheeger, la equivalencia de Froberg sobre el 1-esqueleto del dual
+de Alexander y las cotas de Macaulay del ``h``-vector ``H_UNI_49``-``H_UNI_52``.
 """
 
 from . import __version__
@@ -116,6 +124,7 @@ from . import (
     hochster_morse,
     joins,
     juegos_kkt,
+    kirchhoff_froberg,
     morse_reisner,
     orden_superior,
     persistencia,
@@ -403,6 +412,8 @@ def construir_recibo():
             auslander_terai.construir_auslander_terai(),
         "beh_gorenstein_y_hodge_combinatorio":
             beh_hodge.construir_beh_hodge(),
+        "kirchhoff_froberg_y_macaulay":
+            kirchhoff_froberg.construir_kirchhoff_froberg(),
     }
     cuerpo["consistencia"] = _consistencia(instancias)
     return sellar(cuerpo)

@@ -1708,7 +1708,123 @@ cinco testigos propios y en `Δ³`, no sobre familias infinitas.
 
 ---
 
-## 18. Determinismo y verificabilidad
+## 18. Polinomio característico, Kirchhoff–Cheeger, Fröberg y Macaulay (`v0.13.0`)
+
+### 18.1 Teorema 18.1 (polinomio característico y pseudo-determinantes)
+
+Sea `L_k` el Laplaciano combinatorio entero de `H_UNI_47`, con `f_k` celdas de
+grado `k` y nulidad `β_k = f_k − rango(L_k)`. El polinomio característico
+
+```
+P_{L_k}(t) = det(t I − L_k) = Σ_{m=0}^{f_k} c_{k,m} t^m
+```
+
+se calcula por el algoritmo entero de Faddeev–LeVerrier: con `B_0 = I` y
+`c_{k,f_k} = 1`,
+
+```
+c_{k,f_k−j} = −tr(L_k B_{j−1}) / j,      B_j = L_k B_{j−1} + c_{k,f_k−j} I,
+```
+
+donde cada división por `j` es exacta sobre `Z`. Entonces se certifica
+
+```
+c_{k,m} = 0  para todo m < β_k,      det*(L_k) = |c_{k,β_k}| > 0,
+Tr(L_k^+) = −c_{k,β_k+1} / c_{k,β_k},
+```
+
+y `Tr(L_k^+)` se contrasta con la traza de la inversa de `L_k` restringida a su
+imagen, calculada sobre `Q` con `Fraction`. En grado cero, la identidad
+Matriz–Árbol da
+
+```
+det*(L_0) = |V| · τ(K^{(1)}),
+```
+
+con `τ(K^{(1)})` el número de árboles generadores del 1-esqueleto, y se define la
+torsión combinatoria de Kirchhoff–Cheeger
+
+```
+τ_comb(K) = ∏_k det*(L_k)^{(−1)^{k+1} k}.
+```
+
+Los valores medidos son `τ_comb(C_3) = 9`, `τ_comb(∂Δ³) = 1`,
+`τ_comb(C_3 * C_3) = 54`, `τ_comb(RP²) = 3/2`, `τ_comb(T²) = 1/6` y
+`τ_comb(Δ³) = 4`. En los seis testigos `c_{k,m} = 0` para todo `m < β_k` y la
+traza inversa coincide con el cociente de coeficientes. El grado cero de `T²` da
+`det*(L_0) = 117649 = 7^6`, igual a `|V| · τ(K^{(1)}) = 7 · 16807`.
+
+### 18.2 Teorema 18.2 (Fröberg sobre el dual de Alexander)
+
+Sea `K` un complejo propio, `K*` su dual de Alexander y `G` el 1-esqueleto de
+`K*`, con ideal de aristas `I(G)`. La cordalidad de `G` y de su complemento
+`\bar G` se decide de forma determinista por búsqueda de máxima cardinalidad
+(MCS): se numera de mayor a menor peso y se comprueba que los vecinos posteriores
+de cada vértice forman un clique. Se certifica la equivalencia
+
+```
+I(G) tiene resolución lineal  ⇔  \bar G es cordal,
+```
+
+junto con `reg(I(G)) ≤ 2` en `Q`, `F_2` y `F_3`, donde la regularidad se obtiene
+del complejo de independencia de `G` mediante la fórmula de Hochster y se usa
+`reg(0) = 0` para el complejo vacío. En los cinco testigos propios `G` es cordal;
+el único caso no lineal es `C_3 * C_3`, cuyo complemento es `K_{3,3}` y tiene
+`reg(I(G)) = 3`. `RP²` y `T²` tienen `G = K_6` y `G = K_7`, ambos cordales, con
+`reg(I(G)) = 2`.
+
+### 18.3 Teorema 18.3 (representación binomial y cotas de Macaulay)
+
+Para el `h`-vector de Stanley–Reisner `(h_0, …, h_D)` se usa la representación
+binomial de Macaulay: si
+
+```
+h_i = Σ_j C(a_j, j),      a_j > a_{j+1} ≥ j,
+```
+
+entonces el operador `a^{<i>}` se define por
+
+```
+h_i^{<i>} = Σ_j C(a_j + 1, j + 1).
+```
+
+Se certifica
+
+```
+0 ≤ h_{i+1} ≤ h_i^{<i>},      1 ≤ i ≤ D − 1.
+```
+
+La cota se cumple en `C_3` (`h = [1,1,1]`), `∂Δ³` (`[1,1,1,1]`),
+`C_3 * C_3` (`[1,2,3,2,1]`), `RP²` (`[1,3,6,0]`) y `Δ³` (`[1,0,0,0,0]`). Se
+rompe en el toro no-CM, donde `h = [1,4,10,−1]`: la negatividad `h_3 = −1 < 0`
+precede a cualquier violación de la cota binomial. `RP²` satisface Macaulay pese a
+no ser Gorenstein.
+
+### 18.4 Teorema 18.4 (cierre aditivo)
+
+El bloque `kirchhoff_froberg_y_macaulay` solo **añade** claves al recibo: no
+reescribe ningún bloque de `v0.1.0`–`v0.12.0`; `espectro` y `macaulay` cubren los
+cinco testigos propios más `Δ³`, y `froberg` cubre los cinco propios; no contiene
+`float` ni rutas absolutas. Las cuatro leyes son:
+
+- `H_UNI_49`: polinomio característico exacto, pseudo-determinantes, traza
+  inversa, Matriz–Árbol y torsión de Kirchhoff–Cheeger;
+- `H_UNI_50`: Fröberg sobre el 1-esqueleto del dual de Alexander y regularidad en
+  tres cuerpos;
+- `H_UNI_51`: representación binomial y cotas de Macaulay del `h`-vector;
+- `H_UNI_52`: cierre aditivo y verificación estructural exacta.
+
+Límites registrados: `τ_comb` usa la fórmula productoria de pseudo-determinantes y
+no se identifica con la torsión de Reidemeister–Cheeger completa ni se construye
+el complejo celular de Cheeger. La regularidad de `I(G)` se obtiene del complejo de
+independencia, no de una resolución libre construida. Las cotas de Macaulay se
+comprueban sobre el `h`-vector de Stanley–Reisner y su ruptura en el toro muestra
+que no son universales para `h`-vectores arbitrarios. Las leyes se verifican en
+cinco testigos propios y en `Δ³`, no sobre familias infinitas.
+
+---
+
+## 19. Determinismo y verificabilidad
 
 El recibo se serializa con JSON canónico (claves ordenadas, sin espacios, ASCII),
 se sella con SHA-256 sobre el cuerpo sin el campo `sha256`, y se verifica en dos
@@ -1726,7 +1842,7 @@ solo la biblioteca estándar.
 
 ---
 
-## 19. Resumen de magnitudes exactas
+## 20. Resumen de magnitudes exactas
 
 ```
 C_3:  det A = 2,  SNF (1,1,2),  torsión Z/2,  Δ = 1,

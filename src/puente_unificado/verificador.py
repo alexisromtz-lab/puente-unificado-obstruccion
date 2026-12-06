@@ -1176,6 +1176,200 @@ def _estructura_beh(bloque):
     return comprobaciones
 
 
+_KF_ESPECTRO_TESTIGOS = dict(_BEH_HODGE_TESTIGOS)
+_KF_PROPIOS = dict(_BEH_TESTIGOS)
+
+# (filas, beta, pseudo_determinante, traza_inversa) por grado k.
+_KF_ESPECTRO = {
+    "ciclo_3_frustrado": [
+        (3, 1, 9, "2/3"),
+        (3, 1, 9, "2/3"),
+    ],
+    "esfera_2": [
+        (4, 1, 64, "3/4"),
+        (6, 0, 4096, "3/2"),
+        (4, 1, 64, "3/4"),
+    ],
+    "c3_join_c3": [
+        (6, 1, 7776, "5/6"),
+        (15, 0, 117546246144, "17/6"),
+        (18, 0, 1586874322944, "4/1"),
+        (9, 1, 104976, "2/1"),
+    ],
+    "rp2": [
+        (6, 1, 7776, "5/6"),
+        (15, 0, 40310784, "20/3"),
+        (10, 0, 5184, "35/6"),
+    ],
+    "toro_7": [
+        (7, 1, 117649, "6/7"),
+        (21, 2, 83047723206, "37/6"),
+        (14, 1, 705894, "223/42"),
+    ],
+    "disco_3": [
+        (4, 1, 64, "3/4"),
+        (6, 0, 4096, "3/2"),
+        (4, 0, 256, "1/1"),
+        (1, 0, 4, "1/4"),
+    ],
+}
+
+_KF_TAU_COMB = {
+    "ciclo_3_frustrado": "9/1",
+    "esfera_2": "1/1",
+    "c3_join_c3": "54/1",
+    "rp2": "3/2",
+    "toro_7": "1/6",
+    "disco_3": "4/1",
+}
+
+_KF_TAU_GRAFO = {
+    "ciclo_3_frustrado": 3,
+    "esfera_2": 16,
+    "c3_join_c3": 1296,
+    "rp2": 1296,
+    "toro_7": 16807,
+    "disco_3": 16,
+}
+
+_KF_DET_L0 = {
+    "ciclo_3_frustrado": 9,
+    "esfera_2": 64,
+    "c3_join_c3": 7776,
+    "rp2": 7776,
+    "toro_7": 117649,
+    "disco_3": 64,
+}
+
+_KF_FROBERG = {
+    "ciclo_3_frustrado": {
+        "dual_facetas": 1, "aristas": 0,
+        "grafo_cordal": True, "complemento_cordal": True,
+        "reg": 0, "lineal": True,
+    },
+    "esfera_2": {
+        "dual_facetas": 1, "aristas": 0,
+        "grafo_cordal": True, "complemento_cordal": True,
+        "reg": 0, "lineal": True,
+    },
+    "c3_join_c3": {
+        "dual_facetas": 2, "aristas": 6,
+        "grafo_cordal": True, "complemento_cordal": False,
+        "reg": 3, "lineal": False,
+    },
+    "rp2": {
+        "dual_facetas": 10, "aristas": 15,
+        "grafo_cordal": True, "complemento_cordal": True,
+        "reg": 2, "lineal": True,
+    },
+    "toro_7": {
+        "dual_facetas": 21, "aristas": 21,
+        "grafo_cordal": True, "complemento_cordal": True,
+        "reg": 2, "lineal": True,
+    },
+}
+
+_KF_MACAULAY = {
+    "ciclo_3_frustrado": {"h": [1, 1, 1], "D": 2, "ok": True},
+    "esfera_2": {"h": [1, 1, 1, 1], "D": 3, "ok": True},
+    "c3_join_c3": {"h": [1, 2, 3, 2, 1], "D": 4, "ok": True},
+    "rp2": {"h": [1, 3, 6, 0], "D": 3, "ok": True},
+    "toro_7": {"h": [1, 4, 10, -1], "D": 3, "ok": False},
+    "disco_3": {"h": [1, 0, 0, 0, 0], "D": 4, "ok": True},
+}
+
+
+def _estructura_kirchhoff(bloque):
+    """Comprueba las claves de ``kirchhoff_froberg_y_macaulay``."""
+    if not isinstance(bloque, dict):
+        return [_comprobacion("kirchhoff_presente", False, None)]
+    comprobaciones = [_comprobacion("kirchhoff_presente", True)]
+
+    espectro = bloque.get("espectro", {})
+    froberg = bloque.get("froberg", {})
+    macaulay = bloque.get("macaulay", {})
+    comprobaciones.append(_comprobacion(
+        "kirchhoff_espectro_testigos",
+        set(espectro) == set(_KF_ESPECTRO_TESTIGOS), sorted(espectro)))
+    comprobaciones.append(_comprobacion(
+        "kirchhoff_froberg_testigos",
+        set(froberg) == set(_KF_PROPIOS), sorted(froberg)))
+    comprobaciones.append(_comprobacion(
+        "kirchhoff_macaulay_testigos",
+        set(macaulay) == set(_KF_ESPECTRO_TESTIGOS), sorted(macaulay)))
+
+    for clave in sorted(_KF_ESPECTRO_TESTIGOS):
+        n = _KF_ESPECTRO_TESTIGOS[clave]
+        datos = espectro.get(clave, {})
+        esperado = _KF_ESPECTRO[clave]
+        grados = datos.get("grados", [])
+        comprobaciones.append(_comprobacion(
+            "%s: kirchhoff_espectro" % clave,
+            datos.get("vertices") == n
+            and len(grados) == len(esperado)
+            and datos.get("tau_comb") == _KF_TAU_COMB[clave]
+            and datos.get("tau_grafo") == _KF_TAU_GRAFO[clave]
+            and datos.get("det_l0") == _KF_DET_L0[clave]
+            and datos.get("matriz_arbol_ok") is True
+            and datos.get("se_cumple") is True))
+        comprobaciones.append(_comprobacion(
+            "%s: kirchhoff_polinomio" % clave,
+            all(
+                g.get("filas") == fila
+                and g.get("beta") == beta
+                and g.get("pseudo_determinante") == pseudo
+                and g.get("traza_inversa") == traza
+                and g.get("ceros_ok") is True
+                and g.get("monico_ok") is True
+                and g.get("traza_ok") is True
+                for g, (fila, beta, pseudo, traza)
+                in zip(grados, esperado))))
+        datos_mac = macaulay.get(clave, {})
+        esperado_mac = _KF_MACAULAY[clave]
+        comprobaciones.append(_comprobacion(
+            "%s: kirchhoff_macaulay" % clave,
+            datos_mac.get("h") == esperado_mac["h"]
+            and datos_mac.get("D") == esperado_mac["D"]
+            and datos_mac.get("macaulay_ok") is esperado_mac["ok"]
+            and datos_mac.get("h_0_uno") is True))
+
+    for clave in sorted(_KF_PROPIOS):
+        datos = froberg.get(clave, {})
+        esperado = _KF_FROBERG[clave]
+        campos = datos.get("campos", {})
+        comprobaciones.append(_comprobacion(
+            "%s: kirchhoff_froberg" % clave,
+            datos.get("aplica") is True
+            and datos.get("dual_facetas") == esperado["dual_facetas"]
+            and datos.get("aristas") == esperado["aristas"]
+            and datos.get("grafo_cordal") is esperado["grafo_cordal"]
+            and datos.get("complemento_cordal")
+            is esperado["complemento_cordal"]
+            and datos.get("resolucion_lineal") is esperado["lineal"]
+            and datos.get("equivalencia_ok") is True
+            and all(campos.get(etiqueta, {}).get("reg") == esperado["reg"]
+                    for etiqueta in ("Q", "F_2", "F_3"))
+            and datos.get("se_cumple") is True))
+
+    leyes = bloque.get("leyes", {})
+    comprobaciones.append(_comprobacion(
+        "kirchhoff_leyes_todas", leyes.get("todas") is True))
+    for nombre in ("H_UNI_49", "H_UNI_50", "H_UNI_51", "H_UNI_52"):
+        ley = leyes.get(nombre, {})
+        comprobaciones.append(_comprobacion(
+            "%s_se_cumple" % nombre, ley.get("se_cumple") is True))
+        comprobaciones.append(_comprobacion(
+            "%s_etiqueta" % nombre, ley.get("nombre") == nombre))
+    comprobaciones.append(_comprobacion(
+        "kirchhoff_limites",
+        isinstance(bloque.get("limites"), dict)
+        and len(bloque.get("limites", {})) == 5,
+        sorted(bloque.get("limites", {}))))
+    comprobaciones.append(_comprobacion(
+        "kirchhoff_todas", bloque.get("todas") is True))
+    return comprobaciones
+
+
 def _estructura_stanley_reisner(bloque):
     """Comprueba las claves del bloque ``stanley_reisner_y_morse``."""
     if not isinstance(bloque, dict):
@@ -1456,6 +1650,8 @@ def verificar_estructura(recibo):
         _estructura_auslander(recibo.get("auslander_terai_uct_y_colapso")))
     comprobaciones.extend(
         _estructura_beh(recibo.get("beh_gorenstein_y_hodge_combinatorio")))
+    comprobaciones.extend(
+        _estructura_kirchhoff(recibo.get("kirchhoff_froberg_y_macaulay")))
 
     return {
         "ok": all(c["se_cumple"] for c in comprobaciones),
@@ -2164,6 +2360,65 @@ def self_test():
     for nombre in ("H_UNI_45", "H_UNI_46", "H_UNI_47", "H_UNI_48"):
         check(nombre, bh_leyes[nombre]["se_cumple"])
     check("bh_todas", bloque_bh["todas"])
+
+    # --- Kirchhoff-Cheeger, Froberg y Macaulay (v0.13.0) -----------------
+    from . import kirchhoff_froberg as kf
+
+    for nombre, (n, _, facetas) in kf.testigos_espectro().items():
+        datos = kf.auditar_espectro_kirchhoff_cheeger(facetas, n)
+        esperado = _KF_ESPECTRO[nombre]
+        grados = datos["grados"]
+        check("%s_kirchhoff" % nombre,
+              datos["vertices"] == n
+              and datos["tau_comb"] == _KF_TAU_COMB[nombre]
+              and datos["tau_grafo"] == _KF_TAU_GRAFO[nombre]
+              and datos["det_l0"] == _KF_DET_L0[nombre]
+              and datos["matriz_arbol_ok"] is True
+              and datos["se_cumple"] is True
+              and all(
+                  g["filas"] == fila
+                  and g["beta"] == beta
+                  and g["pseudo_determinante"] == pseudo
+                  and g["traza_inversa"] == traza
+                  and g["ceros_ok"] is True
+                  and g["monico_ok"] is True
+                  and g["traza_ok"] is True
+                  for g, (fila, beta, pseudo, traza)
+                  in zip(grados, esperado)))
+
+    for nombre in sorted(kf.testigos()):
+        n, _, facetas = kf.testigos()[nombre]
+        datos = kf.auditar_froberg_y_macaulay(facetas, n)
+        froberg = datos["froberg"]
+        esperado_f = _KF_FROBERG[nombre]
+        check("%s_froberg" % nombre,
+              froberg["dual_facetas"] == esperado_f["dual_facetas"]
+              and froberg["aristas"] == esperado_f["aristas"]
+              and froberg["grafo_cordal"] is esperado_f["grafo_cordal"]
+              and froberg["complemento_cordal"]
+              is esperado_f["complemento_cordal"]
+              and froberg["resolucion_lineal"] is esperado_f["lineal"]
+              and froberg["equivalencia_ok"] is True
+              and all(froberg["campos"][etiqueta]["reg"]
+                      == esperado_f["reg"]
+                      for etiqueta in ("Q", "F_2", "F_3"))
+              and froberg["se_cumple"] is True)
+
+    for nombre, (n, _, facetas) in kf.testigos_espectro().items():
+        datos = kf.auditar_froberg_y_macaulay(facetas, n)["macaulay"]
+        esperado_m = _KF_MACAULAY[nombre]
+        check("%s_macaulay" % nombre,
+              datos["h"] == esperado_m["h"]
+              and datos["D"] == esperado_m["D"]
+              and datos["macaulay_ok"] is esperado_m["ok"]
+              and datos["h_0_uno"] is True)
+
+    bloque_kf = kf.construir_kirchhoff_froberg()
+    kf_leyes = bloque_kf["leyes"]
+    check("kf_leyes_todas", kf_leyes["todas"])
+    for nombre in ("H_UNI_49", "H_UNI_50", "H_UNI_51", "H_UNI_52"):
+        check(nombre, kf_leyes[nombre]["se_cumple"])
+    check("kf_todas", bloque_kf["todas"])
 
     return {
         "ok": all(c["se_cumple"] for c in comprobaciones),

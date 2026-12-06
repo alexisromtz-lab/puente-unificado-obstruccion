@@ -1,6 +1,6 @@
 # Puente Unificado de Obstrucciones de Frontera
 
-**v0.12.0** — una misma obstrucción de frontera, vista por seis lentes exactas,
+**v0.13.0** — una misma obstrucción de frontera, vista por seis lentes exactas,
 con sus correcciones de orden superior (copa, Massey y Möbius ternario), su
 geometría (el complejo de consistencia y la torre de la obstrucción), su
 **progresión** (la persistencia exacta de la filtración por tamaño de coalición),
@@ -19,7 +19,10 @@ Auslander–Buchsbaum, la dualidad de Terai–Eagon–Reiner, el colapso de Whit
 frente a la compresión de Forman–Morse y los coeficientes universales con su
 salto modular, y su **espectro combinatorio**: la cota de
 Buchsbaum–Eisenbud–Horrocks, la simetría de Dehn–Sommerville con el vector `g` y
-el Laplaciano de Eckmann–Hodge con la identidad de McKean–Singer.
+el Laplaciano de Eckmann–Hodge con la identidad de McKean–Singer, y su
+**espectro integral y algebraico**: el polinomio característico exacto del
+Laplaciano con sus pseudo-determinantes y la torsión de Kirchhoff–Cheeger, la
+equivalencia de Fröberg sobre el dual de Alexander y las cotas de Macaulay.
 
 Este repositorio es una *piedra de Rosetta ejecutable*: no afirma que seis teorías
 "se parezcan", sino que **calcula** un único sistema acoplado canónico y demuestra,
@@ -30,7 +33,7 @@ proyecciones del mismo hecho algebraico.
 - Cero `float`, cero red, cero reloj, cero dependencias externas.
 - Un recibo determinista `RECIBO_UNIFICADO_CORPUS.json` con sello SHA-256
   autorreferente y verificador autónomo independiente.
-- 976 pruebas, `--self-test` con 396 comprobaciones, verificador autónomo con 650.
+- 1100 pruebas, `--self-test` con 419 comprobaciones, verificador autónomo con 688.
 
 ---
 
@@ -699,7 +702,71 @@ racional y las leyes se certifican en cinco testigos más `Δ³`.
 
 ---
 
-## 13. Hipótesis del puente
+## 13. Polinomio característico, Kirchhoff–Cheeger, Fröberg y Macaulay (`v0.13.0`)
+
+`v0.12.0` midió el Laplaciano; `v0.13.0` lo convierte en un invariante **entero**
+y lo cruza con el álgebra del ideal de aristas y con la combinatoria del
+`h`-vector.
+
+**Polinomio característico y pseudo-determinantes (`H_UNI_49`).** Por
+Faddeev–LeVerrier entero se calcula `P_{L_k}(t) = det(tI − L_k)`. Con
+`β_k = f_k − rango(L_k)` se certifica `c_{k,m} = 0` para `m < β_k`,
+`det*(L_k) = |c_{k,β_k}| > 0` y `Tr(L_k^+) = −c_{k,β_k+1}/c_{k,β_k}`, donde la
+traza inversa se contrasta con la traza de `L_k` restringida a su imagen. En grado
+cero se certifica Matriz–Árbol `det*(L_0) = |V| · τ(K^{(1)})` y se define
+`τ_comb(K) = ∏_k det*(L_k)^{(−1)^{k+1}k}`:
+
+```
+testigo      grados (f_k, β_k, det*, Tr^+)                     τ_grafo   det*(L_0)  τ_comb
+C_3          (3,1,9,2/3) (3,1,9,2/3)                            3         9          9
+∂Δ³          (4,1,64,3/4) (6,0,4096,3/2) (4,1,64,3/4)           16        64         1
+C_3 * C_3    (6,1,7776,5/6) (15,0,117546246144,17/6)            1296      7776       54
+             (18,0,1586874322944,4) (9,1,104976,2)
+RP²          (6,1,7776,5/6) (15,0,40310784,20/3) (10,0,5184,35/6) 1296    7776       3/2
+T²           (7,1,117649,6/7) (21,2,83047723206,37/6)            16807     117649     1/6
+             (14,1,705894,223/42)
+Δ³           (4,1,64,3/4) (6,0,4096,3/2) (4,0,256,1) (1,0,4,1/4) 16        64         4
+```
+
+**Fröberg sobre el dual de Alexander (`H_UNI_50`).** Sea `G` el 1-esqueleto del
+complejo dual de Alexander. Por búsqueda de máxima cardinalidad (MCS) se decide su
+cordalidad y se certifica `I(G)` con resolución lineal si y solo si el
+**complemento** `\bar G` es cordal, equivalentemente `reg(I(G)) ≤ 2` en `Q`,
+`F_2` y `F_3` (con `reg(0) = 0`):
+
+```
+testigo      facetas dual   aristas G   G cordal   complemento cordal   reg   lineal
+C_3          1              0           sí         sí                   0     sí
+∂Δ³          1              0           sí         sí                   0     sí
+C_3 * C_3    2              6           sí         no (K_{3,3})         3     no
+RP²          10             15          sí         sí                   2     sí
+T²           21             21          sí         sí                   2     sí
+```
+
+**Cotas de Macaulay (`H_UNI_51`).** Con la representación binomial de Macaulay
+`h_i = Σ_j C(a_j, j)` y `h_i^{<i>} = Σ_j C(a_j+1, j+1)` se certifica
+`0 ≤ h_{i+1} ≤ h_i^{<i>}` para `1 ≤ i ≤ D−1`:
+
+```
+testigo      h                 D   Macaulay
+C_3          [1,1,1]           2   sí
+∂Δ³          [1,1,1,1]         3   sí
+C_3 * C_3    [1,2,3,2,1]       4   sí
+RP²          [1,3,6,0]         3   sí
+T²           [1,4,10,−1]       3   no (h_3 < 0)
+Δ³           [1,0,0,0,0]       4   sí
+```
+
+El bloque aditivo `kirchhoff_froberg_y_macaulay` no altera ninguna clave anterior
+y su cierre `H_UNI_52` comprueba conjuntos de testigos, ausencia de `float` y de
+rutas absolutas, y la verdad de las tres leyes. Límites: `τ_comb` usa la fórmula
+productoria de pseudo-determinantes, no la torsión de Reidemeister completa; la
+regularidad se obtiene del complejo de independencia, no de una resolución libre
+construida; las leyes se verifican en cinco testigos más `Δ³`.
+
+---
+
+## 14. Hipótesis del puente
 
 - **H_UNI_1 (misma familia):** las seis lentes se calculan sobre la misma matriz
   de incidencia y el mismo vector de holonomía.
@@ -792,12 +859,16 @@ en `persistencia_consistencia["leyes"]`, `H_UNI_17`–`H_UNI_20` en
 `joins_y_reparacion_secuencial["leyes"]` y `H_UNI_25`–`H_UNI_28` en
 `torsion_y_h_vector_dual["leyes"]`, `H_UNI_29`–`H_UNI_32` en
 `cohomologia_uct_y_h_algebra["leyes"]` y `H_UNI_33`–`H_UNI_36` en
-`stanley_reisner_y_morse["leyes"]`, comprobadas tanto en el verificador como en
-el autónomo.
+`stanley_reisner_y_morse["leyes"]`, `H_UNI_37`–`H_UNI_40` en
+`hochster_morse_complejo_y_ls["leyes"]`, `H_UNI_41`–`H_UNI_44` en
+`auslander_terai_uct_y_colapso["leyes"]`, `H_UNI_45`–`H_UNI_48` en
+`beh_gorenstein_y_hodge_combinatorio["leyes"]` y `H_UNI_49`–`H_UNI_52` en
+`kirchhoff_froberg_y_macaulay["leyes"]`, comprobadas tanto en el verificador como
+en el autónomo.
 
 ---
 
-## 14. Grados de libertad
+## 15. Grados de libertad
 
 El sistema tiene `k` variables `x_i` y `k` restricciones. Para `C_3` el sistema es
 cuadrado con `det A = 2`, sin grados de libertad racionales: la solución es única
@@ -810,7 +881,7 @@ reaparece como clase topológica esencial de `K` (`dof_algebraico + dof_topologi
 
 ---
 
-## 15. Uso
+## 16. Uso
 
 ```bash
 # Pruebas
@@ -836,7 +907,7 @@ Dos emisiones consecutivas son **byte a byte idénticas** (`cmp` RC 0).
 
 ---
 
-## 16. Estructura
+## 17. Estructura
 
 ```
 puente.py                          lanzador de la CLI
@@ -860,10 +931,11 @@ src/puente_unificado/
   hochster_morse.py   Hochster, Morse diferencial y copa H_UNI_37-40
   auslander_terai.py  Auslander-Buchsbaum, Terai, colapso y UCT H_UNI_41-44
   beh_hodge.py        Betti BEH, Dehn-Sommerville y Laplaciano H_UNI_45-48
+  kirchhoff_froberg.py  caracteristico, Kirchhoff-Cheeger, Froberg y Macaulay H_UNI_49-52
   recibo.py           construcción y esquema del recibo
   verificador.py      verificación estructural y por recomputo
   cli.py              códigos de salida
-tests/                976 pruebas exactas
+tests/                1100 pruebas exactas
 TEORIA_UNIFICADA.md   desarrollo matemático
 ```
 

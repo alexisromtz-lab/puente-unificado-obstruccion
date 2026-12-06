@@ -55,6 +55,11 @@ Comprueba, sin importar el paquete:
     el vector ``g`` y criterio de Gorenstein, y Laplaciano combinatorio de
     Eckmann-Hodge con la identidad de McKean-Singer, con las leyes
     ``H_UNI_45``-``H_UNI_48``.
+17. El bloque ``kirchhoff_froberg_y_macaulay`` (v0.13.0): polinomio
+    caracteristico exacto del Laplaciano con pseudo-determinantes y la
+    torsion de Kirchhoff-Cheeger, equivalencia de Froberg sobre el
+    1-esqueleto del dual de Alexander y cotas de Macaulay del ``h``-vector,
+    con las leyes ``H_UNI_49``-``H_UNI_52``.
 
 No re-deriva las matematicas: eso lo hace ``puente.py --verificar``.  Este
 script prueba integridad, forma y coherencia interna con un unico archivo.
@@ -66,7 +71,7 @@ import os
 import sys
 
 ESQUEMA = "RECIBO_UNIFICADO_CORPUS"
-VERSION = "0.12.0"
+VERSION = "0.13.0"
 INSTANCIAS = ["arbol_abierto", "ciclo_3_frustrado", "ciclo_4_consistente"]
 LENTES = [
     "algebra_fp",
@@ -1182,6 +1187,107 @@ def verificar(recibo):
     check("beh_limites", isinstance(beh.get("limites"), dict)
           and len(beh.get("limites", {})) == 5)
     check("beh_todas", beh.get("todas") is True)
+
+    kf = recibo.get("kirchhoff_froberg_y_macaulay")
+    check("kf_presente", isinstance(kf, dict), type(kf).__name__)
+    if not isinstance(kf, dict):
+        kf = {}
+    kespectro = {
+        "ciclo_3_frustrado": (
+            3, [(3, 1, 9, "2/3"), (3, 1, 9, "2/3")], "9/1", 3, 9),
+        "esfera_2": (
+            4, [(4, 1, 64, "3/4"), (6, 0, 4096, "3/2"),
+                (4, 1, 64, "3/4")], "1/1", 16, 64),
+        "c3_join_c3": (
+            6, [(6, 1, 7776, "5/6"), (15, 0, 117546246144, "17/6"),
+                (18, 0, 1586874322944, "4/1"), (9, 1, 104976, "2/1")],
+            "54/1", 1296, 7776),
+        "rp2": (
+            6, [(6, 1, 7776, "5/6"), (15, 0, 40310784, "20/3"),
+                (10, 0, 5184, "35/6")], "3/2", 1296, 7776),
+        "toro_7": (
+            7, [(7, 1, 117649, "6/7"), (21, 2, 83047723206, "37/6"),
+                (14, 1, 705894, "223/42")], "1/6", 16807, 117649),
+        "disco_3": (
+            4, [(4, 1, 64, "3/4"), (6, 0, 4096, "3/2"),
+                (4, 0, 256, "1/1"), (1, 0, 4, "1/4")], "4/1", 16, 64),
+    }
+    kfroberg = {
+        "ciclo_3_frustrado": (1, 0, True, True, 0, True),
+        "esfera_2": (1, 0, True, True, 0, True),
+        "c3_join_c3": (2, 6, True, False, 3, False),
+        "rp2": (10, 15, True, True, 2, True),
+        "toro_7": (21, 21, True, True, 2, True),
+    }
+    kmacaulay = {
+        "ciclo_3_frustrado": ([1, 1, 1], 2, True),
+        "esfera_2": ([1, 1, 1, 1], 3, True),
+        "c3_join_c3": ([1, 2, 3, 2, 1], 4, True),
+        "rp2": ([1, 3, 6, 0], 3, True),
+        "toro_7": ([1, 4, 10, -1], 3, False),
+        "disco_3": ([1, 0, 0, 0, 0], 4, True),
+    }
+    for seccion, esperado in (
+            ("espectro", set(kespectro)),
+            ("froberg", set(kfroberg)),
+            ("macaulay", set(kespectro))):
+        datos = kf.get(seccion, {})
+        check("kf_%s_testigos" % seccion, set(datos) == esperado,
+              sorted(datos))
+    for clave in sorted(kespectro):
+        n, grados_esp, tau, tau_grafo, det0 = kespectro[clave]
+        datos = kf.get("espectro", {}).get(clave, {})
+        grados = datos.get("grados", [])
+        check("%s: kf_espectro" % clave,
+              datos.get("vertices") == n
+              and len(grados) == len(grados_esp)
+              and datos.get("tau_comb") == tau
+              and datos.get("tau_grafo") == tau_grafo
+              and datos.get("det_l0") == det0
+              and datos.get("matriz_arbol_ok") is True
+              and datos.get("se_cumple") is True)
+        check("%s: kf_polinomio" % clave,
+              all(g.get("filas") == fila
+                  and g.get("beta") == beta
+                  and g.get("pseudo_determinante") == pseudo
+                  and g.get("traza_inversa") == traza_g
+                  and g.get("ceros_ok") is True
+                  and g.get("monico_ok") is True
+                  and g.get("traza_ok") is True
+                  for g, (fila, beta, pseudo, traza_g)
+                  in zip(grados, grados_esp)))
+        datos_mac = kf.get("macaulay", {}).get(clave, {})
+        h, D, ok = kmacaulay[clave]
+        check("%s: kf_macaulay" % clave,
+              datos_mac.get("h") == h
+              and datos_mac.get("D") == D
+              and datos_mac.get("macaulay_ok") is ok
+              and datos_mac.get("h_0_uno") is True)
+
+    for clave in sorted(kfroberg):
+        facetas, aristas, cordal, comp, reg, lineal = kfroberg[clave]
+        datos = kf.get("froberg", {}).get(clave, {})
+        campos = datos.get("campos", {})
+        check("%s: kf_froberg" % clave,
+              datos.get("aplica") is True
+              and datos.get("dual_facetas") == facetas
+              and datos.get("aristas") == aristas
+              and datos.get("grafo_cordal") is cordal
+              and datos.get("complemento_cordal") is comp
+              and datos.get("resolucion_lineal") is lineal
+              and datos.get("equivalencia_ok") is True
+              and all(campos.get(etiqueta, {}).get("reg") == reg
+                      for etiqueta in ("Q", "F_2", "F_3"))
+              and datos.get("se_cumple") is True)
+    kleys = kf.get("leyes", {})
+    check("kf_leyes_todas", kleys.get("todas") is True)
+    for nombre in ("H_UNI_49", "H_UNI_50", "H_UNI_51", "H_UNI_52"):
+        ley = kleys.get(nombre, {})
+        check("%s: se_cumple" % nombre, ley.get("se_cumple") is True)
+        check("%s: etiqueta" % nombre, ley.get("nombre") == nombre)
+    check("kf_limites", isinstance(kf.get("limites"), dict)
+          and len(kf.get("limites", {})) == 5)
+    check("kf_todas", kf.get("todas") is True)
 
     consistencia = recibo.get("consistencia", {})
     afirmaciones = consistencia.get("afirmaciones", [])
