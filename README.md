@@ -1,6 +1,6 @@
 # Puente Unificado de Obstrucciones de Frontera
 
-**v0.18.0** — una misma obstrucción de frontera, vista por seis lentes exactas,
+**v0.19.0** — una misma obstrucción de frontera, vista por seis lentes exactas,
 con sus correcciones de orden superior (copa, Massey y Möbius ternario), su
 geometría (el complejo de consistencia y la torre de la obstrucción), su
 **progresión** (la persistencia exacta de la filtración por tamaño de coalición),
@@ -40,7 +40,11 @@ ortogonal, dual y curva**: la suma directa de Eckmann–Hodge con la traza exact
 del Laplaciano, la dualidad de Alexander–Hochster entre los Betti del dual y la
 homología de los enlaces, la curvatura de Forman–Ricci global con el defecto
 fraccionario de regularidad y la síntesis de torsión de Smith, característica y
-Morse discreto.
+Morse discreto, y su **álgebra de operadores y compresión exacta**: los
+proyectores ortogonales con el pseudoinverso de Moore–Penrose y el relleno de
+energía mínima, la invariancia característica del polinomio-K de Hilbert entre
+`Q`, `F₂` y `F₃`, y el complejo de Morse reducido que conserva la torsión de
+Smith.
 
 Este repositorio es una *piedra de Rosetta ejecutable*: no afirma que seis teorías
 "se parezcan", sino que **calcula** un único sistema acoplado canónico y demuestra,
@@ -51,7 +55,7 @@ proyecciones del mismo hecho algebraico.
 - Cero `float`, cero red, cero reloj, cero dependencias externas.
 - Un recibo determinista `RECIBO_UNIFICADO_CORPUS.json` con sello SHA-256
   autorreferente y verificador autónomo independiente.
-- 1390 pruebas, `--self-test` con 660 comprobaciones, verificador autónomo con 906.
+- 1426 pruebas, `--self-test` con 725 comprobaciones, verificador autónomo con 935.
 
 ---
 
@@ -1187,7 +1191,79 @@ toro_7               7  [1,7,21,14]      [1,2,1]     [42,84,42]     [49,-42,0]  
 
 ---
 
-## 19. Hipótesis del puente
+## 19. Proyectores de Moore–Penrose, polinomio-K y Morse reducido (`v0.19.0`)
+
+`v0.18.0` descompuso el Laplaciano de Eckmann–Hodge en dimensiones; `v0.19.0`
+convierte esa descomposición en **operadores exactos** y añade dos invariantes
+que sobreviven al cambio de cuerpo y a la compresión de Morse. Todo se calcula
+en `Fraction`, sin resolver ningún sistema numérico y sin salir de la
+aritmética entera de Smith.
+
+**Proyectores y pseudoinverso (`H_UNI_79`).** Para `L_k = d_{k+1} d_{k+1}^T +
+d_k^T d_k`, sea `P_harm,k` el proyector ortogonal sobre `ker L_k`. Entonces
+`L_k + P_harm,k` es invertible y
+
+```
+L_k^+ = (L_k + P_harm,k)^{-1} − P_harm,k          en Q^{f_k × f_k},
+P_exact + P_coexact + P_harm = I,                 P_α² = P_α,
+P_α P_β = 0 (α ≠ β),   tr P_harm = β_k,  tr P_exact = r_{k+1},  tr P_coexact = r_k,
+L L^+ L = L,   L^+ L L^+ = L^+,   L L^+ = L^+ L = I − P_harm.
+```
+
+Para todo ciclo `z ∈ ker d_k`, el relleno de norma mínima es `y* = d_{k+1}^T
+L_k^+ z`, y se certifica `z_harm = z − d_{k+1} y* = P_harm z` junto con la
+identidad pitagórica `‖z‖² = ‖z_harm‖² + ‖d_{k+1} y*‖²`. En `rp2` y `k = 1`
+resulta `P_harm,1 = 0`: todo 1-ciclo racional es una frontera sobre `Q`, aunque
+`H_1(rp2; Z) = Z/2`. La torsión es un fenómeno entero invisible a la geometría
+racional de Hodge.
+
+**Polinomio-K (`H_UNI_80`).** La suma alternada de los Betti bigraduados del
+ideal de Stanley–Reisner del dual,
+
+```
+K(k[Δ*]; t) = Σ_{i,j} (−1)^i β_{i,j}^k(I_{Δ*}) t^j,
+```
+
+es independiente del cuerpo porque lo es el polinomio de Hilbert–Poincaré. Se
+verifica `K(Q) = K(F₂) = K(F₃)` y, con `D = dim(Δ*) + 1` y `h_{Δ*}` el
+`h`-vector, la identidad `K(t) = (1 − t)^{n−D} h_{Δ*}(t)`, junto con `K(0) = 1`
+y `K(1) = 0` en todo complejo propio. En `rp2` la tabla sobre `F₂` añade
+`(3,6,1)` y `(4,6,1)`; los signos `(−1)^3` y `(−1)^4` se cancelan y el
+polinomio-K no cambia.
+
+**Morse reducido (`H_UNI_81`, `H_UNI_82`).** El emparejamiento canónico de
+Forman induce matrices frontera enteras `d_k^M` entre celdas críticas, contando
+con signo los caminos gradiente del diagrama de Hasse. El complejo comprimido
+cumple `d_{k−1}^M d_k^M = 0` y conserva la homología entera:
+
+```
+β_k(K; Q) = c_k − rango_Q(d_{k+1}^M) − rango_Q(d_k^M),
+Tors H_k(K; Z) = Tors H_k(M_*(V); Z).
+```
+
+En `rp2` la compresión es `[1,6,15,10] → [1,1,1]` con `d_2^M = (2)`, que
+conserva `T_1 = [2]`; en `toro_7` es `[1,7,21,14] → [1,2,1]` con
+`d_1^M = d_2^M = 0`. La ley cruzada es `tr(P_harm,k) = β_k(K; Q)`.
+
+**Cierre (`H_UNI_83`).** El bloque `moore_penrose_k_polinomio` es aditivo,
+determinista, sin `float` ni rutas absolutas. La auditoría exhaustiva recorre
+`188` complejos propios con `n ≤ 4` (`4 + 18 + 166`) con `0` fallos; los diez
+testigos cubren los siete del corpus y tres controles propios.
+
+```
+testigo              n  f-vector         β           tr P_harm   tr L^+                    K(t)
+ciclo_3_frustrado    3  [1,3,3]          [1,1]       [1,1]       [2/3,2/3]                 [1,−3,3,−1]
+esfera_2             4  [1,4,6,4]        [1,0,1]     [1,0,1]     [3/4,3/2,3/4]             [1,−4,6,−4,1]
+hipergrafo_ternario  4  [1,4,6,4]        [1,0,1]     [1,0,1]     [3/4,3/2,3/4]             [1,−4,6,−4,1]
+c3_join_c3           6  [1,6,15,18,9]    [1,0,0,1]   [1,0,0,1]   [5/6,17/6,4,2]            [1,0,−9,18,−15,6,−1]
+dos_triangulos       6  [1,6,15,18,9]    [1,0,0,1]   [1,0,0,1]   [5/6,17/6,4,2]            [1,0,−9,18,−15,6,−1]
+rp2                  6  [1,6,15,10]      [1,0,0]     [1,0,0]     [5/6,20/3,35/6]           [1,0,0,−10,15,−6]
+toro_7               7  [1,7,21,14]      [1,2,1]     [1,2,1]     [6/7,37/6,223/42]         [1,0,0,0,−14,21,−7,−1]
+```
+
+---
+
+## 20. Hipótesis del puente
 
 - **H_UNI_1 (misma familia):** las seis lentes se calculan sobre la misma matriz
   de incidencia y el mismo vector de holonomía.
@@ -1291,7 +1367,7 @@ verificador como en el autónomo.
 
 ---
 
-## 20. Grados de libertad
+## 21. Grados de libertad
 
 El sistema tiene `k` variables `x_i` y `k` restricciones. Para `C_3` el sistema es
 cuadrado con `det A = 2`, sin grados de libertad racionales: la solución es única
@@ -1304,7 +1380,7 @@ reaparece como clase topológica esencial de `K` (`dof_algebraico + dof_topologi
 
 ---
 
-## 21. Uso
+## 22. Uso
 
 ```bash
 # Pruebas
@@ -1330,7 +1406,7 @@ Dos emisiones consecutivas son **byte a byte idénticas** (`cmp` RC 0).
 
 ---
 
-## 22. Estructura
+## 23. Estructura
 
 ```
 puente.py                          lanzador de la CLI
@@ -1360,10 +1436,11 @@ src/puente_unificado/
   nucleo_fraccionario_obstruccion.py  juego canonico, nucleo y certificados H_UNI_63-67
   independencia_nervio_evasividad.py  polinomio, nervio, chi_f y evasividad H_UNI_68-72
   ortogonal_dual_curvatura.py  Hodge ortogonal, dualidad de Hochster y Forman H_UNI_73-78
+  moore_penrose_k_polinomio.py  pseudoinverso, polinomio-K y Morse reducido H_UNI_79-83
   recibo.py           construcción y esquema del recibo
   verificador.py      verificación estructural y por recomputo
   cli.py              códigos de salida
-tests/                1390 pruebas exactas
+tests/                1426 pruebas exactas
 TEORIA_UNIFICADA.md   desarrollo matemático
 ```
 

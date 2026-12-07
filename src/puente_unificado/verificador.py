@@ -2707,6 +2707,117 @@ def _estructura_ortogonal_dual(bloque):
     return comprobaciones
 
 
+def _estructura_moore_penrose(bloque):
+    """Comprueba ``moore_penrose_k_polinomio`` (v0.19.0).
+
+    Recalcula desde las facetas los proyectores, el pseudoinverso, el
+    polinomio-K y el complejo de Morse reducido; recalcula tambien la
+    auditoria exhaustiva.  La igualdad del diccionario completo detecta
+    cualquier campo alterado aunque el sello se haya rehecho.
+    """
+    if not isinstance(bloque, dict):
+        return [_comprobacion("mpk_presente", False, None)]
+    comprobaciones = [_comprobacion("mpk_presente", True)]
+    comprobaciones.append(_comprobacion(
+        "mpk_claves",
+        set(bloque) == {"testigos", "auditoria_exhaustiva", "leyes",
+                        "todas", "limites", "lectura"},
+        sorted(bloque)))
+
+    from . import moore_penrose_k_polinomio as mpk
+
+    testigos = bloque.get("testigos", {})
+    esperados = mpk.testigos()
+    comprobaciones.append(_comprobacion(
+        "mpk_grupos", set(testigos) == set(esperados),
+        (sorted(testigos), sorted(esperados))))
+
+    for nombre in sorted(esperados):
+        n = esperados[nombre][0]
+        datos = testigos.get(nombre, {})
+        try:
+            facetas = sorted(int(F) for F in datos["facetas"])
+            caras = _ine_caras(n, facetas)
+            recomputado = mpk.analizar(nombre, n, caras, facetas)
+            ok = (recomputado == datos
+                  and datos.get("se_cumple") is True)
+        except (KeyError, TypeError, ValueError, ZeroDivisionError):
+            ok = False
+        comprobaciones.append(_comprobacion(
+            "%s: mpk_testigo" % nombre, ok))
+
+    # ``rp2``: armonico nulo en grado 1 y ``d_2^M = (2)``: la torsion
+    # Z/2 es invisible sobre Q y exacta sobre Z.
+    rp2 = testigos.get("rp2", {})
+    mp_rp2 = rp2.get("moore_penrose", {}).get("grados", [])
+    morse_rp2 = rp2.get("morse_reducido", {})
+    grados_rp2 = {int(g["grado"]): g for g in mp_rp2}
+    torsion_rp2 = morse_rp2.get("torsion_Morse", [])
+    comprobaciones.append(_comprobacion(
+        "mpk_rp2_armonico",
+        grados_rp2.get(1, {}).get("traza_harm") == "0"
+        and grados_rp2.get(1, {}).get("beta") == 0
+        and grados_rp2.get(1, {}).get("mp_ok") is True))
+    comprobaciones.append(_comprobacion(
+        "mpk_rp2_morse",
+        morse_rp2.get("vector_critico") == [1, 1, 1, 0, 0, 0]
+        and len(torsion_rp2) > 2 and list(torsion_rp2[2]) == [2]
+        and morse_rp2.get("homologia_ok") is True))
+    comprobaciones.append(_comprobacion(
+        "mpk_esfera_morse",
+        testigos.get("esfera_2", {}).get("morse_reducido", {})
+        .get("vector_critico") == [1, 0, 1, 0]))
+    comprobaciones.append(_comprobacion(
+        "mpk_toro_morse",
+        testigos.get("toro_7", {}).get("morse_reducido", {})
+        .get("vector_critico") == [1, 2, 1, 0, 0, 0, 0]
+        and testigos.get("toro_7", {}).get("moore_penrose", {})
+        .get("grados", [{}])[1].get("traza_harm") == "2"))
+
+    auditoria = bloque.get("auditoria_exhaustiva", {})
+    try:
+        recomputada = mpk.auditoria_exhaustiva(auditoria.get("n_max", 4))
+        auditoria_ok = recomputada == auditoria
+    except (KeyError, TypeError, ValueError, ZeroDivisionError):
+        auditoria_ok = False
+    comprobaciones.append(_comprobacion(
+        "mpk_auditoria",
+        auditoria_ok
+        and auditoria.get("propios") == 188
+        and auditoria.get("se_cumple") is True))
+
+    leyes = bloque.get("leyes", {})
+    nombres = ("H_UNI_79", "H_UNI_80", "H_UNI_81", "H_UNI_82",
+               "H_UNI_83")
+    comprobaciones.append(_comprobacion(
+        "mpk_leyes_claves",
+        set(leyes) == set(nombres), sorted(leyes)))
+    for nombre in nombres:
+        ley = leyes.get(nombre, {})
+        comprobaciones.append(_comprobacion(
+            "%s: mpk_se_cumple" % nombre,
+            ley.get("se_cumple") is True and ley.get("nombre") == nombre))
+    cierre = leyes.get("H_UNI_83", {})
+    comprobaciones.append(_comprobacion(
+        "mpk_cierre",
+        cierre.get("sin_float") is True
+        and cierre.get("sin_rutas_absolutas") is True
+        and cierre.get("corpus_ok") is True
+        and cierre.get("leyes_ok") is True))
+    comprobaciones.append(_comprobacion(
+        "mpk_limites",
+        isinstance(bloque.get("limites"), dict)
+        and len(bloque.get("limites", {})) == 6,
+        sorted(bloque.get("limites", {}))))
+    comprobaciones.append(_comprobacion(
+        "mpk_lectura",
+        isinstance(bloque.get("lectura"), str)
+        and bool(bloque.get("lectura"))))
+    comprobaciones.append(_comprobacion(
+        "mpk_todas", bloque.get("todas") is True))
+    return comprobaciones
+
+
 def verificar_estructura(recibo):
     comprobaciones = []
     comprobaciones.append(_comprobacion(
@@ -2793,6 +2904,8 @@ def verificar_estructura(recibo):
         recibo.get("independencia_nervio_y_evasividad")))
     comprobaciones.extend(_estructura_ortogonal_dual(
         recibo.get("ortogonal_dual_curvatura")))
+    comprobaciones.extend(_estructura_moore_penrose(
+        recibo.get("moore_penrose_k_polinomio")))
 
     return {
         "ok": all(c["se_cumple"] for c in comprobaciones),
@@ -3953,6 +4066,57 @@ def self_test():
         check(nombre, bloque_odc["leyes"][nombre]["se_cumple"])
     check("odc_limites_seis", len(bloque_odc["limites"]) == 6)
     check("odc_todas", bloque_odc["todas"])
+
+    # --- Moore-Penrose, polinomio-K y Morse (v0.19.0) --------------------
+    from . import moore_penrose_k_polinomio as mpk
+
+    propios_mpk = mpk.testigos()
+    check("mpk_diez_testigos", len(propios_mpk) == 10)
+    for nombre in sorted(propios_mpk):
+        n, caras, facetas = propios_mpk[nombre]
+        datos = mpk.analizar(nombre, n, caras, facetas)
+        check("%s: mpk_se_cumple" % nombre, datos["se_cumple"])
+        check("%s: mpk_moore_penrose" % nombre,
+              datos["moore_penrose"]["se_cumple"])
+        check("%s: mpk_k_polinomio" % nombre,
+              datos["k_polinomio"]["se_cumple"])
+        check("%s: mpk_morse" % nombre,
+              datos["morse_reducido"]["se_cumple"])
+        check("%s: mpk_sintesis" % nombre,
+              datos["sintesis"]["se_cumple"])
+    rp2_mpk = mpk.analizar("rp2", *propios_mpk["rp2"])
+    grados_rp2 = {g["grado"]: g for g in rp2_mpk["moore_penrose"]["grados"]}
+    check("mpk_rp2_armonico",
+          grados_rp2[1]["traza_harm"] == "0"
+          and grados_rp2[1]["beta"] == 0
+          and grados_rp2[1]["mp_ok"]
+          and grados_rp2[1]["pitagoras_ok"]
+          and grados_rp2[1]["proyeccion_ok"])
+    check("mpk_rp2_k",
+          rp2_mpk["k_polinomio"]["campos"]["Q"]["K"]
+          == rp2_mpk["k_polinomio"]["campos"]["F2"]["K"]
+          == rp2_mpk["k_polinomio"]["campos"]["F3"]["K"])
+    check("mpk_rp2_morse",
+          rp2_mpk["morse_reducido"]["vector_critico"]
+          == [1, 1, 1, 0, 0, 0]
+          and rp2_mpk["morse_reducido"]["torsion_Morse"][2] == [2])
+    toro_mpk = mpk.analizar("toro_7", *propios_mpk["toro_7"])
+    check("mpk_toro_armonico",
+          {g["grado"]: g["traza_harm"]
+           for g in toro_mpk["moore_penrose"]["grados"]}.get(1) == "2")
+    check("mpk_toro_morse",
+          toro_mpk["morse_reducido"]["vector_critico"]
+          == [1, 2, 1, 0, 0, 0, 0])
+    auditoria_mpk = mpk.auditoria_exhaustiva(4)
+    check("mpk_auditoria_188", auditoria_mpk["propios"] == 188)
+    check("mpk_auditoria_ok", auditoria_mpk["se_cumple"])
+
+    bloque_mpk = mpk.construir_moore_penrose_k_polinomio()
+    for nombre in ("H_UNI_79", "H_UNI_80", "H_UNI_81", "H_UNI_82",
+                   "H_UNI_83"):
+        check(nombre, bloque_mpk["leyes"][nombre]["se_cumple"])
+    check("mpk_limites_seis", len(bloque_mpk["limites"]) == 6)
+    check("mpk_todas", bloque_mpk["todas"])
 
     return {
         "ok": all(c["se_cumple"] for c in comprobaciones),

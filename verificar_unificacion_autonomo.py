@@ -89,6 +89,14 @@ Comprueba, sin importar el paquete:
     regularidad, y la sintesis de torsion de Smith, la bifurcacion
     caracteristica de Eagon-Reiner y el vector critico de Morse discreto,
     con las leyes ``H_UNI_73``-``H_UNI_78``.
+23. El bloque ``moore_penrose_k_polinomio`` (v0.19.0): proyectores
+    ortogonales ``P_exact + P_coexact + P_harm = I``, pseudoinverso de
+    Moore-Penrose ``L^+ = (L + P_harm)^{-1} - P_harm`` con las cuatro
+    ecuaciones y la identidad de energia minima, polinomio-K
+    ``K(k[Delta^v]; t)`` invariante en ``Q``, ``F_2`` y ``F_3`` con
+    ``K(0) = 1`` y ``K(1) = 0``, complejo de Morse reducido que conserva la
+    torsion de Smith y la sintesis ``tr P_harm = beta = c - rangos``, con
+    las leyes ``H_UNI_79``-``H_UNI_83``.
 
 No re-deriva las matematicas: eso lo hace ``puente.py --verificar``.  Este
 script prueba integridad, forma y coherencia interna con un unico archivo.
@@ -101,7 +109,7 @@ import sys
 from fractions import Fraction
 
 ESQUEMA = "RECIBO_UNIFICADO_CORPUS"
-VERSION = "0.18.0"
+VERSION = "0.19.0"
 INSTANCIAS = ["arbol_abierto", "ciclo_3_frustrado", "ciclo_4_consistente"]
 LENTES = [
     "algebra_fp",
@@ -1327,6 +1335,566 @@ def _odc_analizar(nombre, n, datos):
                           and hochster["se_cumple"]
                           and forman["se_cumple"]
                           and sintesis["se_cumple"]),
+    }
+
+
+def _mpk_rref(A):
+    """RREF exacta: devuelve ``(R, pivotes, rango)`` sobre ``Q``."""
+    if not A:
+        return [], [], 0
+    M = [[Fraction(v) for v in fila] for fila in A]
+    filas = len(M)
+    columnas = len(M[0]) if filas else 0
+    pivotes = []
+    rango = 0
+    for columna in range(columnas):
+        pivote = None
+        for i in range(rango, filas):
+            if M[i][columna] != 0:
+                pivote = i
+                break
+        if pivote is None:
+            continue
+        M[rango], M[pivote] = M[pivote], M[rango]
+        escala = M[rango][columna]
+        M[rango] = [v / escala for v in M[rango]]
+        for i in range(filas):
+            if i != rango and M[i][columna] != 0:
+                factor = M[i][columna]
+                M[i] = [a - factor * b for a, b in zip(M[i], M[rango])]
+        pivotes.append(columna)
+        rango += 1
+        if rango == filas:
+            break
+    return M, pivotes, rango
+
+
+def _mpk_inversa(M):
+    m = len(M)
+    aumentada = [
+        [Fraction(M[i][j]) for j in range(m)]
+        + [Fraction(1 if i == j else 0) for j in range(m)]
+        for i in range(m)
+    ]
+    R, pivotes, rango = _mpk_rref(aumentada)
+    if rango != m or pivotes != list(range(m)):
+        raise ZeroDivisionError("matriz singular")
+    return [fila[m:] for fila in R]
+
+
+def _mpk_columnas(A):
+    if not A or not A[0]:
+        return []
+    m = len(A)
+    _, pivotes, _ = _mpk_rref(A)
+    return [[Fraction(A[i][j]) for i in range(m)] for j in pivotes]
+
+
+def _mpk_nucleo(A):
+    if not A:
+        return []
+    columnas = len(A[0])
+    R, pivotes, _ = _mpk_rref(A)
+    libres = [j for j in range(columnas) if j not in pivotes]
+    base = []
+    for libre in libres:
+        vector = [Fraction(0)] * columnas
+        vector[libre] = Fraction(1)
+        for fila, pivote in enumerate(pivotes):
+            vector[pivote] = -R[fila][libre]
+        base.append(vector)
+    return base
+
+
+def _mpk_punto(u, v):
+    return sum(a * b for a, b in zip(u, v))
+
+
+def _mpk_proyector(m, base):
+    r = len(base)
+    if r == 0:
+        return [[Fraction(0)] * m for _ in range(m)]
+    gram = [[_mpk_punto(base[a], base[b]) for b in range(r)]
+            for a in range(r)]
+    gram_inversa = _mpk_inversa(gram)
+    P = [[Fraction(0)] * m for _ in range(m)]
+    for i in range(m):
+        for j in range(m):
+            total = Fraction(0)
+            for a in range(r):
+                if base[a][i] == 0:
+                    continue
+                for b in range(r):
+                    total += base[a][i] * gram_inversa[a][b] * base[b][j]
+            P[i][j] = total
+    return P
+
+
+def _mpk_identidad(m):
+    return [[Fraction(1 if i == j else 0) for j in range(m)]
+            for i in range(m)]
+
+
+def _mpk_mul(A, B):
+    if not A or not B:
+        return []
+    return [[sum(A[i][t] * B[t][j] for t in range(len(B)))
+             for j in range(len(B[0]))] for i in range(len(A))]
+
+
+def _mpk_igual(A, B):
+    return (len(A) == len(B)
+            and all(len(a) == len(b) and a == b for a, b in zip(A, B)))
+
+
+def _mpk_traza(A):
+    return sum(A[i][i] for i in range(len(A)))
+
+
+def _mpk_transpuesta(A):
+    if not A:
+        return []
+    return [[A[i][j] for i in range(len(A))] for j in range(len(A[0]))]
+
+
+def _mpk_s(valor):
+    return str(Fraction(valor))
+
+
+def _mpk_normaliza(polinomio):
+    salida = list(polinomio)
+    while len(salida) > 1 and salida[-1] == 0:
+        salida.pop()
+    return salida
+
+
+def _mpk_producto(a, b):
+    salida = [0] * (len(a) + len(b) - 1)
+    for i, x in enumerate(a):
+        for j, y in enumerate(b):
+            salida[i + j] += x * y
+    return _mpk_normaliza(salida)
+
+
+def _mpk_evalua(polinomio, t):
+    total = 0
+    for coeficiente in reversed(polinomio):
+        total = total * t + coeficiente
+    return total
+
+
+def _mpk_comb(n, k):
+    if k < 0 or k > n:
+        return 0
+    total = 1
+    for i in range(k):
+        total = total * (n - i) // (i + 1)
+    return total
+
+
+def _mpk_ordinario(n, caras):
+    """Betti ordinarios con exactamente ``n`` entradas (como el paquete)."""
+    base = _odc_betti_ordinario(n, caras)
+    return list(base) + [0] * (n - len(base))
+
+
+def _mpk_h_vector(n, caras):
+    f = _odc_f_vector(n, caras)
+    dimension = max((k for k in range(n + 1) if f[k]), default=-1)
+    D = dimension + 1
+    extendida = [1] + [f[j] for j in range(min(D, len(f)))]
+    h = []
+    for i in range(D + 1):
+        total = 0
+        for j in range(i + 1):
+            if j < len(extendida):
+                total += ((-1) ** (i - j)
+                          * _mpk_comb(D - j, i - j) * extendida[j])
+        h.append(total)
+    return D, h
+
+
+def _mpk_ciclos(n, caras, k, fk):
+    if k >= 1:
+        return _mpk_nucleo(_ine_frontera(n, caras, k))
+    return _mpk_identidad(fk)
+
+
+def _mpk_grado_mp(n, caras, k):
+    L = _odc_laplaciano(n, caras, k)
+    fk = len(L)
+    if fk == 0:
+        return {
+            "grado": k, "filas": 0, "beta": 0, "rango_L": 0,
+            "rango_pseudoinverso": 0, "rango_exacto": 0,
+            "rango_coexacto": 0, "traza_harm": "0/1",
+            "traza_pseudoinverso": "0/1", "mp_ok": True,
+            "simetria_ok": True, "energia_ciclos": 0,
+            "pitagoras_ok": True, "proyeccion_ok": True,
+            "se_cumple": True,
+        }
+    superior = _ine_frontera(n, caras, k + 1)
+    if not superior:
+        superior = [[] for _ in range(fk)]
+    inferior = _ine_frontera(n, caras, k) if k >= 1 else []
+    base_h = _mpk_nucleo(L)
+    base_e = _mpk_columnas(superior)
+    base_c = _mpk_columnas(_mpk_transpuesta(inferior)
+                           if inferior else [])
+    P_h = _mpk_proyector(fk, base_h)
+    P_e = _mpk_proyector(fk, base_e)
+    P_c = _mpk_proyector(fk, base_c)
+    Lq = [[Fraction(v) for v in fila] for fila in L]
+    aumentada = [[Lq[i][j] + P_h[i][j] for j in range(fk)]
+                 for i in range(fk)]
+    inversa = _mpk_inversa(aumentada)
+    Lp = [[inversa[i][j] - P_h[i][j] for j in range(fk)]
+          for i in range(fk)]
+
+    identidad = _mpk_identidad(fk)
+    cero = [[Fraction(0)] * fk for _ in range(fk)]
+    particion = _mpk_igual(
+        [[P_h[i][j] + P_e[i][j] + P_c[i][j] for j in range(fk)]
+         for i in range(fk)], identidad)
+    idempotencia = all(
+        _mpk_igual(_mpk_mul(P, P), P) for P in (P_h, P_e, P_c))
+    ortogonalidad = (
+        _mpk_igual(_mpk_mul(P_h, P_e), cero)
+        and _mpk_igual(_mpk_mul(P_h, P_c), cero)
+        and _mpk_igual(_mpk_mul(P_e, P_c), cero))
+    complemento = [[identidad[i][j] - P_h[i][j] for j in range(fk)]
+                   for i in range(fk)]
+    mp1 = _mpk_igual(_mpk_mul(_mpk_mul(Lq, Lp), Lq), Lq)
+    mp2 = _mpk_igual(_mpk_mul(_mpk_mul(Lp, Lq), Lp), Lp)
+    mp3 = _mpk_igual(_mpk_mul(Lq, Lp), complemento)
+    mp4 = _mpk_igual(_mpk_mul(Lp, Lq), complemento)
+    simetria = (
+        _mpk_igual(_mpk_transpuesta(Lp), Lp)
+        and _mpk_igual(_mpk_transpuesta(_mpk_mul(Lq, Lp)),
+                       _mpk_mul(Lq, Lp)))
+
+    ciclos = _mpk_ciclos(n, caras, k, fk)
+    pitagoras_ok = True
+    proyeccion_ok = True
+    for z in ciclos:
+        y = [sum(Lp[i][j] * z[j] for j in range(fk)) for i in range(fk)]
+        if superior and superior[0]:
+            relleno = [sum(superior[i][j] * y[i] for i in range(fk))
+                       for j in range(len(superior[0]))]
+            exacto = [sum(superior[i][j] * relleno[j]
+                          for j in range(len(superior[0])))
+                      for i in range(fk)]
+        else:
+            exacto = [Fraction(0)] * fk
+        armonico = [z[i] - exacto[i] for i in range(fk)]
+        esperado = [sum(P_h[i][j] * z[j] for j in range(fk))
+                    for i in range(fk)]
+        proyeccion_ok = proyeccion_ok and armonico == esperado
+        pitagoras_ok = pitagoras_ok and (
+            _mpk_punto(z, z)
+            == _mpk_punto(armonico, armonico) + _mpk_punto(exacto, exacto))
+
+    rango_L = _ine_rango(L, 0) if L and L[0] else 0
+    beta = fk - rango_L
+    traza_h = _mpk_traza(P_h)
+    se_cumple = bool(
+        particion and idempotencia and ortogonalidad
+        and mp1 and mp2 and mp3 and mp4 and simetria
+        and pitagoras_ok and proyeccion_ok
+        and traza_h == Fraction(beta)
+        and _mpk_traza(P_e) == Fraction(len(base_e))
+        and _mpk_traza(P_c) == Fraction(len(base_c)))
+    return {
+        "grado": k, "filas": fk, "beta": beta, "rango_L": rango_L,
+        "rango_pseudoinverso": _ine_rango(Lp, 0) if Lp and Lp[0] else 0,
+        "rango_exacto": len(base_e), "rango_coexacto": len(base_c),
+        "traza_harm": _mpk_s(traza_h),
+        "traza_pseudoinverso": _mpk_s(_mpk_traza(Lp)),
+        "mp_ok": bool(mp1 and mp2 and mp3 and mp4),
+        "simetria_ok": bool(simetria),
+        "energia_ciclos": len(ciclos),
+        "pitagoras_ok": bool(pitagoras_ok),
+        "proyeccion_ok": bool(proyeccion_ok),
+        "se_cumple": se_cumple,
+    }
+
+
+def _mpk_k(n, caras):
+    dual = _ine_dual(n, caras)
+    tablas = {}
+    campos = {}
+    for etiqueta, p in (("Q", 0), ("F2", 2), ("F3", 3)):
+        tabla = _odc_tabla_hochster(n, dual, p)
+        maxj = max((j for (_, j) in tabla), default=0)
+        K = [0] * (maxj + 1)
+        for (i, j), b in tabla.items():
+            K[j] += (-1) ** i * b
+        K = _mpk_normaliza(K)
+        diagonales = sorted({j - i for (i, j), b in tabla.items()
+                             if i >= 1 and b})
+        tablas[etiqueta] = tabla
+        campos[etiqueta] = {
+            "K": K, "grado_max": len(K) - 1, "terminos": len(tabla),
+            "diagonales": diagonales,
+            "evaluacion_0": _mpk_evalua(K, 0),
+            "evaluacion_1": _mpk_evalua(K, 1),
+        }
+
+    D, h = _mpk_h_vector(n, dual)
+    factor = [1]
+    for _ in range(max(0, n - D)):
+        factor = _mpk_producto(factor, [1, -1])
+    factor = _mpk_producto(factor, h)
+    K_Q = campos["Q"]["K"]
+
+    def diferencia(base, otra):
+        salida = []
+        for clave in sorted(set(base) | set(otra)):
+            delta = otra.get(clave, 0) - base.get(clave, 0)
+            if delta:
+                salida.append([clave[0], clave[1], delta])
+        return salida
+
+    invariante = K_Q == campos["F2"]["K"] == campos["F3"]["K"]
+    factor_ok = K_Q == factor
+    return {
+        "dual_caras": len(dual),
+        "D": D,
+        "h": list(h),
+        "campos": campos,
+        "diferencia_F2": diferencia(tablas["Q"], tablas["F2"]),
+        "diferencia_F3": diferencia(tablas["Q"], tablas["F3"]),
+        "factor": factor,
+        "invariante_ok": bool(invariante),
+        "factor_ok": bool(factor_ok),
+        "evaluacion_0_ok": campos["Q"]["evaluacion_0"] == 1,
+        "evaluacion_1_ok": campos["Q"]["evaluacion_1"] == 0,
+        "se_cumple": bool(
+            invariante and factor_ok
+            and campos["Q"]["evaluacion_0"] == 1
+            and campos["Q"]["evaluacion_1"] == 0),
+    }
+
+
+def _mpk_signo(upper, lower):
+    vertices = [v for v in range(upper.bit_length()) if (upper >> v) & 1]
+    eliminado = upper & ~lower
+    return -1 if vertices.index(eliminado.bit_length() - 1) % 2 else 1
+
+
+def _mpk_contribuciones(n, celda, emparejado, criticas, tope):
+    salida = {}
+
+    def dfs(cell, coef, visitadas):
+        vertices = [v for v in range(n) if (cell >> v) & 1]
+        for posicion, vertice in enumerate(vertices):
+            baja = cell & ~(1 << vertice)
+            if baja in visitadas:
+                continue
+            signo = -1 if posicion % 2 else 1
+            if baja in criticas:
+                salida[baja] = salida.get(baja, 0) - coef * signo
+            else:
+                sube = emparejado.get(baja)
+                if sube is not None and _ine_bits(sube) == tope + 1:
+                    dfs(sube,
+                        coef * (-signo) * _mpk_signo(sube, baja),
+                        visitadas | {baja, sube})
+
+    dfs(celda, 1, {celda})
+    return salida
+
+
+def _mpk_morse(n, caras):
+    pares, criticas = _odc_emparejamiento(n, caras)
+    emparejado = {}
+    for inferior, superior in pares:
+        emparejado[inferior] = superior
+        emparejado[superior] = inferior
+    conjunto = set(criticas)
+    maxd = max((_ine_bits(S) - 1 for S in criticas), default=-1)
+    matrices = {}
+    for k in range(1, maxd + 1):
+        filas = [S for S in criticas if _ine_bits(S) == k]
+        columnas = [S for S in criticas if _ine_bits(S) == k + 1]
+        indice = {S: i for i, S in enumerate(filas)}
+        matriz = [[0] * len(columnas) for _ in filas]
+        for j, celda in enumerate(columnas):
+            for baja, valor in _mpk_contribuciones(
+                    n, celda, emparejado, conjunto, k).items():
+                if baja in indice:
+                    matriz[indice[baja]][j] += valor
+        matrices[k] = (len(filas), len(columnas), matriz)
+
+    dims = [0] * n
+    for S in criticas:
+        dims[_ine_bits(S) - 1] += 1
+    datos_smith = {}
+    for k in range(1, maxd + 1):
+        _, _, matriz = matrices.get(k, (0, 0, []))
+        diagonal = _odc_smith(matriz) if (matriz and matriz[0]) else []
+        datos_smith[k] = {
+            "rango": sum(1 for d in diagonal if d),
+            "factores": [d for d in diagonal if d > 1],
+        }
+    betti_morse = [0] * n
+    torsion_morse = [[] for _ in range(n + 1)]
+    for k in range(maxd + 1):
+        betti_morse[k] = (
+            dims[k] - datos_smith.get(k, {}).get("rango", 0)
+            - datos_smith.get(k + 1, {}).get("rango", 0))
+        torsion_morse[k + 1] = list(
+            datos_smith.get(k + 1, {}).get("factores", []))
+
+    d_cuadrado = True
+    for k in range(1, maxd):
+        filas_k, _, izquierda = matrices.get(k, (0, 0, []))
+        _, _, derecha = matrices.get(k + 1, (0, 0, []))
+        if not izquierda or not derecha or not derecha[0]:
+            continue
+        for r in range(filas_k):
+            for c in range(len(derecha[0])):
+                if sum(izquierda[r][t] * derecha[t][c]
+                       for t in range(len(derecha))) != 0:
+                    d_cuadrado = False
+
+    betti_K = _mpk_ordinario(n, caras)
+    torsion_K = _odc_homologia(n, caras)["torsion"]
+    homologia_ok = betti_morse == betti_K and torsion_morse == torsion_K
+    lista = [
+        {
+            "grado": k,
+            "filas": matrices[k][0],
+            "columnas": matrices[k][1],
+            "matriz": [list(fila) for fila in matrices[k][2]],
+            "rango": datos_smith.get(k, {}).get("rango", 0),
+            "factores": list(datos_smith.get(k, {}).get("factores", [])),
+        }
+        for k in sorted(matrices)
+    ]
+    return {
+        "vector_critico": list(dims),
+        "pares": len(pares),
+        "criticas": [int(S) for S in criticas],
+        "matrices": lista,
+        "d_cuadrado": bool(d_cuadrado),
+        "betti_Morse": betti_morse,
+        "torsion_Morse": torsion_morse,
+        "betti_K": betti_K,
+        "torsion_K": torsion_K,
+        "homologia_ok": bool(homologia_ok),
+        "se_cumple": bool(d_cuadrado and homologia_ok),
+    }
+
+
+def _mpk_analizar(nombre, n, datos):
+    facetas = sorted(int(F) for F in datos["facetas"])
+    caras = _nuc_caras(n, facetas)
+    f = _odc_f_vector(n, caras)
+    dimension = max((k for k in range(n + 1) if f[k]), default=-1)
+    mp = {
+        "grados": [_mpk_grado_mp(n, caras, k)
+                   for k in range(dimension + 1)],
+    }
+    mp["ciclos"] = sum(g["energia_ciclos"] for g in mp["grados"])
+    mp["se_cumple"] = all(g["se_cumple"] for g in mp["grados"])
+    kp = _mpk_k(n, caras)
+    morse = _mpk_morse(n, caras)
+    betti = _mpk_ordinario(n, caras)
+    matrices = {m["grado"]: m for m in morse["matrices"]}
+    grados = []
+    for k in range(len(betti)):
+        traza = (Fraction(mp["grados"][k]["traza_harm"])
+                 if k < len(mp["grados"]) else Fraction(0))
+        critico = morse["vector_critico"][k]
+        rango_sup = matrices.get(k + 1, {}).get("rango", 0)
+        rango_inf = matrices.get(k, {}).get("rango", 0)
+        grados.append({
+            "grado": k,
+            "criticas": critico,
+            "rango_superior": rango_sup,
+            "rango_inferior": rango_inf,
+            "beta": betti[k],
+            "traza_harm": _mpk_s(traza),
+            "ok": bool(critico - rango_sup - rango_inf == betti[k]
+                       and traza == Fraction(betti[k])),
+        })
+    conservacion = all(g["ok"] for g in grados)
+    torsion_ok = morse["torsion_Morse"] == morse["torsion_K"]
+    sintesis_ok = bool(
+        conservacion and torsion_ok
+        and kp["invariante_ok"] and kp["factor_ok"])
+    return {
+        "nombre": nombre,
+        "vertices": int(n),
+        "facetas": facetas,
+        "f_vector": f,
+        "dimension": dimension,
+        "moore_penrose": mp,
+        "k_polinomio": kp,
+        "morse_reducido": morse,
+        "sintesis": {
+            "beta": list(betti),
+            "grados": grados,
+            "conservacion_ok": bool(conservacion),
+            "k_invariante_ok": kp["invariante_ok"],
+            "torsion_ok": bool(torsion_ok),
+            "se_cumple": sintesis_ok,
+        },
+        "se_cumple": bool(mp["se_cumple"] and kp["se_cumple"]
+                          and morse["se_cumple"] and sintesis_ok),
+    }
+
+
+def _mpk_complejos_facetas(n):
+    mascaras = list(range(1, 1 << n))
+    salida = []
+    facetas = []
+
+    def recorrer(i):
+        if i == len(mascaras):
+            salida.append(tuple(facetas))
+            return
+        recorrer(i + 1)
+        M = mascaras[i]
+        if all((M & F) != F and (M & F) != M for F in facetas):
+            facetas.append(M)
+            recorrer(i + 1)
+            facetas.pop()
+
+    recorrer(0)
+    return salida
+
+
+def _mpk_auditoria(n_max=4):
+    por_n = []
+    fallos = []
+    total = 0
+    for n in range(2, n_max + 1):
+        complejos = _mpk_complejos_facetas(n)
+        propios = 0
+        fallos_n = 0
+        for facetas in complejos:
+            caras = _nuc_caras(n, facetas)
+            if ((1 << n) - 1) in caras:
+                continue
+            propios += 1
+            datos = _mpk_analizar(
+                "experimento", n, {"facetas": list(facetas)})
+            if not datos["se_cumple"]:
+                fallos_n += 1
+                if len(fallos) < 10:
+                    fallos.append({"n": n,
+                                   "facetas": [int(F) for F in facetas]})
+        total += propios
+        por_n.append({"n": n, "complejos": len(complejos),
+                      "propios": propios, "fallos": fallos_n})
+    return {
+        "n_max": n_max,
+        "por_n": por_n,
+        "propios": total,
+        "fallos": fallos,
+        "se_cumple": not fallos,
     }
 
 
@@ -3146,6 +3714,98 @@ def verificar(recibo):
     check("odc_lectura", isinstance(odc.get("lectura"), str)
           and bool(odc.get("lectura")))
     check("odc_todas", odc.get("todas") is True)
+
+    # --- Moore-Penrose, polinomio-K y Morse (v0.19.0) ------------------
+    mpk = recibo.get("moore_penrose_k_polinomio", {})
+    check("mpk_presente", isinstance(mpk, dict) and bool(mpk))
+    check("mpk_claves",
+          set(mpk) == {"testigos", "auditoria_exhaustiva", "leyes",
+                       "todas", "limites", "lectura"}, sorted(mpk))
+    mpk_testigos = mpk.get("testigos", {})
+    mpk_esperados = {
+        "agujereado_3", "agujereado_4", "c3_join_c3",
+        "ciclo_3_frustrado", "dos_triangulos", "esfera_2",
+        "hipergrafo_ternario", "rp2", "toro_7", "triangulo_con_arista",
+    }
+    check("mpk_grupos", set(mpk_testigos) == mpk_esperados,
+          sorted(mpk_testigos))
+    for nombre in sorted(mpk_testigos):
+        datos = mpk_testigos[nombre]
+        try:
+            recomputado = _mpk_analizar(nombre, int(datos["vertices"]),
+                                        datos)
+            ok = bool(recomputado == datos
+                      and datos.get("se_cumple") is True)
+        except (KeyError, TypeError, ValueError, ZeroDivisionError):
+            ok = False
+        check("%s: mpk_testigo" % nombre, ok)
+
+    mpk_aud = mpk.get("auditoria_exhaustiva", {})
+    try:
+        aud_recomputada = _mpk_auditoria(mpk_aud.get("n_max", 4))
+        aud_ok = aud_recomputada == mpk_aud
+    except (KeyError, TypeError, ValueError, ZeroDivisionError):
+        aud_ok = False
+    check("mpk_auditoria", aud_ok
+          and mpk_aud.get("propios") == 188
+          and mpk_aud.get("se_cumple") is True)
+
+    mpk_leyes = mpk.get("leyes", {})
+    mpk_nombres = ("H_UNI_79", "H_UNI_80", "H_UNI_81", "H_UNI_82",
+                   "H_UNI_83")
+    check("mpk_leyes_claves",
+          set(mpk_leyes) == set(mpk_nombres), sorted(mpk_leyes))
+    for nombre in mpk_nombres:
+        ley = mpk_leyes.get(nombre, {})
+        check("%s: mpk_se_cumple" % nombre,
+              ley.get("se_cumple") is True
+              and ley.get("nombre") == nombre)
+    cierre_mpk = mpk_leyes.get("H_UNI_83", {})
+    check("mpk_cierre",
+          cierre_mpk.get("sin_float") is True
+          and cierre_mpk.get("sin_rutas_absolutas") is True
+          and cierre_mpk.get("corpus_ok") is True
+          and cierre_mpk.get("leyes_ok") is True)
+    check("mpk_limites", isinstance(mpk.get("limites"), dict)
+          and len(mpk.get("limites", {})) == 6)
+    check("mpk_lectura", isinstance(mpk.get("lectura"), str)
+          and bool(mpk.get("lectura")))
+    check("mpk_todas", mpk.get("todas") is True)
+
+    rp2_mpk = mpk_testigos.get("rp2", {})
+    grados_rp2 = {int(g["grado"]): g
+                  for g in rp2_mpk.get("moore_penrose", {})
+                  .get("grados", [])}
+    morse_rp2 = rp2_mpk.get("morse_reducido", {})
+    check("mpk_rp2_armonico",
+          grados_rp2.get(1, {}).get("traza_harm") == "0"
+          and grados_rp2.get(1, {}).get("beta") == 0
+          and grados_rp2.get(1, {}).get("mp_ok") is True
+          and grados_rp2.get(1, {}).get("pitagoras_ok") is True
+          and grados_rp2.get(1, {}).get("proyeccion_ok") is True)
+    check("mpk_rp2_k",
+          rp2_mpk.get("k_polinomio", {}).get("invariante_ok") is True
+          and rp2_mpk.get("k_polinomio", {})
+          .get("campos", {}).get("Q", {}).get("K")
+          == rp2_mpk.get("k_polinomio", {})
+          .get("campos", {}).get("F2", {}).get("K")
+          == rp2_mpk.get("k_polinomio", {})
+          .get("campos", {}).get("F3", {}).get("K"))
+    check("mpk_rp2_morse",
+          morse_rp2.get("vector_critico") == [1, 1, 1, 0, 0, 0]
+          and len(morse_rp2.get("torsion_Morse", [])) > 2
+          and list(morse_rp2["torsion_Morse"][2]) == [2]
+          and morse_rp2.get("homologia_ok") is True)
+    check("mpk_esfera_morse",
+          mpk_testigos.get("esfera_2", {}).get("morse_reducido", {})
+          .get("vector_critico") == [1, 0, 1, 0])
+    check("mpk_toro_morse",
+          mpk_testigos.get("toro_7", {}).get("morse_reducido", {})
+          .get("vector_critico") == [1, 2, 1, 0, 0, 0, 0]
+          and {int(g["grado"]): g["traza_harm"]
+               for g in mpk_testigos.get("toro_7", {})
+               .get("moore_penrose", {}).get("grados", [])}
+          .get(1) == "2")
 
     consistencia = recibo.get("consistencia", {})
     afirmaciones = consistencia.get("afirmaciones", [])

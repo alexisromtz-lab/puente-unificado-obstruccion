@@ -8,7 +8,7 @@ Estructura::
 
     {
       "esquema": "RECIBO_UNIFICADO_CORPUS",
-      "version": "0.18.0",
+      "version": "0.19.0",
       "sistema": {...},
       "instancias": {
          "ciclo_3_frustrado": {"lentes": {...}, "obstruccion": true},
@@ -140,6 +140,16 @@ Alexander-Hochster ``beta_{i,j}(R/I_{K*}) = sum_{|W|=j} dim H~_{i-2}``
 fraccionario de regularidad, y la sintesis de torsion de Smith, la
 bifurcacion caracteristica de Eagon-Reiner y el vector critico de Morse
 discreto ``H_UNI_73``-``H_UNI_78``.
+El bloque ``moore_penrose_k_polinomio`` (v0.19.0) anade los proyectores
+ortogonales ``P_exact + P_coexact + P_harm = I`` y el pseudoinverso de
+Moore-Penrose ``L_k^+ = (L_k + P_harm,k)^{-1} - P_harm,k`` con las cuatro
+ecuaciones ``L L^+ L = L``, la identidad de energia minima
+``||z||^2 = ||z_harm||^2 + ||d d^T L^+ z||^2``, el polinomio-K
+``K(k[Delta^v]; t) = sum (-1)^i beta_{i,j} t^j`` invariante en ``Q``,
+``F_2`` y ``F_3`` con ``K(0) = 1`` y ``K(1) = 0``, el complejo de Morse
+reducido que conserva la torsion de Smith, y la sintesis
+``tr P_harm,k = beta_k = c_k - rango_Q d^M_{k+1} - rango_Q d^M_k``
+``H_UNI_79``-``H_UNI_83``.
 """
 
 from . import __version__
@@ -158,6 +168,7 @@ from . import (
     juegos_kkt,
     kirchhoff_froberg,
     morse_reisner,
+    moore_penrose_k_polinomio,
     nucleo_fraccionario_obstruccion,
     orden_superior,
     ortogonal_dual_curvatura,
@@ -462,6 +473,9 @@ def construir_recibo():
         "ortogonal_dual_curvatura":
             ortogonal_dual_curvatura
             .construir_ortogonal_dual_curvatura(),
+        "moore_penrose_k_polinomio":
+            moore_penrose_k_polinomio
+            .construir_moore_penrose_k_polinomio(),
     }
     cuerpo["consistencia"] = _consistencia(instancias)
     return sellar(cuerpo)

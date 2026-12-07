@@ -69,7 +69,7 @@ def _mutar(recibo):
     """Devuelve una copia alterada y **re-sellada**: el sello es valido para
     el cuerpo falso, de modo que solo el recomputo matematico lo detecta.
 
-    Se alteran dieciocho capas: una lente primaria de ``v0.1.0``, un testigo del
+    Se alteran diecinueve capas: una lente primaria de ``v0.1.0``, un testigo del
     bloque ``orden_superior`` de ``v0.2.0``, la ``torre_obstruccion`` de
     ``v0.3.0``, la ``persistencia_consistencia`` de ``v0.4.0``, la
     ``dualidad_alexander`` de ``v0.5.0``, el bloque
@@ -85,7 +85,8 @@ def _mutar(recibo):
     ``betti_graduados_calor_ollivier_y_rigidez`` de ``v0.15.0`` y el bloque
     ``nucleo_fraccionario_obstruccion`` de ``v0.16.0`` y el bloque
     ``independencia_nervio_y_evasividad`` de ``v0.17.0`` y el bloque
-    ``ortogonal_dual_curvatura`` de ``v0.18.0``.  El sello re-hecho
+    ``ortogonal_dual_curvatura`` de ``v0.18.0`` y el bloque
+    ``moore_penrose_k_polinomio`` de ``v0.19.0``.  El sello re-hecho
     es correcto, asi que la unica defensa posible es recalcular las
     matematicas.
     """
@@ -223,13 +224,29 @@ def _mutar(recibo):
                    "H_UNI_77", "H_UNI_78"):
         odc["leyes"][nombre]["se_cumple"] = False
     odc["todas"] = False
+    mpk = copia["moore_penrose_k_polinomio"]
+    mpk["testigos"]["esfera_2"]["moore_penrose"]["grados"][0][
+        "traza_harm"] = "2"
+    mpk["testigos"]["toro_7"]["moore_penrose"]["grados"][1][
+        "traza_pseudoinverso"] = "0"
+    mpk["testigos"]["rp2"]["k_polinomio"]["campos"]["F2"]["K"][5] = 1
+    mpk["testigos"]["rp2"]["morse_reducido"]["torsion_Morse"][2] = []
+    mpk["testigos"]["rp2"]["morse_reducido"]["matrices"][1][
+        "matriz"][0][0] = 1
+    mpk["testigos"]["ciclo_3_frustrado"]["sintesis"]["grados"][1][
+        "beta"] = 0
+    mpk["auditoria_exhaustiva"]["propios"] = 187
+    for nombre in ("H_UNI_79", "H_UNI_80", "H_UNI_81", "H_UNI_82",
+                   "H_UNI_83"):
+        mpk["leyes"][nombre]["se_cumple"] = False
+    mpk["todas"] = False
     return sellar(copia)
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(
         prog="puente.py",
-        description="Puente unificado de obstrucciones de frontera (v0.18.0).",
+        description="Puente unificado de obstrucciones de frontera (v0.19.0).",
     )
     parser.add_argument("--self-test", action="store_true",
                         help="prueba las seis lentes, la torre, la persistencia, la dualidad, los joins, la homologia entera, Stanley-Reisner/Morse, Hochster/Morse/copa, Auslander-Terai/colapso/UCT, BEH/Gorenstein/Hodge, Kirchhoff/Froberg/Macaulay, Hodge/Forman/Reisner, Betti/calor/Ollivier/rigidez, el nucleo fraccionario, independencia/nervio/evasividad y ortogonal/dual/curvatura")

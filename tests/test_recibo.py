@@ -129,7 +129,7 @@ class PruebasRecibo(unittest.TestCase):
             self.assertIn(requerido, nombres)
 
     def test_claves_v015_intactas(self):
-        # v0.18.0 anade ``ortogonal_dual_curvatura`` sin tocar lo previo.
+        # v0.19.0 anade ``moore_penrose_k_polinomio`` sin tocar lo previo.
         self.assertEqual(
             set(self.recibo),
             {"esquema", "version", "sistema", "instancias",
@@ -146,6 +146,7 @@ class PruebasRecibo(unittest.TestCase):
              "nucleo_fraccionario_obstruccion",
              "independencia_nervio_y_evasividad",
              "ortogonal_dual_curvatura",
+             "moore_penrose_k_polinomio",
              "consistencia", "sha256"},
         )
         c3 = self.recibo["instancias"]["ciclo_3_frustrado"]["lentes"][
@@ -154,7 +155,7 @@ class PruebasRecibo(unittest.TestCase):
         self.assertEqual(c3["invariantes_smith"], [1, 1, 2])
 
     def test_version_diecisiete(self):
-        self.assertEqual(self.recibo["version"], "0.18.0")
+        self.assertEqual(self.recibo["version"], "0.19.0")
 
     def test_bloque_torre_presente(self):
         torre = self.recibo["torre_obstruccion"]

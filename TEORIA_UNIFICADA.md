@@ -2593,7 +2593,167 @@ el barrido exhaustivo vive en las pruebas.
 
 ---
 
-## 24. Determinismo y verificabilidad
+## 24. Proyectores de Moore–Penrose, polinomio-K y Morse reducido (`v0.19.0`)
+
+La capa anterior descompuso cada grado del complejo en suma directa ortogonal.
+Esta capa sustituye la igualdad de dimensiones por **operadores exactos** y
+estudia dos invariantes que no dependen de la elección de cuerpo ni del campo
+de Morse: el pseudoinverso de Moore–Penrose con su relleno de energía mínima,
+el polinomio-K de Hilbert–Poincaré del dual de Alexander, y la compresión de
+Morse que conserva la torsión entera de Smith.
+
+### 24.1 Proyectores ortogonales y pseudoinverso (`H_UNI_79`)
+
+Sea $L_k = d_{k+1} d_{k+1}^{T} + d_k^{T} d_k \in \mathbb{Q}^{f_k \times f_k}$
+el Laplaciano de Eckmann–Hodge del grado $k$, simétrico y semidefinido
+positivo. Escribimos $P_{exact}$, $P_{coexact}$ y $P_{harm}$ para los
+proyectores ortogonales sobre $\operatorname{im} d_{k+1}$,
+$\operatorname{im} d_k^{T}$ y $\ker L_k$. La ortogonalidad de las imágenes
+implica
+
+$$
+P_{exact} + P_{coexact} + P_{harm} = I, \qquad
+P_{\alpha}^{2} = P_{\alpha}, \qquad
+P_{\alpha} P_{\beta} = 0 \quad (\alpha \ne \beta),
+$$
+
+y las trazas recuperan la descomposición dimensional:
+
+$$
+\operatorname{tr} P_{harm} = \beta_k, \qquad
+\operatorname{tr} P_{exact} = r_{k+1}, \qquad
+\operatorname{tr} P_{coexact} = r_k,
+$$
+
+donde $r_j = \operatorname{rango}_{\mathbb{Q}} d_j$ y
+$\beta_k = f_k - r_{k+1} - r_k = \dim \ker L_k$.
+
+Como $L_k$ se anula exactamente sobre $\ker L_k$ y es invertible sobre su
+complemento ortogonal, la matriz $L_k + P_{harm}$ es invertible y definimos
+
+$$
+L_k^{+} = (L_k + P_{harm})^{-1} - P_{harm}
+\;\in\; \mathbb{Q}^{f_k \times f_k}.
+$$
+
+Se comprueba entrada a entrada, con inversión exacta de fracciones, que
+
+$$
+L L^{+} L = L, \qquad L^{+} L L^{+} = L^{+}, \qquad
+L L^{+} = L^{+} L = I - P_{harm},
+$$
+
+es decir, las cuatro ecuaciones de Moore–Penrose, y que $L^{+}$ y $L L^{+}$
+son simétricos. Además, para todo ciclo $z \in \ker d_k$ el vector
+
+$$
+y^{*} = d_{k+1}^{T} L_k^{+} z
+$$
+
+es el relleno de norma mínima y su proyección armónica es
+
+$$
+z_{harm} = z - d_{k+1} y^{*} = P_{harm} z,
+\qquad
+\|z\|_2^{2} = \|z_{harm}\|_2^{2} + \|d_{k+1} y^{*}\|_2^{2}.
+$$
+
+En `rp2` y $k = 1$ se tiene $P_{harm,1} = 0$: todo $1$-ciclo racional es una
+frontera sobre $\mathbb{Q}$, aunque $H_1(rp2;\mathbb{Z}) = \mathbb{Z}/2$. La
+torsión es invisible para la geometría racional de Hodge y solo aparece al
+pasar a $\mathbb{Z}$.
+
+### 24.2 Polinomio-K e invariancia característica (`H_UNI_80`)
+
+Para el ideal de Stanley–Reisner del complejo dual,
+$I_{\Delta^{v}} \subset k[x_1,\dots,x_n]$, sea $\beta_{i,j}^{k}$ la tabla de
+Betti bigraduada de Hochster. Definimos el **polinomio-K**
+
+$$
+K(k[\Delta^{v}]; t) = \sum_{i,j} (-1)^{i} \beta_{i,j}^{k}(I_{\Delta^{v}})\, t^{j}.
+$$
+
+El polinomio de Hilbert–Poincaré de $k[\Delta^{v}]$ no depende del cuerpo, y la
+suma alternada de los Betti bigraduados lo reconstruye; por tanto
+
+$$
+K(\mathbb{Q}[\Delta^{v}]; t)
+= K(\mathbb{F}_2[\Delta^{v}]; t)
+= K(\mathbb{F}_3[\Delta^{v}]; t).
+$$
+
+Si $D = \dim(\Delta^{v}) + 1$ y $h_{\Delta^{v}}(t)$ es el $h$-vector, la
+identidad de Stanley da
+
+$$
+K(k[\Delta^{v}]; t) = (1 - t)^{n - D} h_{\Delta^{v}}(t),
+\qquad K(0) = 1, \qquad K(1) = 0
+$$
+
+para todo complejo propio. En `rp2` la tabla sobre $\mathbb{F}_2$ añade
+$(3,6,1)$ y $(4,6,1)$; los signos $(-1)^{3}$ y $(-1)^{4}$ se cancelan y el
+polinomio-K coincide con el de $\mathbb{Q}$ y $\mathbb{F}_3$. La característica
+cambia la tabla, no su suma alternada.
+
+### 24.3 Complejo de Morse reducido (`H_UNI_81`)
+
+El emparejamiento canónico de Forman elige pares $(\sigma^{k}, \tau^{k+1})$ con
+$\sigma \subset \tau$ y deja críticas las celdas no emparejadas. Los caminos
+gradiente del diagrama de Hasse, recorridos con signo de incidencia, definen
+matrices frontera enteras $d_k^{M}$ entre celdas críticas de grados $k$ y
+$k+1$. El complejo reducido satisface
+
+$$
+d_{k-1}^{M} d_k^{M} = 0
+$$
+
+y su homología coincide con la del complejo original:
+
+$$
+\beta_k(K;\mathbb{Q})
+= c_k - \operatorname{rango}_{\mathbb{Q}} d_{k+1}^{M}
+       - \operatorname{rango}_{\mathbb{Q}} d_k^{M},
+\qquad
+\operatorname{Tors} H_k(K;\mathbb{Z})
+= \operatorname{Tors} H_k(M_{*}(V);\mathbb{Z}),
+$$
+
+con $c_k$ el número de celdas críticas de grado $k$. La torsión se lee de los
+factores de Smith de $d_{k+1}^{M}$ y se indexa con el corrimiento
+$T_k = \operatorname{Tors} H_k$. En `rp2` la compresión es
+$[1,6,15,10] \to [1,1,1]$ con $d_2^{M} = (2)$, que conserva
+$T_1 = \mathbb{Z}/2$; en `toro_7` es $[1,7,21,14] \to [1,2,1]$ con
+$d_1^{M} = d_2^{M} = 0$.
+
+### 24.4 Síntesis Hodge–Hilbert–Morse (`H_UNI_82`)
+
+Las tres construcciones se acoplan en la identidad por grado
+
+$$
+\operatorname{tr}(P_{harm,k})
+= \beta_k(K;\mathbb{Q})
+= c_k - \operatorname{rango}_{\mathbb{Q}} d_{k+1}^{M}
+       - \operatorname{rango}_{\mathbb{Q}} d_k^{M},
+$$
+
+válida en los diez testigos y en los `188` complejos propios con $n \le 4$. El
+vector crítico satisface las desigualdades de Morse, el polinomio-K es
+invariante en los tres cuerpos y la torsión de Smith se conserva. La misma
+identidad muestra por qué las tres lentes no son redundantes: Hodge mide la
+geometría racional, Hilbert la tabla bigraduada y Morse la compresión entera.
+
+### 24.5 Cierre (`H_UNI_83`)
+
+El bloque `moore_penrose_k_polinomio` es aditivo y determinista, sin `float`,
+red, reloj ni rutas absolutas. La auditoría exhaustiva recorre `188` complejos
+propios con $n \le 4$ ($4 + 18 + 166$) con $0$ fallos; los diez testigos son
+los siete del corpus más `agujereado_3`, `agujereado_4` y
+`triangulo_con_arista`. Las cinco leyes `H_UNI_79`–`H_UNI_83` se cumplen en
+corpus, controles y barrido, y el recibo las sella con el resto del puente.
+
+---
+
+## 25. Determinismo y verificabilidad
 
 
 
@@ -2613,7 +2773,7 @@ solo la biblioteca estándar.
 
 ---
 
-## 25. Resumen de magnitudes exactas
+## 26. Resumen de magnitudes exactas
 
 ```
 C_3:  det A = 2,  SNF (1,1,2),  torsión Z/2,  Δ = 1,
@@ -2761,6 +2921,26 @@ T^2 (toro_7): f [1,7,21,14], beta [1,2,1], tr [42,84,42], sumF [49,-42,0],
 Defecto de regularidad: camino_4 1/3, camino_6 4/15, estrella_5 9/5,
            ciclos y completos 0; K33 y Petersen F = -2 constante.
 Auditoria n <= 4: 188 complejos propios, 0 fallos (4+18+166).
+
+Moore-Penrose, polinomio-K y Morse reducido (v0.19.0), beta = tr P_harm:
+ciclo_3_frustrado: f [1,3,3], beta [1,1], tr L+ [2/3,2/3],
+           K [1,-3,3,-1], Morse [1,1,0].
+esfera_2 e hipergrafo_ternario: f [1,4,6,4], beta [1,0,1],
+           tr L+ [3/4,3/2,3/4], K [1,-4,6,-4,1], Morse [1,0,1,0].
+c3_join_c3 y dos_triangulos: f [1,6,15,18,9], beta [1,0,0,1],
+           tr L+ [5/6,17/6,4,2], K [1,0,-9,18,-15,6,-1],
+           Morse [1,0,0,1,0,0].
+RP^2:      f [1,6,15,10], beta [1,0,0], tr L+ [5/6,20/3,35/6],
+           K [1,0,0,-10,15,-6] en Q/F2/F3; F2 anade (3,6,1),(4,6,1) que
+           se cancelan; d_2^M = (2), T_1 [2], P_harm,1 = 0.
+T^2 (toro_7): f [1,7,21,14], beta [1,2,1], tr L+ [6/7,37/6,223/42],
+           K [1,0,0,0,-14,21,-7,-1], Morse [1,2,1,0,0,0,0],
+           d_1^M = d_2^M = 0.
+Controles: agujereado_3 K [1,-1] Morse [1,0,0];
+           agujereado_4 K [1,-1] Morse [1,0,0,0];
+           triangulo_con_arista K [1,-1,-1,1] Morse [1,0,0,0].
+Auditoria n <= 4: 188 complejos propios, 0 fallos (4+18+166);
+           30 grados Moore-Penrose y 120 ciclos con energia minima.
 ```
 
 Todas las cantidades son `int` o `Fraction`; ninguna es `float`.
