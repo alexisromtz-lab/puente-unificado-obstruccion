@@ -8,7 +8,7 @@ Estructura::
 
     {
       "esquema": "RECIBO_UNIFICADO_CORPUS",
-      "version": "0.16.0",
+      "version": "0.17.0",
       "sistema": {...},
       "instancias": {
          "ciclo_3_frustrado": {"lentes": {...}, "obstruccion": true},
@@ -126,6 +126,12 @@ El bloque ``nucleo_fraccionario_obstruccion`` (v0.16.0) anade el juego
 canonico de inconsistencia determinado por el complejo, la identidad
 ``eps* = 1 - 1/tau*``, los certificados primal-dual exactos ``(x, Z)``, el
 criterio de veto y la monotonia de la reparacion ``H_UNI_63``-``H_UNI_67``.
+El bloque ``independencia_nervio_y_evasividad`` (v0.17.0) anade el polinomio
+de independencia con sus evaluaciones ``I(1) = |Delta|`` e ``I(-1) = 1 - chi``,
+la dualidad de bloqueadores, el nervio de las caras minimales no faciales con
+``beta~_k(N) = beta~_{n-k-3}(Delta)``, el numero cromatico fraccionario del
+1-esqueleto con certificado primal-dual y la evasividad por Kahn-Saks-
+Sturtevant ``H_UNI_68``-``H_UNI_72``.
 """
 
 from . import __version__
@@ -139,6 +145,7 @@ from . import (
     complejo_consistencia,
     hodge_forman_reisner,
     hochster_morse,
+    independencia_nervio_evasividad,
     joins,
     juegos_kkt,
     kirchhoff_froberg,
@@ -440,6 +447,9 @@ def construir_recibo():
         "nucleo_fraccionario_obstruccion":
             nucleo_fraccionario_obstruccion
             .construir_nucleo_fraccionario_obstruccion(),
+        "independencia_nervio_y_evasividad":
+            independencia_nervio_evasividad
+            .construir_independencia_nervio_evasividad(),
     }
     cuerpo["consistencia"] = _consistencia(instancias)
     return sellar(cuerpo)

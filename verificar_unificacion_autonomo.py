@@ -75,6 +75,12 @@ Comprueba, sin importar el paquete:
     primal-dual ``(x, Z)`` comprobados sin LP, criterio de veto, monotonia de
     la reparacion y contraste con el juego de capacidad, con las leyes
     ``H_UNI_63``-``H_UNI_67``.
+21. El bloque ``independencia_nervio_y_evasividad`` (v0.17.0): polinomio de
+    independencia ``I(1) = |Delta|`` e ``I(-1) = 1 - chi``, dualidad de
+    bloqueadores, nervio de las caras minimales no faciales con
+    ``beta~_k(N) = beta~_{n-k-3}(Delta)``, numero cromatico fraccionario con
+    certificado primal-dual ``(y, w)`` sin LP y evasividad por
+    Kahn-Saks-Sturtevant, con las leyes ``H_UNI_68``-``H_UNI_72``.
 
 No re-deriva las matematicas: eso lo hace ``puente.py --verificar``.  Este
 script prueba integridad, forma y coherencia interna con un unico archivo.
@@ -87,7 +93,7 @@ import sys
 from fractions import Fraction
 
 ESQUEMA = "RECIBO_UNIFICADO_CORPUS"
-VERSION = "0.16.0"
+VERSION = "0.17.0"
 INSTANCIAS = ["arbol_abierto", "ciclo_3_frustrado", "ciclo_4_consistente"]
 LENTES = [
     "algebra_fp",
@@ -210,6 +216,413 @@ def _nuc_certificado(datos):
         )
     except (KeyError, TypeError, ValueError, ZeroDivisionError):
         return False
+
+
+def _ine_bits(x):
+    total = 0
+    while x:
+        total += 1
+        x &= x - 1
+    return total
+
+
+def _ine_facetas(n, caras):
+    return sorted(
+        S for S in caras
+        if not any(S != T and (S & T) == S for T in caras))
+
+
+def _ine_frontera(n, caras, i):
+    superiores = sorted(S for S in caras if _ine_bits(S) == i + 1)
+    inferiores = sorted(S for S in caras if _ine_bits(S) == i)
+    indice = {S: j for j, S in enumerate(inferiores)}
+    A = [[0] * len(superiores) for _ in inferiores]
+    for j, S in enumerate(superiores):
+        vertices = [v for v in range(n) if (S >> v) & 1]
+        for pos, v in enumerate(vertices):
+            T = S & ~(1 << v)
+            if T in indice:
+                A[indice[T]][j] = 1 if pos % 2 == 0 else -1
+    return A
+
+
+def _ine_rango(A, p):
+    if not A or not A[0]:
+        return 0
+    filas, columnas = len(A), len(A[0])
+    rango = 0
+    if p == 0:
+        M = [[Fraction(v) for v in fila] for fila in A]
+        for c in range(columnas):
+            pivote = None
+            for i in range(rango, filas):
+                if M[i][c] != 0:
+                    pivote = i
+                    break
+            if pivote is None:
+                continue
+            M[rango], M[pivote] = M[pivote], M[rango]
+            inv = M[rango][c]
+            for i in range(filas):
+                if i == rango:
+                    continue
+                factor = M[i][c] / inv
+                if factor:
+                    M[i] = [a - factor * b
+                            for a, b in zip(M[i], M[rango])]
+            rango += 1
+            if rango == filas:
+                break
+        return rango
+    B = [[v % p for v in fila] for fila in A]
+    for c in range(columnas):
+        pivote = None
+        for i in range(rango, filas):
+            if B[i][c] % p:
+                pivote = i
+                break
+        if pivote is None:
+            continue
+        B[rango], B[pivote] = B[pivote], B[rango]
+        inv = pow(B[rango][c] % p, p - 2, p)
+        B[rango] = [(v * inv) % p for v in B[rango]]
+        for i in range(filas):
+            if i != rango and B[i][c] % p:
+                factor = B[i][c] % p
+                B[i] = [(a - factor * b) % p
+                        for a, b in zip(B[i], B[rango])]
+        rango += 1
+        if rango == filas:
+            break
+    return rango
+
+
+def _ine_betti_baja(n, caras, p, grado_max):
+    filtradas = {S for S in caras if _ine_bits(S) <= grado_max + 2}
+    f = [0] * n
+    for S in filtradas:
+        if S:
+            f[_ine_bits(S) - 1] += 1
+    rangos = {}
+    for i in range(1, n + 1):
+        A = _ine_frontera(n, filtradas, i)
+        rangos[i] = _ine_rango(A, p) if (A and A[0]) else 0
+    betti = []
+    for i in range(n):
+        r_i = 0 if i == 0 else rangos.get(i, 0)
+        betti.append(f[i] - r_i - rangos.get(i + 1, 0))
+    reducida = [0] * (n + 1)
+    if not any(S for S in filtradas):
+        reducida[0] = 1
+    else:
+        reducida[1] = betti[0] - 1
+        for i in range(1, n):
+            reducida[i + 1] = betti[i]
+    return [reducida[k + 1] if k + 1 < len(reducida) else 0
+            for k in range(grado_max + 1)]
+
+
+def _ine_dual(n, caras):
+    total = (1 << n) - 1
+    return {S for S in range(1 << n) if (total & ~S) not in caras}
+
+
+def _ine_nervio(n, caras, grado_max):
+    minimales = _nuc_minimales(n, caras)
+    m = len(minimales)
+    total = (1 << n) - 1
+    uniones = [0] * (1 << m)
+    for mascara in range(1, 1 << m):
+        bit = mascara & -mascara
+        j = bit.bit_length() - 1
+        uniones[mascara] = uniones[mascara ^ bit] | minimales[j]
+    caras_nervio = {
+        mascara for mascara in range(1 << m) if uniones[mascara] != total
+    }
+    cubierto = 0
+    for M in minimales:
+        cubierto |= M
+    cono = [v for v in range(n) if not (cubierto >> v) & 1]
+    lleno = len(caras_nervio) == (1 << m)
+    dual = _ine_dual(n, caras)
+    cubierta = {
+        T for T in range(1 << n)
+        if any((M & T) == 0 for M in minimales)
+    }
+    facetas_dual = _ine_facetas(n, dual)
+    facetas_esperadas = sorted(total ^ M for M in minimales)
+    lema_ok = (cubierta == dual and facetas_dual == facetas_esperadas)
+    if m <= 12:
+        modo = "directo"
+        betti = {p: _ine_betti_baja(m, caras_nervio, p, grado_max)
+                 for p in (0, 2, 3)}
+    else:
+        modo = "nerve_lemma"
+        betti = {p: _ine_betti_baja(n, dual, p, grado_max)
+                 for p in (0, 2, 3)}
+    estrella = {p: _ine_betti_baja(n, dual, p, grado_max)
+                for p in (0, 2, 3)}
+    delta = {p: _ine_betti_baja(n, caras, p, grado_max) for p in (0, 2, 3)}
+    identidad = {}
+    for p in (0, 2, 3):
+        identidad["F2" if p == 2 else ("F3" if p == 3 else "Q")] = all(
+            betti[p][k] == delta[p][n - k - 3]
+            for k in range(0, n - 2))
+    acorde = all(betti[p] == estrella[p] for p in (0, 2, 3))
+    return {
+        "vertices": m,
+        "caras": len(caras_nervio),
+        "f_vector": [sum(1 for S in caras_nervio if _ine_bits(S) == s)
+                     for s in range(m + 1)],
+        "modo": modo,
+        "grado_max": grado_max,
+        "betti": {"Q": betti[0], "F2": betti[2], "F3": betti[3]},
+        "delta_estrella": {
+            "caras": len(dual),
+            "facetas": len(facetas_dual),
+            "betti": {"Q": estrella[0], "F2": estrella[2],
+                      "F3": estrella[3]},
+        },
+        "delta": {
+            "betti": {"Q": delta[0], "F2": delta[2], "F3": delta[3]},
+        },
+        "identidad": identidad,
+        "identidad_ok": all(identidad.values()),
+        "lema_nervio_ok": lema_ok,
+        "acorde_delta_estrella": acorde,
+        "cono": cono,
+        "lleno": lleno,
+        "cono_implica_lleno": (not cono) or lleno,
+        "contratil_lleno": (not cono) or all(
+            v == 0 for p in (0, 2, 3) for v in betti[p]),
+    }
+
+
+def _ine_independientes(n, caras):
+    salida = [0]
+    for v in range(n):
+        nuevos = []
+        for S in salida:
+            if all(((1 << v) | (1 << u)) not in caras
+                   for u in range(n) if (S >> u) & 1):
+                nuevos.append(S | (1 << v))
+        salida = salida + nuevos
+    return sorted(salida)
+
+
+def _ine_maximales(independientes):
+    return [
+        S for S in independientes
+        if not any(T != S and (S & T) == S for T in independientes)
+    ]
+
+
+def _ine_omega(n, caras):
+    mejor = 0
+    for S in range(1 << n):
+        vertices = [v for v in range(n) if (S >> v) & 1]
+        if len(vertices) <= mejor:
+            continue
+        if all(((1 << a) | (1 << b)) in caras
+               for i, a in enumerate(vertices) for b in vertices[i + 1:]):
+            mejor = len(vertices)
+    return mejor
+
+
+def _ine_cromatico(n, independientes):
+    inf = 1 << 30
+    dp = [inf] * (1 << n)
+    dp[0] = 0
+    utiles = [S for S in independientes if S]
+    for mascara in range(1 << n):
+        if dp[mascara] >= inf:
+            continue
+        for S in utiles:
+            if mascara & S:
+                continue
+            nueva = mascara | S
+            if dp[nueva] > dp[mascara] + 1:
+                dp[nueva] = dp[mascara] + 1
+    return dp[(1 << n) - 1]
+
+
+def _ine_fraccionario(n, caras, guardado):
+    independientes = _ine_independientes(n, caras)
+    maximales = _ine_maximales(independientes)
+    y = [Fraction(str(v)) for v in guardado.get("y", [])]
+    w = [Fraction(str(v)) for v in guardado.get("w", [])]
+    chi_f = Fraction(str(guardado.get("chi_f")))
+    omega_f = Fraction(str(guardado.get("omega_f")))
+    cubre = bool(y) and all(
+        sum(y[j] for j, S in enumerate(maximales) if (S >> v) & 1) >= 1
+        for v in range(n))
+    primal_ok = (len(y) == len(maximales)
+                 and all(v >= 0 for v in y)
+                 and sum(y) == chi_f)
+    dual_ok = (len(w) == n
+               and all(sum(w[v] for v in range(n) if (S >> v) & 1) <= 1
+                       for S in maximales))
+    igualdad = chi_f == omega_f
+    omega = _ine_omega(n, caras)
+    cromatico = _ine_cromatico(n, independientes)
+    acorde = bool(
+        primal_ok and cubre and dual_ok
+        and all(v >= 0 for v in w)
+        and igualdad
+        and sum(w) == omega_f)
+    return {
+        "independientes": len(independientes),
+        "maximales": maximales,
+        "chi_f": str(chi_f),
+        "omega_f": str(omega_f),
+        "omega": omega,
+        "chi_grafo": cromatico,
+        "y": [str(v) for v in y],
+        "w": [str(v) for v in w],
+        "primal_ok": primal_ok,
+        "cubre": cubre,
+        "dual_ok": dual_ok,
+        "dualidad_ok": igualdad,
+        "sandwich_ok": omega <= chi_f <= cromatico,
+        "se_cumple": acorde and omega <= chi_f <= cromatico,
+    }
+
+
+def _ine_profundidad(n, caras):
+    memo = {}
+
+    def decidir(observado, pendiente):
+        if (observado | pendiente) in caras:
+            return 0
+        if observado not in caras:
+            return 0
+        clave = (observado, pendiente)
+        if clave in memo:
+            return memo[clave]
+        mejor = None
+        resto = pendiente
+        while resto:
+            bit = resto & -resto
+            si = decidir(observado | bit, pendiente ^ bit)
+            no = decidir(observado, pendiente ^ bit)
+            valor = 1 + (si if si > no else no)
+            if mejor is None or valor < mejor:
+                mejor = valor
+            resto ^= bit
+        memo[clave] = mejor
+        return mejor
+
+    return decidir(0, (1 << n) - 1), len(memo)
+
+
+def _ine_caras_libres(n, caras, facetas):
+    libres = []
+    for F in facetas:
+        vertices = [v for v in range(n) if (F >> v) & 1]
+        if len(vertices) <= 1:
+            continue
+        for v in vertices:
+            sigma = F & ~(1 << v)
+            if sum(1 for G in facetas if (sigma & G) == sigma) == 1:
+                libres.append((sigma, F))
+    return libres
+
+
+def _ine_colapso(n, caras):
+    actual = set(caras)
+    secuencia = []
+    while True:
+        facetas = _ine_facetas(n, actual)
+        libres = _ine_caras_libres(n, actual, facetas)
+        if not libres:
+            break
+        sigma, F = libres[0]
+        actual.discard(sigma)
+        actual.discard(F)
+        secuencia.append([sigma, F])
+    return {
+        "pasos": len(secuencia),
+        "caras_finales": len(actual),
+        "vertices_finales": sum(1 for S in actual if S),
+        "colapsable": sum(1 for S in actual if S) <= 1,
+        "secuencia": secuencia,
+    }
+
+
+def _ine_evasividad(n, caras, euler_reducida):
+    depth, estados = _ine_profundidad(n, caras)
+    evasiva = depth == n
+    col = _ine_colapso(n, caras)
+    facetas = _ine_facetas(n, caras)
+    libres = _ine_caras_libres(n, caras, facetas)
+    if evasiva:
+        clase = ("evasiva_por_euler" if euler_reducida != 0
+                 else "evasiva_sin_euler")
+    else:
+        clase = ("no_evasiva_colapsable" if col["colapsable"]
+                 else "no_evasiva_no_colapsable")
+    euler_ok = euler_reducida == 0 or evasiva
+    clase_ok = evasiva or col["colapsable"]
+    return {
+        "profundidad": depth,
+        "estados": estados,
+        "evasiva": evasiva,
+        "euler_reducida": euler_reducida,
+        "euler_implica_ok": euler_ok,
+        "caras_libres_iniciales": len(libres),
+        "colapso": col,
+        "clase": clase,
+        "clase_ok": clase_ok,
+        "se_cumple": euler_ok and clase_ok,
+    }
+
+
+def _ine_analizar(n, datos):
+    facetas = sorted(int(F) for F in datos["facetas"])
+    caras = _nuc_caras(n, facetas)
+    total = (1 << n) - 1
+    if total in caras:
+        return None
+    f = [0] * (n + 1)
+    for S in caras:
+        f[_ine_bits(S)] += 1
+    euler = sum((-1) ** (s - 1) * f[s] for s in range(1, n + 1))
+    euler_reducida = euler - 1
+    minimales = _nuc_minimales(n, caras)
+    bloqueador = all(
+        (S in caras) == all((M & (total ^ S)) != 0 for M in minimales)
+        for S in range(1 << n))
+    nervio = _ine_nervio(n, caras, max(0, n - 3))
+    fraccionario = _ine_fraccionario(n, caras, datos["fraccionario"])
+    evasividad = _ine_evasividad(n, caras, euler_reducida)
+    se_cumple = (
+        sum(f) == len(caras)
+        and sum((-1) ** k * f[k] for k in range(n + 1)) == 1 - euler
+        and bloqueador
+        and nervio["identidad_ok"]
+        and nervio["lema_nervio_ok"]
+        and nervio["cono_implica_lleno"]
+        and fraccionario["se_cumple"]
+        and evasividad["se_cumple"])
+    return {
+        "clave": datos.get("clave"),
+        "aplica": True,
+        "vertices": n,
+        "facetas": sorted(facetas),
+        "caras": len(caras),
+        "f_vector": f,
+        "polinomio_en_uno": sum(f),
+        "polinomio_en_menos_uno": sum((-1) ** k * f[k]
+                                      for k in range(n + 1)),
+        "euler": euler,
+        "euler_reducida": euler_reducida,
+        "minimales_no_caras": minimales,
+        "bloqueador_ok": bloqueador,
+        "nervio": nervio,
+        "fraccionario": fraccionario,
+        "evasividad": evasividad,
+        "se_cumple": se_cumple,
+    }
 
 
 def verificar(recibo):
@@ -1866,6 +2279,68 @@ def verificar(recibo):
     check("nuc_limites", isinstance(nuc.get("limites"), dict)
           and len(nuc.get("limites", {})) == 4)
     check("nuc_todas", nuc.get("todas") is True)
+
+    # --- independencia, nervio y evasividad (v0.17.0) -----------------
+    ine = recibo.get("independencia_nervio_y_evasividad", {})
+    check("ine_presente", isinstance(ine, dict) and bool(ine))
+    check("ine_claves",
+          set(ine) == {"testigos", "controles", "auditoria_exhaustiva",
+                       "leyes", "todas", "limites", "lectura"}, sorted(ine))
+    ine_testigos = ine.get("testigos", {})
+    ine_controles = ine.get("controles", {})
+    ine_claves_testigos = {
+        "ciclo_3_frustrado", "esfera_2", "hipergrafo_ternario",
+        "c3_join_c3", "dos_triangulos", "rp2", "toro_7",
+    }
+    ine_claves_controles = {
+        "agujereado_3", "agujereado_4", "triangulo_con_arista",
+    }
+    check("ine_grupos",
+          set(ine_testigos) == ine_claves_testigos
+          and set(ine_controles) == ine_claves_controles)
+    for grupo, almacen in (("testigo", ine_testigos),
+                           ("control", ine_controles)):
+        for nombre in sorted(almacen):
+            datos = almacen[nombre]
+            try:
+                recomputado = _ine_analizar(int(datos["vertices"]), datos)
+                recomputado["clave"] = nombre
+                ok = bool(recomputado == datos
+                          and datos.get("se_cumple") is True)
+            except (KeyError, TypeError, ValueError, ZeroDivisionError):
+                ok = False
+            check("%s: ine_%s" % (nombre, grupo), ok)
+
+    ine_aud = ine.get("auditoria_exhaustiva", {})
+    filas = ine_aud.get("por_n", [])
+    check("ine_auditoria",
+          [(f.get("n"), f.get("complejos"), f.get("propios"),
+            f.get("fallos")) for f in filas]
+          == [(2, 5, 4, 0), (3, 19, 18, 0), (4, 167, 166, 0)]
+          and ine_aud.get("propios") == 188
+          and ine_aud.get("se_cumple") is True)
+
+    ine_leyes = ine.get("leyes", {})
+    ine_nombres = ("H_UNI_68", "H_UNI_69", "H_UNI_70", "H_UNI_71",
+                   "H_UNI_72")
+    check("ine_leyes_claves",
+          set(ine_leyes) == set(ine_nombres) | {"todas"}, sorted(ine_leyes))
+    for nombre in ine_nombres:
+        ley = ine_leyes.get(nombre, {})
+        check("%s: ine_se_cumple" % nombre,
+              ley.get("se_cumple") is True and ley.get("nombre") == nombre)
+    cierre = ine_leyes.get("H_UNI_72", {})
+    check("ine_cierre",
+          cierre.get("sin_float") is True
+          and cierre.get("sin_rutas_absolutas") is True
+          and cierre.get("corpus_ok") is True
+          and cierre.get("leyes_ok") is True)
+    check("ine_leyes_todas", ine_leyes.get("todas") is True)
+    check("ine_limites", isinstance(ine.get("limites"), dict)
+          and len(ine.get("limites", {})) == 5)
+    check("ine_lectura", isinstance(ine.get("lectura"), str)
+          and bool(ine.get("lectura")))
+    check("ine_todas", ine.get("todas") is True)
 
     consistencia = recibo.get("consistencia", {})
     afirmaciones = consistencia.get("afirmaciones", [])

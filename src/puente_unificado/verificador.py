@@ -2469,6 +2469,109 @@ def _estructura_nucleo(bloque):
     return comprobaciones
 
 
+def _ine_caras(n, facetas):
+    """Cierra un antichain de facetas sobre ``n`` vertices."""
+    caras = {0}
+    for F in facetas:
+        S = F
+        while True:
+            caras.add(S)
+            if S == 0:
+                break
+            S = (S - 1) & F
+    return frozenset(caras)
+
+
+def _estructura_independencia(bloque):
+    """Comprueba ``independencia_nervio_y_evasividad`` (v0.17.0).
+
+    Recalcula cada testigo desde sus facetas: polinomio, bloqueadores,
+    nervio, certificado primal-dual ``(y, w)`` y arbol de decision.  La
+    igualdad del diccionario completo detecta cualquier campo alterado
+    aunque el sello se haya rehecho.
+    """
+    if not isinstance(bloque, dict):
+        return [_comprobacion("ine_presente", False, None)]
+    comprobaciones = [_comprobacion("ine_presente", True)]
+    comprobaciones.append(_comprobacion(
+        "ine_claves",
+        set(bloque) == {"testigos", "controles", "auditoria_exhaustiva",
+                        "leyes", "todas", "limites", "lectura"},
+        sorted(bloque)))
+
+    from . import independencia_nervio_evasividad as ine
+
+    testigos = bloque.get("testigos", {})
+    controles = bloque.get("controles", {})
+    esperados = {
+        "testigos": ine._testigos_propios(),
+        "controles": ine.controles_propios(),
+    }
+    comprobaciones.append(_comprobacion(
+        "ine_grupos",
+        set(testigos) == set(esperados["testigos"])
+        and set(controles) == set(esperados["controles"]),
+        (sorted(testigos), sorted(controles))))
+    for grupo in ("testigos", "controles"):
+        almacen = testigos if grupo == "testigos" else controles
+        for nombre in sorted(esperados[grupo]):
+            n = esperados[grupo][nombre][0]
+            datos = almacen.get(nombre, {})
+            try:
+                facetas = sorted(int(F) for F in datos["facetas"])
+                caras = _ine_caras(n, facetas)
+                recomputado = ine.analizar(nombre, n, caras, facetas)
+                ok = (recomputado == datos
+                      and datos.get("se_cumple") is True)
+            except (KeyError, TypeError, ValueError, ZeroDivisionError):
+                ok = False
+            comprobaciones.append(_comprobacion(
+                "%s: ine_%s" % (nombre, grupo), ok))
+
+    auditoria = bloque.get("auditoria_exhaustiva", {})
+    filas = auditoria.get("por_n", [])
+    comprobaciones.append(_comprobacion(
+        "ine_auditoria",
+        [(f.get("n"), f.get("complejos"), f.get("propios"),
+          f.get("fallos")) for f in filas]
+        == [(2, 5, 4, 0), (3, 19, 18, 0), (4, 167, 166, 0)]
+        and auditoria.get("propios") == 188
+        and auditoria.get("se_cumple") is True))
+
+    leyes = bloque.get("leyes", {})
+    nombres = ("H_UNI_68", "H_UNI_69", "H_UNI_70", "H_UNI_71",
+               "H_UNI_72")
+    comprobaciones.append(_comprobacion(
+        "ine_leyes_claves",
+        set(leyes) == set(nombres) | {"todas"}, sorted(leyes)))
+    for nombre in nombres:
+        ley = leyes.get(nombre, {})
+        comprobaciones.append(_comprobacion(
+            "%s: ine_se_cumple" % nombre,
+            ley.get("se_cumple") is True and ley.get("nombre") == nombre))
+    cierre = leyes.get("H_UNI_72", {})
+    comprobaciones.append(_comprobacion(
+        "ine_cierre",
+        cierre.get("sin_float") is True
+        and cierre.get("sin_rutas_absolutas") is True
+        and cierre.get("corpus_ok") is True
+        and cierre.get("leyes_ok") is True))
+    comprobaciones.append(_comprobacion(
+        "ine_leyes_todas", leyes.get("todas") is True))
+    comprobaciones.append(_comprobacion(
+        "ine_limites",
+        isinstance(bloque.get("limites"), dict)
+        and len(bloque.get("limites", {})) == 5,
+        sorted(bloque.get("limites", {}))))
+    comprobaciones.append(_comprobacion(
+        "ine_lectura",
+        isinstance(bloque.get("lectura"), str)
+        and bool(bloque.get("lectura"))))
+    comprobaciones.append(_comprobacion(
+        "ine_todas", bloque.get("todas") is True))
+    return comprobaciones
+
+
 def verificar_estructura(recibo):
     comprobaciones = []
     comprobaciones.append(_comprobacion(
@@ -2551,6 +2654,8 @@ def verificar_estructura(recibo):
         recibo.get("betti_graduados_calor_ollivier_y_rigidez")))
     comprobaciones.extend(_estructura_nucleo(
         recibo.get("nucleo_fraccionario_obstruccion")))
+    comprobaciones.extend(_estructura_independencia(
+        recibo.get("independencia_nervio_y_evasividad")))
 
     return {
         "ok": all(c["se_cumple"] for c in comprobaciones),
@@ -3597,6 +3702,55 @@ def self_test():
           bloque_nuc["contraste_c3"]["eps_juego_capacidad"] == "1/3"
           and bloque_nuc["contraste_c3"]["eps_juego_canonico"] == "0")
     check("nuc_todas", bloque_nuc["todas"])
+
+    # --- independencia, nervio y evasividad (v0.17.0) -------------------
+    from . import independencia_nervio_evasividad as ine
+
+    propios = ine._testigos_propios()
+    controles = ine.controles_propios()
+    check("ine_siete_testigos", len(propios) == 7)
+    check("ine_tres_controles", len(controles) == 3)
+    for nombre in sorted(propios):
+        datos = ine.analizar(nombre, *propios[nombre])
+        check("%s: ine_se_cumple" % nombre, datos["se_cumple"])
+        check("%s: ine_polinomio" % nombre,
+              datos["polinomio_en_uno"] == datos["caras"]
+              and datos["polinomio_en_menos_uno"]
+              == 1 - datos["euler"])
+        check("%s: ine_nervio" % nombre,
+              datos["nervio"]["identidad_ok"]
+              and datos["nervio"]["lema_nervio_ok"])
+        check("%s: ine_fraccionario" % nombre,
+              datos["fraccionario"]["dualidad_ok"]
+              and datos["fraccionario"]["sandwich_ok"])
+        check("%s: ine_evasividad" % nombre, datos["evasividad"]["se_cumple"])
+    rp2 = ine.analizar("rp2", *propios["rp2"])
+    check("ine_rp2_sin_euler",
+          rp2["euler_reducida"] == 0
+          and rp2["evasividad"]["evasiva"] is True
+          and rp2["evasividad"]["caras_libres_iniciales"] == 0)
+    toro = ine.analizar("toro_7", *propios["toro_7"])
+    check("ine_toro_nervio_lema",
+          toro["nervio"]["modo"] == "nerve_lemma"
+          and toro["nervio"]["caras"] == 27483
+          and toro["nervio"]["lema_nervio_ok"])
+    for nombre in sorted(controles):
+        datos = ine.analizar(nombre, *controles[nombre])
+        check("%s: ine_control_no_evasivo" % nombre,
+              datos["se_cumple"] is True
+              and datos["evasividad"]["evasiva"] is False)
+
+    auditoria = ine.auditoria_exhaustiva(4)
+    check("ine_auditoria_188", auditoria["propios"] == 188)
+    check("ine_auditoria_ok", auditoria["se_cumple"])
+
+    bloque_ine = ine.construir_independencia_nervio_evasividad()
+    check("ine_leyes_todas", bloque_ine["leyes"]["todas"])
+    for nombre in ("H_UNI_68", "H_UNI_69", "H_UNI_70", "H_UNI_71",
+                   "H_UNI_72"):
+        check(nombre, bloque_ine["leyes"][nombre]["se_cumple"])
+    check("ine_limites_cinco", len(bloque_ine["limites"]) == 5)
+    check("ine_todas", bloque_ine["todas"])
 
     return {
         "ok": all(c["se_cumple"] for c in comprobaciones),

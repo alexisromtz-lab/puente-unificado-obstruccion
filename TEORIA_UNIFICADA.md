@@ -2297,7 +2297,147 @@ $(x, Z)$, no por una base de simplex concreta.
 
 ---
 
-## 22. Determinismo y verificabilidad
+## 22. Independencia, nervio de no caras y evasividad (`v0.17.0`)
+
+### 22.1 Polinomio de independencia y bloqueadores (`H_UNI_68`)
+
+Sea $\Delta$ un complejo simplicial propio sobre $V = [n]$ y $f_s$ el número de
+caras de tamaño $s$, con $f_0 = 1$ para la cara vacía. El **polinomio de
+independencia** es
+
+$$
+I_\Delta(t) = \sum_{k \ge 0} f_{k-1} t^k = 1 + t + f_1 t^2 + \cdots + f_n t^{n+1}
+\in \mathbb{Z}[t].
+$$
+
+Sus dos evaluaciones son identidades exactas:
+
+$$
+I_\Delta(1) = \sum_{s \ge 0} f_s = |\Delta|,
+\qquad
+I_\Delta(-1) = 1 - \chi(\Delta) = -\tilde{\chi}(\Delta),
+$$
+
+donde $\chi(\Delta) = f_1 - f_2 + f_3 - \cdots$ excluye la cara vacía y
+$\tilde{\chi} = \chi - 1$. Sea $\mathcal{M}(\Delta)$ el hipergrafo de caras
+minimales no faciales. La **dualidad de bloqueadores** afirma
+
+$$
+S \in \Delta
+\iff V \setminus S \text{ es transversal de } \mathcal{M}(\Delta)
+\iff \forall M \in \mathcal{M}(\Delta),\ (V \setminus S) \cap M \neq \varnothing.
+$$
+
+*Demostración.* Si $S \in \Delta$ y $M \notin \Delta$ es minimal, $S$ no puede
+contener $M$ (sería no facial), luego $V \setminus S$ corta $M$. Recíprocamente,
+si $S \notin \Delta$, algún minimal $M \subseteq S$ por minimalidad, y entonces
+$(V \setminus S) \cap M = \varnothing$. $\square$
+
+### 22.2 Nervio de las caras minimales no faciales (`H_UNI_69`)
+
+Para cada $M \in \mathcal{M}(\Delta)$ sea $U_M = 2^{V \setminus M}$, la cara
+cerrada de $\Delta^*$ sobre $V \setminus M$. Los $U_M$ recubren el dual de
+Alexander $\Delta^* = \{V \setminus S : S \notin \Delta\}$, porque
+$M \in \mathcal{M}(\Delta)$ implica $V \setminus M \in \Delta^*$. La intersección
+de una familia es
+
+$$
+\bigcap_{j} U_{M_j} = 2^{\,V \setminus (M_{j_1} \cup \cdots \cup M_{j_r})},
+$$
+
+que es vacía o un simplejo, luego contractible. Por el lema del nervio,
+
+$$
+N = \Big\{ \sigma \subseteq \mathcal{M}(\Delta) :
+\ \bigcup_{M \in \sigma} M \neq V \Big\} \simeq \Delta^*.
+$$
+
+La dualidad de Alexander da $\tilde{\beta}_k(\Delta^*) =
+\tilde{\beta}_{n-k-3}(\Delta)$, de donde, para $\Delta$ propio y
+$0 \le k \le n-3$,
+
+$$
+\tilde{\beta}_k(N; K) = \tilde{\beta}_{n-k-3}(\Delta; K),
+\qquad K \in \{\mathbb{Q}, \mathbb{F}_2, \mathbb{F}_3\}.
+$$
+
+Si $\Delta$ es un cono sobre $v$, ningún minimal no facial contiene $v$ (una cara
+que omita $v$ no puede ser no facial si el cono es propio). Entonces
+$\bigcup_{M \in \sigma} M \neq V$ para todo $\sigma$ y $N$ es el simplejo lleno
+sobre $m = |\mathcal{M}(\Delta)|$ vértices, luego contráctil.
+
+### 22.3 Número cromático fraccionario del 1-esqueleto (`H_UNI_70`)
+
+Sea $G_\Delta$ el 1-esqueleto de $\Delta$: vértices $[n]$ y aristas las caras de
+tamaño 2. Su número cromático fraccionario es
+
+$$
+\chi_f(G_\Delta) = \min \Big\{ \sum_{S} y_S : y \ge 0,\
+\sum_{S \ni v} y_S \ge 1\ \ \forall v \in V \Big\},
+$$
+
+con $S$ recorriendo los conjuntos independientes maximales, y su dual es el
+número de clique fraccionario
+
+$$
+\omega_f(G_\Delta) = \max \Big\{ \sum_v w_v : w \ge 0,\
+\sum_{v \in S} w_v \le 1\ \ \forall S \Big\}.
+$$
+
+Por dualidad fuerte, $\chi_f = \omega_f$. El par exacto $(y, w)$ certifica la
+igualdad comprobando solo desigualdades racionales, sin resolver ningún programa
+lineal en la verificación. Además, el clique máximo $K$ da el dual factible
+$w = \mathbf{1}_K$ y una coloración entera da el primal factible, luego
+
+$$
+\omega(G_\Delta) \le \chi_f(G_\Delta) \le \chi(G_\Delta).
+$$
+
+### 22.4 Evasividad (`H_UNI_71`)
+
+El juego de decisión pregunta, para un conjunto desconocido $\sigma \subseteq V$,
+si es cara de $\Delta$. Un estado es un par $(O, U)$ de vértices ya confirmados y
+vértices aún no preguntados; la profundidad mínima satisface
+
+$$
+D(O, U) =
+\begin{cases}
+0 & O \cup U \in \Delta \ \text{(cara garantizada)},\\
+0 & O \notin \Delta \ \text{(no cara garantizada)},\\
+1 + \min_{v \in U} \max\{D(O \cup \{v\}, U \setminus \{v\}),\
+D(O, U \setminus \{v\})\} & \text{en otro caso}.
+\end{cases}
+$$
+
+$\Delta$ es **evasiva** si $D(\Delta) = n$. El teorema de Kahn–Saks–Sturtevant
+implica
+
+$$
+\tilde{\chi}(\Delta) \neq 0 \implies \Delta \text{ es evasiva},
+\qquad
+\Delta \text{ no evasiva} \implies \Delta \text{ colapsable}.
+$$
+
+Los recíprocos fallan. El complejo vacío es colapsable y evasivo. $RP^2$ tiene
+$\tilde{\chi} = 0$, carece de caras libres (luego no es colapsable) y sin embargo
+es evasivo: separa la obstrucción euleriana de la ausencia de colapso. Los
+controles `agujereado_3`, `agujereado_4` y `triangulo_con_arista` son no evasivos
+y colapsables.
+
+### 22.5 Cierre (`H_UNI_72`)
+
+El bloque `independencia_nervio_y_evasividad` es aditivo y determinista, sin
+`float` ni rutas absolutas. La auditoría exhaustiva comprueba las cuatro leyes en
+los **7767** complejos propios con $n \le 5$ ($4 + 18 + 166 + 7579$), con $0$
+fallos; en $n = 5$ hay **6114** complejos evasivos y **1465** no evasivos. El
+recibo certifica siete testigos y tres controles; el barrido exhaustivo vive en
+las pruebas. Cuando el nervio tiene $m \le 12$ vértices su homología se calcula
+directamente; para `toro_7` ($m = 21$, $|N| = 27483$) se certifica
+$N \simeq \Delta^*$ por el lema del nervio y se usa la dualidad de Alexander.
+
+---
+
+## 23. Determinismo y verificabilidad
 
 
 
@@ -2317,7 +2457,7 @@ solo la biblioteca estándar.
 
 ---
 
-## 23. Resumen de magnitudes exactas
+## 24. Resumen de magnitudes exactas
 
 ```
 C_3:  det A = 2,  SNF (1,1,2),  torsión Z/2,  Δ = 1,
@@ -2433,6 +2573,23 @@ T^2:       pdim 5/5/5; depth 2/2/2; delta_CM 1/1/1; reg(I_K*) 5/5/5;
 Delta^3:   pdim 0/0/0; depth 4/4/4; delta_CM 0/0/0; no propio (sin dual);
            colapso 15->1 en 7 pasos; Morse 1, Betti 1; Euler 1.
            Terai y Eagon-Reiner se cumplen en los cinco testigos propios.
+
+Independencia, nervio y evasividad (v0.17.0), I(1)=|Delta|, I(-1)=1-chi:
+ciclo_3_frustrado: n 3, |Delta| 7, f [1,3,3], chi~ -1, m 1, |N| 1,
+           D 3, chi_f 3, evasiva_por_euler.
+esfera_2 e hipergrafo_ternario: n 4, |Delta| 15, f [1,4,6,4], chi~ 1,
+           m 1, |N| 1, D 4, chi_f 4, evasiva_por_euler.
+c3_join_c3 y dos_triangulos: n 6, |Delta| 49, f [1,6,15,18,9], chi~ -1,
+           m 2, |N| 3, beta~_Q [1,0,0,0], D 6, chi_f 6, evasiva_por_euler.
+RP^2:      n 6, |Delta| 32, f [1,6,15,10], chi~ 0, m 10, |N| 152,
+           beta~_F2 [0,1,1,0] y beta~_Q [0,0,0,0], D 6, chi_f 6,
+           sin caras libres, evasiva_sin_euler.
+T^2 (toro_7): n 7, |Delta| 43, f [1,7,21,14], chi~ -1, m 21, |N| 27483,
+           beta~_Q [0,0,1,2,0], D 7, chi_f 7, nervio por lema N ~ Delta*.
+Controles no evasivos: agujereado_3 D 1, agujereado_4 D 1,
+           triangulo_con_arista n 4, |Delta| 10, chi~ 0, D 3, colapsable.
+Auditoria n <= 5: 7767 complejos propios, 0 fallos; n=5: 6114 evasivas,
+           1465 no evasivas, 5724 con chi~ != 0.
 ```
 
 Todas las cantidades son `int` o `Fraction`; ninguna es `float`.

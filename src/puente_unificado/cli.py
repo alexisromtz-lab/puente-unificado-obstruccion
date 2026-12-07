@@ -69,7 +69,7 @@ def _mutar(recibo):
     """Devuelve una copia alterada y **re-sellada**: el sello es valido para
     el cuerpo falso, de modo que solo el recomputo matematico lo detecta.
 
-    Se alteran dieciseis capas: una lente primaria de ``v0.1.0``, un testigo del
+    Se alteran diecisiete capas: una lente primaria de ``v0.1.0``, un testigo del
     bloque ``orden_superior`` de ``v0.2.0``, la ``torre_obstruccion`` de
     ``v0.3.0``, la ``persistencia_consistencia`` de ``v0.4.0``, la
     ``dualidad_alexander`` de ``v0.5.0``, el bloque
@@ -83,8 +83,10 @@ def _mutar(recibo):
     ``kirchhoff_froberg_y_macaulay`` de ``v0.13.0``, el bloque
     ``hodge_forman_reisner`` de ``v0.14.0`` y el bloque
     ``betti_graduados_calor_ollivier_y_rigidez`` de ``v0.15.0`` y el bloque
-    ``nucleo_fraccionario_obstruccion`` de ``v0.16.0``.  El sello re-hecho es
-    correcto, asi que la unica defensa posible es recalcular las matematicas.
+    ``nucleo_fraccionario_obstruccion`` de ``v0.16.0`` y el bloque
+    ``independencia_nervio_y_evasividad`` de ``v0.17.0``.  El sello re-hecho
+    es correcto, asi que la unica defensa posible es recalcular las
+    matematicas.
     """
     copia = json.loads(json_canonico(recibo))
     objetivo = copia["instancias"]["ciclo_3_frustrado"]["lentes"][
@@ -198,13 +200,23 @@ def _mutar(recibo):
                    "H_UNI_67"):
         nuc["leyes"][nombre]["se_cumple"] = False
     nuc["todas"] = False
+    ine = copia["independencia_nervio_y_evasividad"]
+    ine["testigos"]["toro_7"]["nervio"]["betti"]["Q"][2] = 0
+    ine["testigos"]["rp2"]["f_vector"][3] = 9
+    ine["testigos"]["rp2"]["fraccionario"]["chi_f"] = "7"
+    ine["testigos"]["toro_7"]["evasividad"]["profundidad"] = 6
+    ine["auditoria_exhaustiva"]["propios"] = 187
+    for nombre in ("H_UNI_68", "H_UNI_69", "H_UNI_70", "H_UNI_71",
+                   "H_UNI_72"):
+        ine["leyes"][nombre]["se_cumple"] = False
+    ine["todas"] = False
     return sellar(copia)
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(
         prog="puente.py",
-        description="Puente unificado de obstrucciones de frontera (v0.16.0).",
+        description="Puente unificado de obstrucciones de frontera (v0.17.0).",
     )
     parser.add_argument("--self-test", action="store_true",
                         help="prueba las seis lentes, la torre, la persistencia, la dualidad, los joins, la homologia entera, Stanley-Reisner/Morse, Hochster/Morse/copa, Auslander-Terai/colapso/UCT, BEH/Gorenstein/Hodge, Kirchhoff/Froberg/Macaulay, Hodge/Forman/Reisner, Betti/calor/Ollivier/rigidez y el nucleo fraccionario")

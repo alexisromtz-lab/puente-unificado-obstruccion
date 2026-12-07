@@ -1,6 +1,6 @@
 # Puente Unificado de Obstrucciones de Frontera
 
-**v0.16.0** — una misma obstrucción de frontera, vista por seis lentes exactas,
+**v0.17.0** — una misma obstrucción de frontera, vista por seis lentes exactas,
 con sus correcciones de orden superior (copa, Massey y Möbius ternario), su
 geometría (el complejo de consistencia y la torre de la obstrucción), su
 **progresión** (la persistencia exacta de la filtración por tamaño de coalición),
@@ -32,7 +32,10 @@ Laplaciano con McKean–Singer y la traza de Green, la curvatura de Ollivier–R
 primal–dual con Lichnerowicz y la rigidez de Cauchy–Dehn–Gluck con
 autotensiones, y su **lente cooperativa**: el juego canónico de inconsistencia,
 el núcleo fraccionario con la identidad `ε* = 1 − 1/τ*` y certificados
-primal–dual exactos que se comprueban sin resolver ningún LP.
+primal–dual exactos que se comprueban sin resolver ningún LP, y su
+**combinatoria de decisión**: el polinomio de independencia, el nervio de las
+caras minimales no faciales, el número cromático fraccionario con certificado
+primal–dual y la evasividad de Kahn–Saks–Sturtevant.
 
 Este repositorio es una *piedra de Rosetta ejecutable*: no afirma que seis teorías
 "se parezcan", sino que **calcula** un único sistema acoplado canónico y demuestra,
@@ -43,7 +46,7 @@ proyecciones del mismo hecho algebraico.
 - Cero `float`, cero red, cero reloj, cero dependencias externas.
 - Un recibo determinista `RECIBO_UNIFICADO_CORPUS.json` con sello SHA-256
   autorreferente y verificador autónomo independiente.
-- 1311 pruebas, `--self-test` con 539 comprobaciones, verificador autónomo con 841.
+- 1349 pruebas, `--self-test` con 591 comprobaciones, verificador autónomo con 866.
 
 ---
 
@@ -1026,7 +1029,80 @@ el barrido exhaustivo vive en las pruebas; la optimalidad se certifica por
 
 ---
 
-## 17. Hipótesis del puente
+## 17. Independencia, nervio y evasividad (`v0.17.0`)
+
+`v0.16.0` leyó el complejo como un juego; `v0.17.0` lo lee como un objeto
+combinatorio y mide tres cosas: su polinomio de independencia, el nervio de sus
+caras minimales no faciales y la complejidad de decidir si un conjunto es cara.
+
+**Polinomio de independencia (`H_UNI_68`).** Para `Δ` propio sobre `[n]`, con
+`f_s` el número de caras de tamaño `s` y `f_0 = 1` para la cara vacía,
+
+```
+I_Δ(t) = Σ_{k≥0} f_{k-1} t^k = 1 + t + f_1 t² + ... + f_n t^{n+1} ∈ Z[t].
+```
+
+Las dos evaluaciones son identidades exactas: `I_Δ(1) = |Δ|` e
+`I_Δ(−1) = 1 − χ(Δ) = −χ̃(Δ)`. La dualidad de bloqueadores es
+
+```
+S ∈ Δ  ⇔  V∖S es transversal de M(Δ)
+       ⇔  ∀M ∈ M(Δ),  (V∖S) ∩ M ≠ ∅,
+```
+
+donde `M(Δ)` son las caras minimales no faciales.
+
+**Nervio de las no caras (`H_UNI_69`).** Los `2^{V∖M}` recubren el dual de
+Alexander `Δ*` y sus intersecciones son contractibles o vacías, luego su nervio es
+
+```
+N = { σ ⊆ M(Δ) : ∪_{M∈σ} M ≠ V }  ≃  Δ*.
+```
+
+Por dualidad de Alexander, para `Δ` propio y `0 ≤ k ≤ n−3`,
+
+```
+β̃_k(N; K) = β̃_{n−k−3}(Δ; K),     K ∈ {Q, F₂, F₃}.
+```
+
+Si `Δ` es un cono, ningún minimal contiene el vértice del cono y `N` es el
+simplejo lleno, luego contráctil.
+
+**Número cromático fraccionario (`H_UNI_70`).** En el 1-esqueleto `G_Δ` se
+resuelven el primal `χ_f = min Σy_S` sobre independientes maximales y su dual
+`ω_f = max Σw_v`; la dualidad fuerte da `χ_f = ω_f` y el par exacto `(y, w)` lo
+certifica sin solver. Además `ω ≤ χ_f ≤ χ` con el clique entero y el cromático
+entero como testigos factibles.
+
+```
+testigo               n  |Δ|  f-vector           χ̃   |M|    |N|      D  χ_f  clase
+ciclo_3_frustrado     3    7  [1,3,3]            −1    1      1       3    3   evasiva_por_euler
+esfera_2              4   15  [1,4,6,4]           1    1      1       4    4   evasiva_por_euler
+hipergrafo_ternario   4   15  [1,4,6,4]           1    1      1       4    4   evasiva_por_euler
+c3_join_c3            6   49  [1,6,15,18,9]      −1    2      3       6    6   evasiva_por_euler
+dos_triangulos        6   49  [1,6,15,18,9]      −1    2      3       6    6   evasiva_por_euler
+rp2                   6   32  [1,6,15,10]         0   10    152       6    6   evasiva_sin_euler
+toro_7                7   43  [1,7,21,14]        −1   21  27483       7    7   evasiva_por_euler
+```
+
+**Evasividad (`H_UNI_71`).** El juego pregunta si un conjunto desconocido es
+cara; su profundidad `D(Δ)` se calcula por programación dinámica exacta sobre
+estados `(O, U)`. Kahn–Saks–Sturtevant da `χ̃ ≠ 0 ⇒ D(Δ) = n` (evasiva), y
+`no evasiva ⇒ colapsable`; el recíproco es falso. `RP²` separa los dos
+fenómenos: `χ̃ = 0`, sin caras libres, no colapsable y sin embargo evasiva. Los
+controles `agujereado_3`, `agujereado_4` y `triangulo_con_arista` son no
+evasivos y colapsables.
+
+**Cierre (`H_UNI_72`).** El bloque `independencia_nervio_y_evasividad` es
+aditivo, determinista, sin `float` ni rutas absolutas. Barrido exhaustivo:
+`7767` complejos propios con `n ≤ 5`, `0` fallos; en `n = 5` hay `6114`
+evasivas y `1465` no evasivas. Cuando el nervio tiene `m ≤ 12` vértices su
+homología se calcula directamente; para `toro_7` (`m = 21`) se certifica
+`N ≃ Δ*` por el lema del nervio y se usa la dualidad de Alexander.
+
+---
+
+## 18. Hipótesis del puente
 
 - **H_UNI_1 (misma familia):** las seis lentes se calculan sobre la misma matriz
   de incidencia y el mismo vector de holonomía.
@@ -1130,7 +1206,7 @@ verificador como en el autónomo.
 
 ---
 
-## 18. Grados de libertad
+## 19. Grados de libertad
 
 El sistema tiene `k` variables `x_i` y `k` restricciones. Para `C_3` el sistema es
 cuadrado con `det A = 2`, sin grados de libertad racionales: la solución es única
@@ -1143,7 +1219,7 @@ reaparece como clase topológica esencial de `K` (`dof_algebraico + dof_topologi
 
 ---
 
-## 19. Uso
+## 20. Uso
 
 ```bash
 # Pruebas
@@ -1169,7 +1245,7 @@ Dos emisiones consecutivas son **byte a byte idénticas** (`cmp` RC 0).
 
 ---
 
-## 20. Estructura
+## 21. Estructura
 
 ```
 puente.py                          lanzador de la CLI
@@ -1197,10 +1273,11 @@ src/puente_unificado/
   hodge_forman_reisner.py  proyectores de Hodge, Forman-Ricci, Reisner y Eagon-Reiner H_UNI_53-57
   betti_calor_ollivier_rigidez.py  Betti graduados, calor, Ollivier-Ricci y rigidez H_UNI_58-62
   nucleo_fraccionario_obstruccion.py  juego canonico, nucleo y certificados H_UNI_63-67
+  independencia_nervio_evasividad.py  polinomio, nervio, chi_f y evasividad H_UNI_68-72
   recibo.py           construcción y esquema del recibo
   verificador.py      verificación estructural y por recomputo
   cli.py              códigos de salida
-tests/                1311 pruebas exactas
+tests/                1349 pruebas exactas
 TEORIA_UNIFICADA.md   desarrollo matemático
 ```
 
