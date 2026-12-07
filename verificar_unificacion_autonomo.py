@@ -97,6 +97,14 @@ Comprueba, sin importar el paquete:
     ``K(0) = 1`` y ``K(1) = 0``, complejo de Morse reducido que conserva la
     torsion de Smith y la sintesis ``tr P_harm = beta = c - rangos``, con
     las leyes ``H_UNI_79``-``H_UNI_83``.
+24. El bloque ``morse_betti_determinante_dehn`` (v0.20.0): polinomio de
+    Morse-Betti con ``P_M(t) - P_Delta^k(t) = (1 + t) Q^k(t)`` sobre ``Q``,
+    ``F_2`` y ``F_3``, pseudo-determinante entero ``det^*(L_k) = a_r`` del
+    polinomio caracteristico con ``a_{r-1}/a_r = tr(L_k^+)`` y
+    divisibilidad por el cuadrado de la torsion, y ``h``-vector de
+    Stanley-Reisner con el defecto exacto ``h_D = (-1)^D chi(Delta)`` y la
+    simetria de las esferas de homologia, con las leyes
+    ``H_UNI_84``-``H_UNI_88``.
 
 No re-deriva las matematicas: eso lo hace ``puente.py --verificar``.  Este
 script prueba integridad, forma y coherencia interna con un unico archivo.
@@ -109,7 +117,7 @@ import sys
 from fractions import Fraction
 
 ESQUEMA = "RECIBO_UNIFICADO_CORPUS"
-VERSION = "0.19.0"
+VERSION = "0.20.0"
 INSTANCIAS = ["arbol_abierto", "ciclo_3_frustrado", "ciclo_4_consistente"]
 LENTES = [
     "algebra_fp",
@@ -1889,6 +1897,437 @@ def _mpk_auditoria(n_max=4):
         total += propios
         por_n.append({"n": n, "complejos": len(complejos),
                       "propios": propios, "fallos": fallos_n})
+    return {
+        "n_max": n_max,
+        "por_n": por_n,
+        "propios": total,
+        "fallos": fallos,
+        "se_cumple": not fallos,
+    }
+
+
+# ---------------------------------------------------------------------------
+# v0.20.0: Morse-Betti, pseudo-determinante y Dehn-Sommerville
+# ---------------------------------------------------------------------------
+
+def _mbd_f_vector(n, caras):
+    return _odc_f_vector(n, caras)
+
+
+def _mbd_dimension(n, caras):
+    return max((_ine_bits(S) - 1 for S in caras if S), default=-1)
+
+
+def _mbd_frontera(n, caras, i):
+    return _ine_frontera(n, caras, i)
+
+
+def _mbd_laplaciano(n, caras, k):
+    return _odc_laplaciano(n, caras, k)
+
+
+def _mbd_rango_q(A):
+    return _ine_rango(A, 0)
+
+
+def _mbd_rango_p(A, p):
+    return _ine_rango(A, p)
+
+
+def _mbd_charpoly(A):
+    """``det(t I - A)`` por Leverrier con division entera exacta."""
+    n = len(A)
+    if n == 0:
+        return [1]
+    potencia = [[1 if i == j else 0 for j in range(n)] for i in range(n)]
+    trazas = []
+    for _ in range(n):
+        potencia = [[sum(potencia[i][t] * A[t][j] for t in range(n))
+                     for j in range(n)] for i in range(n)]
+        trazas.append(sum(potencia[i][i] for i in range(n)))
+    c = [1]
+    for k in range(1, n + 1):
+        s = sum(c[k - i] * trazas[i - 1] for i in range(1, k + 1))
+        if (-s) % k:
+            raise ValueError("coeficiente no entero en el polinomio")
+        c.append(-s // k)
+    return c
+
+
+def _mbd_pseudo_datos(A):
+    n = len(A)
+    c = _mbd_charpoly(A)
+    r = _mbd_rango_q(A)
+    if r > n:
+        raise ValueError("rango imposible")
+    a = [((-1) ** j) * c[j] for j in range(r + 1)]
+    return {
+        "charpoly": [int(v) for v in c],
+        "a": [int(v) for v in a],
+        "rango": r,
+        "beta": n - r,
+    }
+
+
+def _mbd_producto(factores):
+    total = 1
+    for factor in factores:
+        total *= factor
+    return total
+
+
+def _mbd_homologia(n, caras):
+    rangos = {}
+    torsion = [[] for _ in range(n + 1)]
+    for i in range(1, n + 1):
+        A = _ine_frontera(n, caras, i)
+        diagonal = _odc_smith(A) if (A and A[0]) else []
+        rangos[i] = sum(1 for d in diagonal if d)
+        torsion[i] = [d for d in diagonal if d > 1]
+    return {"rangos": rangos, "torsion": torsion}
+
+
+def _mbd_betti_campo(n, caras, p):
+    dim = _mbd_dimension(n, caras)
+    f = _mbd_f_vector(n, caras)
+    rango = _mbd_rango_q if p is None else (lambda A: _mbd_rango_p(A, p))
+    salida = []
+    for k in range(dim + 1):
+        superior = _ine_frontera(n, caras, k + 1)
+        inferior = _ine_frontera(n, caras, k) if k >= 1 else []
+        r_sup = rango(superior) if superior and superior[0] else 0
+        r_inf = rango(inferior) if inferior and inferior[0] else 0
+        salida.append(f[k] - r_sup - r_inf)
+    return salida
+
+
+def _mbd_morse_polinomios(n, caras):
+    datos = _mpk_morse(n, caras)
+    criticas = [int(S) for S in datos["criticas"]]
+    matrices = {m["grado"]: (m["filas"], m["columnas"], m["matriz"])
+                for m in datos["matrices"]}
+    maxd = max((_ine_bits(S) - 1 for S in criticas), default=-1)
+    dims = [0] * (maxd + 1)
+    for S in criticas:
+        dims[_ine_bits(S) - 1] += 1
+
+    campos = {}
+    for etiqueta, p in (("Q", None), ("F2", 2), ("F3", 3)):
+        rango = _mbd_rango_q if p is None else (lambda A: _mbd_rango_p(A, p))
+        rangos = {}
+        for k in sorted(matrices):
+            _, _, matriz = matrices[k]
+            rangos[k] = rango(matriz) if matriz and matriz[0] else 0
+        beta = _mbd_betti_campo(n, caras, p)
+        largo = max(len(dims), len(beta))
+        P_M = dims + [0] * (largo - len(dims))
+        P_beta = beta + [0] * (largo - len(beta))
+        Q = [rangos.get(k + 1, 0) for k in range(largo)]
+        diferencia = [P_M[i] - P_beta[i] for i in range(largo)]
+        producto = [0] * (largo + 1)
+        for i, q in enumerate(Q):
+            producto[i] += q
+            producto[i + 1] += q
+        identidad_ok = (
+            diferencia == producto[:largo]
+            and all(v == 0 for v in producto[largo:]))
+        grados_ok = all(
+            P_M[k] - rangos.get(k + 1, 0) - rangos.get(k, 0)
+            == (P_beta[k] if k < len(P_beta) else 0)
+            for k in range(largo))
+        campos[etiqueta] = {
+            "betti": list(beta),
+            "rangos": [rangos.get(k, 0) for k in range(1, largo)],
+            "P_Morse": P_M,
+            "P_betti": P_beta,
+            "Q": Q,
+            "identidad": diferencia,
+            "identidad_ok": bool(identidad_ok),
+            "grados_ok": bool(grados_ok),
+            "q_no_negativos": bool(all(q >= 0 for q in Q)),
+        }
+
+    perfecto_F2 = all(q == 0 for q in campos["F2"]["Q"])
+    bifurcacion = bool(
+        perfecto_F2 and any(q != 0 for q in campos["Q"]["Q"]))
+    homologia = _mbd_homologia(n, caras)
+    return {
+        "vector_critico": list(dims),
+        "campos": campos,
+        "bifurcacion_perfecta_F2": bifurcacion,
+        "torsion": [list(t) for t in homologia["torsion"]],
+        "se_cumple": bool(all(
+            c["identidad_ok"] and c["grados_ok"] and c["q_no_negativos"]
+            for c in campos.values())),
+    }
+
+
+def _mbd_traza_pseudoinverso(L):
+    m = len(L)
+    if m == 0:
+        return Fraction(0)
+    P = _mpk_proyector(m, _mpk_nucleo(L))
+    aumentada = [[Fraction(L[i][j]) + P[i][j] for j in range(m)]
+                 for i in range(m)]
+    inversa = _mpk_inversa(aumentada)
+    return sum(inversa[i][i] - P[i][i] for i in range(m))
+
+
+def _mbd_pseudo_grados(n, caras, trazas_mp=None):
+    homologia = _mbd_homologia(n, caras)
+    torsion = homologia["torsion"]
+    dim = _mbd_dimension(n, caras)
+    beta_ordinario = _mbd_betti_campo(n, caras, None)
+    grados = []
+    for k in range(dim + 1):
+        L = _odc_laplaciano(n, caras, k)
+        fk = len(L)
+        if fk == 0:
+            grados.append({
+                "grado": k,
+                "filas": 0,
+                "rango": 0,
+                "beta": 0,
+                "charpoly": [1],
+                "a": [1],
+                "det_estrella": "1",
+                "traza_pseudoinverso": "0/1",
+                "traza_mp": None,
+                "consistencia_ok": True,
+                "consistencia_mp_ok": None,
+                "torsion_superior": [],
+                "torsion_inferior": [],
+                "cuadrado_torsion": "1",
+                "divisibilidad_ok": True,
+                "beta_ok": True,
+                "se_cumple": True,
+            })
+            continue
+        datos = _mbd_pseudo_datos(L)
+        a = datos["a"]
+        r = datos["rango"]
+        det = a[r]
+        traza = Fraction(a[r - 1], a[r]) if r >= 1 else Fraction(0)
+        traza_local = _mbd_traza_pseudoinverso(L)
+        superior = torsion[k + 1] if k + 1 < len(torsion) else []
+        inferior = torsion[k] if k >= 1 else []
+        cuadrado = _mbd_producto(superior) ** 2 * _mbd_producto(inferior) ** 2
+        divisibilidad = (det % cuadrado == 0) if cuadrado else True
+        beta = fk - r
+        beta_ok = beta == (beta_ordinario[k]
+                           if k < len(beta_ordinario) else 0)
+        consistencia_mp = None
+        if trazas_mp is not None and k < len(trazas_mp):
+            consistencia_mp = traza == Fraction(trazas_mp[k])
+        grados.append({
+            "grado": k,
+            "filas": fk,
+            "rango": r,
+            "beta": beta,
+            "charpoly": datos["charpoly"],
+            "a": a,
+            "det_estrella": str(det),
+            "traza_pseudoinverso": _mpk_s(traza),
+            "traza_mp": None if trazas_mp is None else str(trazas_mp[k])
+            if k < len(trazas_mp) else None,
+            "consistencia_ok": bool(traza == traza_local),
+            "consistencia_mp_ok": (None if consistencia_mp is None
+                                   else bool(consistencia_mp)),
+            "torsion_superior": list(superior),
+            "torsion_inferior": list(inferior),
+            "cuadrado_torsion": str(cuadrado),
+            "divisibilidad_ok": bool(divisibilidad),
+            "beta_ok": bool(beta_ok),
+            "se_cumple": bool(
+                a[0] == 1
+                and all(v >= 0 for v in a)
+                and det > 0
+                and traza == traza_local
+                and (consistencia_mp is None or consistencia_mp)
+                and divisibilidad and beta_ok),
+        })
+    return {
+        "grados": grados,
+        "se_cumple": bool(all(g["se_cumple"] for g in grados)),
+    }
+
+
+def _mbd_comb(n, k):
+    if k < 0 or k > n:
+        return 0
+    total = 1
+    for i in range(k):
+        total = total * (n - i) // (i + 1)
+    return total
+
+
+def _mbd_dehn(n, caras):
+    f = _mbd_f_vector(n, caras)
+    dim = _mbd_dimension(n, caras)
+    D = dim + 1
+    extendida = [1] + [f[j] for j in range(min(D, len(f)))]
+    h = []
+    for i in range(D + 1):
+        total = 0
+        for j in range(i + 1):
+            if j < len(extendida):
+                total += ((-1) ** (i - j)
+                          * _mbd_comb(D - j, i - j) * extendida[j])
+        h.append(total)
+    euler = sum((-1) ** j * extendida[j]
+                for j in range(len(extendida)))
+    defecto_ok = h[D] == ((-1) ** D) * euler
+    facetas = f[D - 1] if 0 <= D - 1 < len(f) else 0
+    suma_ok = (sum(h) == facetas) if dim >= 0 else True
+    evaluacion = sum((-1) ** i * h[i] for i in range(len(h)))
+    evaluacion_esperada = sum(
+        (-1) ** j * (1 << (D - j)) * extendida[j]
+        for j in range(len(extendida)))
+    evaluacion_ok = evaluacion == evaluacion_esperada
+
+    beta = _mbd_betti_campo(n, caras, None)
+    homologia = _mbd_homologia(n, caras)
+    torsion = homologia["torsion"]
+    beta_reducida = list(beta)
+    if beta_reducida:
+        beta_reducida[0] -= 1
+    sin_torsion = all(not t for t in torsion)
+    if dim >= 0:
+        esperado = [0] * dim + [1]
+        esfera = beta_reducida == esperado and sin_torsion
+    else:
+        esfera = sin_torsion
+    simetria = h == list(reversed(h))
+    defectos = [h[i] - h[D - i] for i in range(D + 1)]
+    return {
+        "f_vector": f,
+        "D": D,
+        "h": h,
+        "euler": euler,
+        "h_0": h[0] if h else 0,
+        "h_D": h[D] if h else 0,
+        "defecto_ok": bool(defecto_ok),
+        "facets": facetas,
+        "suma_h": sum(h),
+        "suma_ok": bool(suma_ok),
+        "evaluacion_menos_uno": evaluacion,
+        "evaluacion_esperada": evaluacion_esperada,
+        "evaluacion_ok": bool(evaluacion_ok),
+        "esfera": bool(esfera),
+        "simetria": bool(simetria),
+        "simetria_ok": bool((not esfera) or simetria),
+        "defectos": defectos,
+        "beta": list(beta),
+        "torsion": [list(t) for t in torsion],
+        "se_cumple": bool(
+            defecto_ok and suma_ok and evaluacion_ok
+            and h[0] == 1
+            and ((not esfera) or simetria)),
+    }
+
+
+def _mbd_sintesis(morse, pseudo, dehn):
+    grados = []
+    for k, c in enumerate(morse["vector_critico"]):
+        rangos = morse["campos"]["Q"]["rangos"]
+        r_sup = rangos[k] if k < len(rangos) else 0
+        r_inf = (rangos[k - 1] if 0 <= k - 1 < len(rangos) else 0)
+        beta = (morse["campos"]["Q"]["betti"][k]
+                if k < len(morse["campos"]["Q"]["betti"]) else 0)
+        grados.append({
+            "grado": k,
+            "criticas": c,
+            "rango_superior": r_sup,
+            "rango_inferior": r_inf,
+            "beta": beta,
+            "ok": bool(c - r_sup - r_inf == beta),
+        })
+    hodge_morse_ok = all(g["ok"] for g in grados)
+    det_traza_ok = all(g["consistencia_ok"] for g in pseudo["grados"])
+    dehn_ok = dehn["se_cumple"]
+    morse_perfecto = all(
+        q == 0 for q in morse["campos"]["Q"]["Q"])
+    return {
+        "grados": grados,
+        "hodge_morse_ok": bool(hodge_morse_ok),
+        "det_traza_ok": bool(det_traza_ok),
+        "dehn_ok": bool(dehn_ok),
+        "morse_perfecto": bool(morse_perfecto),
+        "se_cumple": bool(hodge_morse_ok and det_traza_ok and dehn_ok),
+    }
+
+
+def _mbd_analisis(nombre, n, caras, facetas=None, trazas_mp=None):
+    if facetas is None:
+        facetas = _ine_facetas(n, caras)
+    morse = _mbd_morse_polinomios(n, caras)
+    pseudo = _mbd_pseudo_grados(n, caras, trazas_mp)
+    dehn = _mbd_dehn(n, caras)
+    sintesis = _mbd_sintesis(morse, pseudo, dehn)
+    return {
+        "nombre": nombre,
+        "vertices": int(n),
+        "facetas": sorted(int(F) for F in facetas),
+        "f_vector": _mbd_f_vector(n, caras),
+        "dimension": _mbd_dimension(n, caras),
+        "morse_betti": morse,
+        "pseudo_determinante": pseudo,
+        "dehn_sommerville": dehn,
+        "sintesis": sintesis,
+        "se_cumple": bool(
+            morse["se_cumple"] and pseudo["se_cumple"]
+            and dehn["se_cumple"] and sintesis["se_cumple"]),
+    }
+
+
+def _mbd_analizar(nombre, n, datos):
+    facetas = sorted(int(F) for F in datos["facetas"])
+    caras = _nuc_caras(n, facetas)
+    dimension = _mbd_dimension(n, caras)
+    trazas = [_mpk_grado_mp(n, caras, k)["traza_pseudoinverso"]
+              for k in range(dimension + 1)]
+    return _mbd_analisis(nombre, n, caras, facetas, trazas)
+
+
+def _mbd_auditoria(n_max=4):
+    por_n = []
+    fallos = []
+    total = 0
+    for n in range(2, n_max + 1):
+        complejos = _mpk_complejos_facetas(n)
+        propios = 0
+        fallos_n = 0
+        for facetas in complejos:
+            caras = _nuc_caras(n, facetas)
+            if ((1 << n) - 1) in caras:
+                continue
+            propios += 1
+            datos = _mbd_analisis("experimento", n, caras, facetas)
+            ok = (
+                datos["morse_betti"]["se_cumple"]
+                and datos["pseudo_determinante"]["se_cumple"]
+                and datos["dehn_sommerville"]["se_cumple"]
+                and datos["sintesis"]["se_cumple"])
+            if not ok:
+                fallos_n += 1
+                if len(fallos) < 10:
+                    fallos.append({
+                        "n": n,
+                        "facetas": [int(F) for F in facetas],
+                        "morse_betti": datos["morse_betti"]["se_cumple"],
+                        "pseudo_determinante":
+                            datos["pseudo_determinante"]["se_cumple"],
+                        "dehn_sommerville":
+                            datos["dehn_sommerville"]["se_cumple"],
+                        "sintesis": datos["sintesis"]["se_cumple"],
+                    })
+        total += propios
+        por_n.append({
+            "n": n,
+            "complejos": len(complejos),
+            "propios": propios,
+            "fallos": fallos_n,
+        })
     return {
         "n_max": n_max,
         "por_n": por_n,
@@ -3806,6 +4245,88 @@ def verificar(recibo):
                for g in mpk_testigos.get("toro_7", {})
                .get("moore_penrose", {}).get("grados", [])}
           .get(1) == "2")
+
+    # --- Morse-Betti, pseudo-determinante y Dehn-Sommerville (v0.20.0) --
+    mbd = recibo.get("morse_betti_determinante_dehn", {})
+    check("mbd_presente", isinstance(mbd, dict) and bool(mbd))
+    check("mbd_claves",
+          set(mbd) == {"testigos", "auditoria_exhaustiva", "leyes",
+                       "todas", "limites", "lectura"}, sorted(mbd))
+    mbd_testigos = mbd.get("testigos", {})
+    mbd_esperados = {
+        "agujereado_3", "agujereado_4", "c3_join_c3",
+        "ciclo_3_frustrado", "dos_triangulos", "esfera_2",
+        "hipergrafo_ternario", "rp2", "toro_7", "triangulo_con_arista",
+    }
+    check("mbd_grupos", set(mbd_testigos) == mbd_esperados,
+          sorted(mbd_testigos))
+    for nombre in sorted(mbd_testigos):
+        datos = mbd_testigos[nombre]
+        try:
+            recomputado = _mbd_analizar(nombre, int(datos["vertices"]),
+                                        datos)
+            ok = bool(recomputado == datos
+                      and datos.get("se_cumple") is True)
+        except (KeyError, TypeError, ValueError, ZeroDivisionError):
+            ok = False
+        check("%s: mbd_testigo" % nombre, ok)
+
+    mbd_aud = mbd.get("auditoria_exhaustiva", {})
+    try:
+        aud_recomputada = _mbd_auditoria(mbd_aud.get("n_max", 4))
+        aud_ok = aud_recomputada == mbd_aud
+    except (KeyError, TypeError, ValueError, ZeroDivisionError):
+        aud_ok = False
+    check("mbd_auditoria", aud_ok
+          and mbd_aud.get("propios") == 188
+          and mbd_aud.get("se_cumple") is True)
+    mbd_leyes = mbd.get("leyes", {})
+    mbd_nombres = ("H_UNI_84", "H_UNI_85", "H_UNI_86", "H_UNI_87",
+                   "H_UNI_88")
+    check("mbd_leyes_claves",
+          set(mbd_leyes) == set(mbd_nombres), sorted(mbd_leyes))
+    for nombre in mbd_nombres:
+        ley = mbd_leyes.get(nombre, {})
+        check("%s: mbd_se_cumple" % nombre,
+              ley.get("se_cumple") is True and ley.get("nombre") == nombre)
+    cierre_mbd = mbd_leyes.get("H_UNI_88", {})
+    check("mbd_cierre",
+          cierre_mbd.get("sin_float") is True
+          and cierre_mbd.get("sin_rutas_absolutas") is True
+          and cierre_mbd.get("leyes_ok") is True)
+    check("mbd_limites", isinstance(mbd.get("limites"), dict)
+          and len(mbd.get("limites", {})) == 7)
+    check("mbd_lectura", isinstance(mbd.get("lectura"), str)
+          and bool(mbd.get("lectura")))
+    check("mbd_todas", mbd.get("todas") is True)
+
+    rp2_mbd = mbd_testigos.get("rp2", {})
+    campos_rp2 = rp2_mbd.get("morse_betti", {}).get("campos", {})
+    check("mbd_rp2_bifurcacion",
+          rp2_mbd.get("morse_betti", {})
+          .get("bifurcacion_perfecta_F2") is True
+          and all(q == 0 for q in campos_rp2.get("F2", {}).get("Q", [1]))
+          and campos_rp2.get("Q", {}).get("Q") == [0, 1, 0])
+    check("mbd_rp2_det",
+          any(g.get("cuadrado_torsion") == "4"
+              and int(g.get("det_estrella", "0")) % 4 == 0
+              for g in rp2_mbd.get("pseudo_determinante", {})
+              .get("grados", [])))
+    check("mbd_esfera_simetria",
+          mbd_testigos.get("esfera_2", {}).get("dehn_sommerville", {})
+          .get("esfera") is True
+          and mbd_testigos.get("esfera_2", {}).get("dehn_sommerville", {})
+          .get("simetria") is True
+          and mbd_testigos.get("esfera_2", {}).get("dehn_sommerville", {})
+          .get("h") == [1, 1, 1, 1])
+    check("mbd_toro_traza",
+          [g.get("traza_pseudoinverso")
+           for g in mbd_testigos.get("toro_7", {})
+           .get("pseudo_determinante", {}).get("grados", [])]
+          == ["6/7", "37/6", "223/42"])
+    check("mbd_toro_h",
+          mbd_testigos.get("toro_7", {}).get("dehn_sommerville", {})
+          .get("h") == [1, 4, 10, -1])
 
     consistencia = recibo.get("consistencia", {})
     afirmaciones = consistencia.get("afirmaciones", [])

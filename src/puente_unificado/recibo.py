@@ -8,7 +8,7 @@ Estructura::
 
     {
       "esquema": "RECIBO_UNIFICADO_CORPUS",
-      "version": "0.19.0",
+      "version": "0.20.0",
       "sistema": {...},
       "instancias": {
          "ciclo_3_frustrado": {"lentes": {...}, "obstruccion": true},
@@ -150,6 +150,14 @@ ecuaciones ``L L^+ L = L``, la identidad de energia minima
 reducido que conserva la torsion de Smith, y la sintesis
 ``tr P_harm,k = beta_k = c_k - rango_Q d^M_{k+1} - rango_Q d^M_k``
 ``H_UNI_79``-``H_UNI_83``.
+El bloque ``morse_betti_determinante_dehn`` (v0.20.0) anade el polinomio
+de Morse-Betti con la identidad ``P_M(t) - P_Delta^k(t) = (1 + t) Q^k(t)``
+sobre ``Q``, ``F_2`` y ``F_3``, el pseudo-determinante entero
+``det^*(L_k) = a_r`` leido del polinomio caracteristico y enlazado con
+``tr(L_k^+)`` y la torsion de Smith, y el ``h``-vector de Stanley-Reisner
+con el defecto exacto ``h_D = (-1)^D chi(Delta)``, la simetria de las
+esferas de homologia y el barrido exhaustivo ``n <= 4``
+``H_UNI_84``-``H_UNI_88``.
 """
 
 from . import __version__
@@ -167,6 +175,7 @@ from . import (
     joins,
     juegos_kkt,
     kirchhoff_froberg,
+    morse_betti_determinante_dehn,
     morse_reisner,
     moore_penrose_k_polinomio,
     nucleo_fraccionario_obstruccion,
@@ -476,6 +485,9 @@ def construir_recibo():
         "moore_penrose_k_polinomio":
             moore_penrose_k_polinomio
             .construir_moore_penrose_k_polinomio(),
+        "morse_betti_determinante_dehn":
+            morse_betti_determinante_dehn
+            .construir_morse_betti_determinante_dehn(),
     }
     cuerpo["consistencia"] = _consistencia(instancias)
     return sellar(cuerpo)

@@ -1,6 +1,6 @@
 # Puente Unificado de Obstrucciones de Frontera
 
-**v0.19.0** — una misma obstrucción de frontera, vista por seis lentes exactas,
+**v0.20.0** — una misma obstrucción de frontera, vista por seis lentes exactas,
 con sus correcciones de orden superior (copa, Massey y Möbius ternario), su
 geometría (el complejo de consistencia y la torre de la obstrucción), su
 **progresión** (la persistencia exacta de la filtración por tamaño de coalición),
@@ -55,7 +55,7 @@ proyecciones del mismo hecho algebraico.
 - Cero `float`, cero red, cero reloj, cero dependencias externas.
 - Un recibo determinista `RECIBO_UNIFICADO_CORPUS.json` con sello SHA-256
   autorreferente y verificador autónomo independiente.
-- 1426 pruebas, `--self-test` con 725 comprobaciones, verificador autónomo con 935.
+- 1461 pruebas, `--self-test` con 725 comprobaciones, verificador autónomo con 964.
 
 ---
 
@@ -1263,7 +1263,65 @@ toro_7               7  [1,7,21,14]      [1,2,1]     [1,2,1]     [6/7,37/6,223/4
 
 ---
 
-## 20. Hipótesis del puente
+## 20. Polinomios de Morse–Betti, pseudo-determinante y Dehn–Sommerville (`v0.20.0`)
+
+`v0.19.0` construyó los operadores exactos del complejo. `v0.20.0` los resume en
+tres certificados escalares enteros: la identidad polinomial de Morse–Betti, el
+determinante del Laplaciano sobre su imagen y el `h`-vector de Stanley–Reisner.
+Todo se obtiene de rangos, del polinomio característico exacto y de la forma de
+Smith, sin resolver ningún sistema numérico.
+
+**Morse–Betti (`H_UNI_84`).** Con `c_k` puntos críticos y `β_k^k = dim H_k(Δ; k)`,
+
+```
+P_M(t) − P_Δ^k(t) = (1 + t) Q^k(t),      Q^k(t) = Σ_k rango_k(d^M_{k+1}) t^k.
+```
+
+`Q^k` tiene coeficientes no negativos y el complejo de Morse es perfecto sobre `k`
+si y solo si `Q^k = 0`. En `rp2`, `Q^F2 = 0` pero `Q^Q = Q^F3 = t`: la `2`-torsión
+de `H_1(rp2; Z)` es exactamente el defecto de perfectibilidad sobre `Q`.
+
+**Pseudo-determinante (`H_UNI_85`).** Si
+`det(t I − L_k) = t^{β_k} Σ_j (−1)^j a_j t^{r_k−j}` con `r_k = rango L_k`, entonces
+
+```
+det^*(L_k) = a_{r_k} > 0,      a_{r_k−1} / a_{r_k} = tr(L_k^+),
+(Π T_k²) · (Π T_{k−1}²)  |  det^*(L_k),
+```
+
+donde `T_k` son los factores invariantes de Smith mayores que `1`. En `rp2`,
+`det^*(L_1) = 40310784` y el cuadrado de torsión `4` lo divide.
+
+**Dehn–Sommerville (`H_UNI_86`).** Con `f_{−1} = 1`, `D = dim Δ + 1` y
+`h_i = Σ_j (−1)^{i−j} C(D−j, i−j) f_{j−1}`,
+
+```
+h_0 = 1,   Σ_i h_i = f_{D−1},   h_D = (−1)^D χ(Δ),   χ(Δ) = Σ_{j=−1}^{dim Δ} (−1)^j f_j.
+```
+
+Toda esfera de homología conexa y sin torsión tiene `h_i = h_{D−i}`; en los
+testigos la simetría caracteriza a las esferas. Ejemplos: `esfera_2` da
+`h = [1,1,1,1]`, `toro_7` da `[1,4,10,−1]` (no simétrico) y `rp2` da `[1,3,6,0]`.
+
+```
+testigo               c              det^*(L_k)                                    h
+rp2                   [1,1,1]        [7776, 40310784, 5184]                        [1,3,6,0]
+toro_7                [1,2,1]        [117649, 83047723206, 705894]                 [1,4,10,−1]
+esfera_2              [1,0,1]        [64, 4096, 64]                                [1,1,1,1]
+ciclo_3_frustrado     [1,1]          [9, 9]                                        [1,1,1]
+c3_join_c3            [1,0,0,1]      [7776, 117546246144, 1586874322944, 104976]   [1,2,3,2,1]
+triangulo_con_arista  [1]            [12, 36, 3]                                   [1,1,−1,0]
+```
+
+**Cierre (`H_UNI_87`, `H_UNI_88`).** La síntesis por grado,
+`c_k − rango_k(d^M_{k+1}) − rango_k(d^M_k) = β_k`, el enlace
+`a_{r_k−1}/a_{r_k} = tr(L_k^+)` y el defecto de Dehn–Sommerville se comprueban
+en los diez testigos y en los `188` complejos propios con `n ≤ 4`
+(`4 + 18 + 166`), sobre `Q`, `F_2` y `F_3`, con `0` fallos.
+
+---
+
+## 22. Hipótesis del puente
 
 - **H_UNI_1 (misma familia):** las seis lentes se calculan sobre la misma matriz
   de incidencia y el mismo vector de holonomía.
@@ -1367,7 +1425,7 @@ verificador como en el autónomo.
 
 ---
 
-## 21. Grados de libertad
+## 23. Grados de libertad
 
 El sistema tiene `k` variables `x_i` y `k` restricciones. Para `C_3` el sistema es
 cuadrado con `det A = 2`, sin grados de libertad racionales: la solución es única
@@ -1380,7 +1438,7 @@ reaparece como clase topológica esencial de `K` (`dof_algebraico + dof_topologi
 
 ---
 
-## 22. Uso
+## 24. Uso
 
 ```bash
 # Pruebas
@@ -1406,7 +1464,7 @@ Dos emisiones consecutivas son **byte a byte idénticas** (`cmp` RC 0).
 
 ---
 
-## 23. Estructura
+## 25. Estructura
 
 ```
 puente.py                          lanzador de la CLI
@@ -1437,10 +1495,11 @@ src/puente_unificado/
   independencia_nervio_evasividad.py  polinomio, nervio, chi_f y evasividad H_UNI_68-72
   ortogonal_dual_curvatura.py  Hodge ortogonal, dualidad de Hochster y Forman H_UNI_73-78
   moore_penrose_k_polinomio.py  pseudoinverso, polinomio-K y Morse reducido H_UNI_79-83
+  morse_betti_determinante_dehn.py  Morse-Betti, pseudo-determinante y Dehn-Sommerville H_UNI_84-88
   recibo.py           construcción y esquema del recibo
   verificador.py      verificación estructural y por recomputo
   cli.py              códigos de salida
-tests/                1426 pruebas exactas
+tests/                1461 pruebas exactas
 TEORIA_UNIFICADA.md   desarrollo matemático
 ```
 

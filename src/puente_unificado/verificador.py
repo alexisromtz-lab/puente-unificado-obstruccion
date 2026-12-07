@@ -2818,6 +2818,121 @@ def _estructura_moore_penrose(bloque):
     return comprobaciones
 
 
+def _estructura_morse_betti_dehn(bloque):
+    """Comprueba ``morse_betti_determinante_dehn`` (v0.20.0).
+
+    Recalcula desde las facetas el polinomio de Morse-Betti en los tres
+    cuerpos, el pseudo-determinante ``det^*(L_k)``, el ``h``-vector y la
+    sintesis; recalcula tambien la auditoria exhaustiva.  La igualdad del
+    diccionario completo detecta cualquier campo alterado aunque el sello
+    se haya rehecho.
+    """
+    if not isinstance(bloque, dict):
+        return [_comprobacion("mbd_presente", False, None)]
+    comprobaciones = [_comprobacion("mbd_presente", True)]
+    comprobaciones.append(_comprobacion(
+        "mbd_claves",
+        set(bloque) == {"testigos", "auditoria_exhaustiva", "leyes",
+                        "todas", "limites", "lectura"},
+        sorted(bloque)))
+
+    from . import morse_betti_determinante_dehn as mbd
+
+    testigos = bloque.get("testigos", {})
+    esperados = mbd.testigos()
+    comprobaciones.append(_comprobacion(
+        "mbd_grupos", set(testigos) == set(esperados),
+        (sorted(testigos), sorted(esperados))))
+
+    for nombre in sorted(esperados):
+        n = esperados[nombre][0]
+        datos = testigos.get(nombre, {})
+        try:
+            facetas = sorted(int(F) for F in datos["facetas"])
+            caras = _ine_caras(n, facetas)
+            recomputado = mbd.analizar(nombre, n, caras, facetas)
+            ok = (recomputado == datos
+                  and datos.get("se_cumple") is True)
+        except (KeyError, TypeError, ValueError, ZeroDivisionError):
+            ok = False
+        comprobaciones.append(_comprobacion(
+            "%s: mbd_testigo" % nombre, ok))
+
+    rp2 = testigos.get("rp2", {}).get("morse_betti", {}).get("campos", {})
+    comprobaciones.append(_comprobacion(
+        "mbd_rp2_bifurcacion",
+        testigos.get("rp2", {}).get("morse_betti", {})
+        .get("bifurcacion_perfecta_F2") is True
+        and all(q == 0 for q in rp2.get("F2", {}).get("Q", [1]))
+        and rp2.get("Q", {}).get("Q") == [0, 1, 0]))
+    pseudo_rp2 = testigos.get("rp2", {}).get(
+        "pseudo_determinante", {}).get("grados", [])
+    comprobaciones.append(_comprobacion(
+        "mbd_rp2_det",
+        any(g.get("cuadrado_torsion") == "4"
+            and int(g.get("det_estrella", "0")) % 4 == 0
+            for g in pseudo_rp2)))
+    dehn_esfera = testigos.get("esfera_2", {}).get(
+        "dehn_sommerville", {})
+    comprobaciones.append(_comprobacion(
+        "mbd_esfera_simetria",
+        dehn_esfera.get("esfera") is True
+        and dehn_esfera.get("simetria") is True
+        and dehn_esfera.get("h") == [1, 1, 1, 1]))
+    pseudo_toro = testigos.get("toro_7", {}).get(
+        "pseudo_determinante", {}).get("grados", [])
+    comprobaciones.append(_comprobacion(
+        "mbd_toro_traza",
+        [g.get("traza_pseudoinverso") for g in pseudo_toro]
+        == ["6/7", "37/6", "223/42"]))
+    comprobaciones.append(_comprobacion(
+        "mbd_toro_h",
+        testigos.get("toro_7", {}).get("dehn_sommerville", {})
+        .get("h") == [1, 4, 10, -1]))
+
+    auditoria = bloque.get("auditoria_exhaustiva", {})
+    try:
+        recomputada = mbd.auditoria_exhaustiva(auditoria.get("n_max", 4))
+        auditoria_ok = recomputada == auditoria
+    except (KeyError, TypeError, ValueError, ZeroDivisionError):
+        auditoria_ok = False
+    comprobaciones.append(_comprobacion(
+        "mbd_auditoria",
+        auditoria_ok
+        and auditoria.get("propios") == 188
+        and auditoria.get("se_cumple") is True))
+
+    leyes = bloque.get("leyes", {})
+    nombres = ("H_UNI_84", "H_UNI_85", "H_UNI_86", "H_UNI_87",
+               "H_UNI_88")
+    comprobaciones.append(_comprobacion(
+        "mbd_leyes_claves",
+        set(leyes) == set(nombres), sorted(leyes)))
+    for nombre in nombres:
+        ley = leyes.get(nombre, {})
+        comprobaciones.append(_comprobacion(
+            "%s: mbd_se_cumple" % nombre,
+            ley.get("se_cumple") is True and ley.get("nombre") == nombre))
+    cierre = leyes.get("H_UNI_88", {})
+    comprobaciones.append(_comprobacion(
+        "mbd_cierre",
+        cierre.get("sin_float") is True
+        and cierre.get("sin_rutas_absolutas") is True
+        and cierre.get("leyes_ok") is True))
+    comprobaciones.append(_comprobacion(
+        "mbd_limites",
+        isinstance(bloque.get("limites"), dict)
+        and len(bloque.get("limites", {})) == 7,
+        sorted(bloque.get("limites", {}))))
+    comprobaciones.append(_comprobacion(
+        "mbd_lectura",
+        isinstance(bloque.get("lectura"), str)
+        and bool(bloque.get("lectura"))))
+    comprobaciones.append(_comprobacion(
+        "mbd_todas", bloque.get("todas") is True))
+    return comprobaciones
+
+
 def verificar_estructura(recibo):
     comprobaciones = []
     comprobaciones.append(_comprobacion(
@@ -2906,6 +3021,8 @@ def verificar_estructura(recibo):
         recibo.get("ortogonal_dual_curvatura")))
     comprobaciones.extend(_estructura_moore_penrose(
         recibo.get("moore_penrose_k_polinomio")))
+    comprobaciones.extend(_estructura_morse_betti_dehn(
+        recibo.get("morse_betti_determinante_dehn")))
 
     return {
         "ok": all(c["se_cumple"] for c in comprobaciones),

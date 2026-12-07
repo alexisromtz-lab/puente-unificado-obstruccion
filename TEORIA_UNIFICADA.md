@@ -2753,7 +2753,153 @@ corpus, controles y barrido, y el recibo las sella con el resto del puente.
 
 ---
 
-## 25. Determinismo y verificabilidad
+## 25. Polinomios de Morse–Betti, pseudo-determinante y Dehn–Sommerville (`v0.20.0`)
+
+`v0.19.0` construyó los operadores exactos del complejo; `v0.20.0` los resume en
+tres **certificados escalares enteros**: una identidad polinomial que separa la
+parte perfecta de cada cuerpo de la torsión, el determinante del Laplaciano
+restringido a su imagen, y el `h`-vector de Stanley–Reisner con su simetría.
+Ninguno necesita resolver un sistema numérico: todo sale de rangos, del
+polinomio característico exacto y de la forma de Smith ya calculada.
+
+### 25.1 Polinomio de Morse–Betti (`H_UNI_84`)
+
+Sea `M` el complejo de Morse reducido de `v0.19.0`, con `c_k` puntos críticos en
+grado `k`. Para un cuerpo `k` escribimos
+
+```
+P_M(t)     = Σ_k c_k t^k,
+P_Δ^k(t)   = Σ_k β_k^k t^k,          β_k^k = dim H_k(Δ; k),
+Q^k(t)     = Σ_k rango_k(d^M_{k+1}) t^k.
+```
+
+Entonces se cumple, coeficiente a coeficiente,
+
+```
+P_M(t) − P_Δ^k(t) = (1 + t) Q^k(t).
+```
+
+La identidad es exacta y tiene dos consecuencias inmediatas: `Q^k` tiene
+coeficientes no negativos, y el complejo de Morse es **perfecto sobre `k`** si y
+solo si `Q^k = 0`. La comparación entre cuerpos detecta la torsión: en `rp2` el
+vector crítico es `[1,1,1]` y
+
+```
+Q^F2 = [0,0,0],      Q^Q = Q^F3 = [0,1,0],
+```
+
+de modo que `rp2` es perfecto sobre `F_2` (donde `β = [1,1,1]`) pero no sobre
+`Q` ni `F_3` (donde `β = [1,0,0]`): la `2`-torsión de `H_1(rp2; Z)` es
+exactamente el defecto de perfectibilidad. La ley se verifica en los tres cuerpos
+sobre los diez testigos y sobre los `188` complejos propios, sin excepciones.
+
+### 25.2 Pseudo-determinante entero (`H_UNI_85`)
+
+El Laplaciano `L_k ∈ Z^{f_k × f_k}` es simétrico y semidefinido positivo, con
+`β_k = dim ker L_k` valores propios nulos. Su polinomio característico se escribe,
+con coeficientes enteros y `a_0 = 1`,
+
+```
+det(t I − L_k) = t^{β_k} Σ_{j=0}^{r_k} (−1)^j a_j t^{r_k−j},      r_k = rango L_k.
+```
+
+El **pseudo-determinante** es el producto de los valores propios no nulos,
+
+```
+det^*(L_k) = a_{r_k} > 0.
+```
+
+Dos controles lo enlazan con lo ya construido. Primero, la traza del
+pseudoinverso de Moore–Penrose coincide con la razón de los dos últimos
+coeficientes:
+
+```
+a_{r_k−1} / a_{r_k} = tr(L_k^+).
+```
+
+Segundo, la torsión de Smith de los grados vecinos divide al determinante:
+
+```
+(Π T_k²) · (Π T_{k−1}²)  |  det^*(L_k),
+```
+
+donde `T_k` son los factores invariantes mayores que `1` de la frontera `d_k`.
+En `rp2`, con `T_0 = T_1 = (2)` y `T_2 = 0`, el grado `k = 1` tiene
+`cuadrado_torsion = 4` y `det^*(L_1) = 40310784 = 4 · 10077696`. La tabla de
+testigos es
+
+```
+testigo              c              det^*(L_k)                          tr(L_k^+)
+rp2                  [1,1,1]        [7776, 40310784, 5184]              [5/6, 20/3, 35/6]
+toro_7               [1,2,1]        [117649, 83047723206, 705894]       [6/7, 37/6, 223/42]
+esfera_2             [1,0,1]        [64, 4096, 64]                      [3/4, 3/2, 3/4]
+ciclo_3_frustrado    [1,1]          [9, 9]                              [2/3, 2/3]
+```
+
+El pseudo-determinante mide el volumen del Laplaciano sobre su imagen y es
+invariante bajo la compresión de Morse, igual que la torsión.
+
+### 25.3 `h`-vector y Dehn–Sommerville (`H_UNI_86`)
+
+Extendemos el `f`-vector con la cara vacía, `f_{−1} = 1`, y ponemos
+`D = dim Δ + 1`. El `h`-vector de Stanley–Reisner es
+
+```
+h_i = Σ_{j=0}^{i} (−1)^{i−j} C(D − j, i − j) f_{j−1},      i = 0, …, D.
+```
+
+Se certifican cuatro identidades exactas:
+
+```
+h_0 = 1,          Σ_i h_i = f_{D−1},
+h_D = (−1)^D χ(Δ),          χ(Δ) = Σ_{j=−1}^{dim Δ} (−1)^j f_j = 1 + χ̃(Δ),
+h(−1) = Σ_i (−1)^i h_i = Σ_{j=0}^{D} (−1)^j 2^{D−j} f_{j−1}.
+```
+
+La tercera es el **defecto de Dehn–Sommerville**: el último coeficiente está
+fijado por la característica de Euler (contando la cara vacía). Para una esfera
+de homología conexa y sin torsión, `β̃_k = δ_{k,dim}` implica la simetría
+`h_i = h_{D−i}`; el converso se comprueba en los diez testigos, donde la simetría
+caracteriza exactamente a las cinco esferas de homología
+
+```
+esfera_2              h = [1,1,1,1]        (simétrica, esfera)
+ciclo_3_frustrado     h = [1,1,1]          (simétrica, esfera)
+c3_join_c3            h = [1,2,3,2,1]      (simétrica, esfera)
+toro_7                h = [1,4,10,−1]      (no simétrica, χ = 1)
+rp2                   h = [1,3,6,0]        (no simétrica)
+triangulo_con_arista  h = [1,1,−1,0]       (no simétrica)
+```
+
+`toro_7` ilustra la convención: `χ = 1 − 7 + 21 − 14 = 1`, luego
+`h_3 = (−1)^3 · 1 = −1`, coherente con `χ̃ = 0`.
+
+### 25.4 Síntesis y barrido exhaustivo (`H_UNI_87`)
+
+Por grado, la compresión de Morse, el pseudo-determinante y el `h`-vector dicen
+lo mismo:
+
+```
+c_k − rango_k(d^M_{k+1}) − rango_k(d^M_k) = β_k,
+a_{r_k−1} / a_{r_k} = tr(L_k^+),
+h_D = (−1)^D χ(Δ).
+```
+
+La auditoría recorre todos los complejos simpliciales propios con `n ≤ 4`
+(`4 + 18 + 166 = 188`), en `Q`, `F_2` y `F_3`, y exige las tres familias de
+identidades: `0` fallos.
+
+### 25.5 Cierre (`H_UNI_88`)
+
+El bloque `morse_betti_determinante_dehn` es aditivo y determinista: no usa
+`float`, red, reloj ni rutas absolutas, y sus `7` límites y `5` leyes
+`H_UNI_84`–`H_UNI_88` quedan sellados en el recibo. La compatibilidad con
+`v0.1.0`–`v0.19.0` se verifica comparando sección por sección contra el commit
+`v0.19.0`; las secciones previas permanecen byte a byte idénticas.
+
+---
+
+## 27. Determinismo y verificabilidad
 
 
 
@@ -2773,7 +2919,7 @@ solo la biblioteca estándar.
 
 ---
 
-## 26. Resumen de magnitudes exactas
+## 28. Resumen de magnitudes exactas
 
 ```
 C_3:  det A = 2,  SNF (1,1,2),  torsión Z/2,  Δ = 1,

@@ -86,7 +86,8 @@ def _mutar(recibo):
     ``nucleo_fraccionario_obstruccion`` de ``v0.16.0`` y el bloque
     ``independencia_nervio_y_evasividad`` de ``v0.17.0`` y el bloque
     ``ortogonal_dual_curvatura`` de ``v0.18.0`` y el bloque
-    ``moore_penrose_k_polinomio`` de ``v0.19.0``.  El sello re-hecho
+    ``moore_penrose_k_polinomio`` de ``v0.19.0`` y el bloque
+    ``morse_betti_determinante_dehn`` de ``v0.20.0``.  El sello re-hecho
     es correcto, asi que la unica defensa posible es recalcular las
     matematicas.
     """
@@ -240,16 +241,32 @@ def _mutar(recibo):
                    "H_UNI_83"):
         mpk["leyes"][nombre]["se_cumple"] = False
     mpk["todas"] = False
+    mbd = copia["morse_betti_determinante_dehn"]
+    mbd["testigos"]["rp2"]["morse_betti"]["campos"]["F2"]["Q"][1] = 1
+    mbd["testigos"]["rp2"]["pseudo_determinante"]["grados"][1][
+        "det_estrella"] = "1"
+    mbd["testigos"]["toro_7"]["pseudo_determinante"]["grados"][1][
+        "traza_pseudoinverso"] = "0"
+    mbd["testigos"]["esfera_2"]["dehn_sommerville"]["h"][1] = 2
+    mbd["testigos"]["esfera_2"]["dehn_sommerville"]["simetria"] = False
+    mbd["testigos"]["triangulo_con_arista"]["dehn_sommerville"][
+        "defecto_ok"] = False
+    mbd["testigos"]["c3_join_c3"]["sintesis"]["grados"][0]["ok"] = False
+    mbd["auditoria_exhaustiva"]["propios"] = 187
+    for nombre in ("H_UNI_84", "H_UNI_85", "H_UNI_86", "H_UNI_87",
+                   "H_UNI_88"):
+        mbd["leyes"][nombre]["se_cumple"] = False
+    mbd["todas"] = False
     return sellar(copia)
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(
         prog="puente.py",
-        description="Puente unificado de obstrucciones de frontera (v0.19.0).",
+        description="Puente unificado de obstrucciones de frontera (v0.20.0).",
     )
     parser.add_argument("--self-test", action="store_true",
-                        help="prueba las seis lentes, la torre, la persistencia, la dualidad, los joins, la homologia entera, Stanley-Reisner/Morse, Hochster/Morse/copa, Auslander-Terai/colapso/UCT, BEH/Gorenstein/Hodge, Kirchhoff/Froberg/Macaulay, Hodge/Forman/Reisner, Betti/calor/Ollivier/rigidez, el nucleo fraccionario, independencia/nervio/evasividad y ortogonal/dual/curvatura")
+                        help="prueba las seis lentes, la torre, la persistencia, la dualidad, los joins, la homologia entera, Stanley-Reisner/Morse, Hochster/Morse/copa, Auslander-Terai/colapso/UCT, BEH/Gorenstein/Hodge, Kirchhoff/Froberg/Macaulay, Hodge/Forman/Reisner, Betti/calor/Ollivier/rigidez, el nucleo fraccionario, independencia/nervio/evasividad, ortogonal/dual/curvatura y Moore-Penrose/polinomio-K/Morse-Betti/Dehn-Sommerville")
     parser.add_argument("--generar", nargs="?", const=NOMBRE_POR_DEFECTO,
                         default=None, metavar="RUTA",
                         help="genera el recibo sellado (por defecto %s)"
