@@ -81,6 +81,14 @@ Comprueba, sin importar el paquete:
     ``beta~_k(N) = beta~_{n-k-3}(Delta)``, numero cromatico fraccionario con
     certificado primal-dual ``(y, w)`` sin LP y evasividad por
     Kahn-Saks-Sturtevant, con las leyes ``H_UNI_68``-``H_UNI_72``.
+22. El bloque ``ortogonal_dual_curvatura`` (v0.18.0): descomposicion
+    ortogonal exacta de Eckmann-Hodge ``f_k = r_{k+1} + r_k + beta_k`` con
+    las trazas de ``L_k``, dualidad de Alexander-Hochster
+    ``beta_{i,j}(R/I_{K*}) = sum_{|W|=j} dim H~_{i-2}(link_K(V\\W))`` y
+    curvatura de Forman-Ricci global con el defecto fraccionario de
+    regularidad, y la sintesis de torsion de Smith, la bifurcacion
+    caracteristica de Eagon-Reiner y el vector critico de Morse discreto,
+    con las leyes ``H_UNI_73``-``H_UNI_78``.
 
 No re-deriva las matematicas: eso lo hace ``puente.py --verificar``.  Este
 script prueba integridad, forma y coherencia interna con un unico archivo.
@@ -93,7 +101,7 @@ import sys
 from fractions import Fraction
 
 ESQUEMA = "RECIBO_UNIFICADO_CORPUS"
-VERSION = "0.17.0"
+VERSION = "0.18.0"
 INSTANCIAS = ["arbol_abierto", "ciclo_3_frustrado", "ciclo_4_consistente"]
 LENTES = [
     "algebra_fp",
@@ -622,6 +630,703 @@ def _ine_analizar(n, datos):
         "fraccionario": fraccionario,
         "evasividad": evasividad,
         "se_cumple": se_cumple,
+    }
+
+
+def _odc_f_vector(n, caras):
+    f = [0] * (n + 1)
+    for S in caras:
+        if S:
+            f[_ine_bits(S) - 1] += 1
+    return f
+
+
+def _odc_laplaciano(n, caras, k):
+    f = _odc_f_vector(n, caras)
+    fk = f[k] if k < len(f) else 0
+    L = [[0] * fk for _ in range(fk)]
+    if fk == 0:
+        return L
+    superior = _ine_frontera(n, caras, k + 1)
+    if superior and superior[0]:
+        filas = len(superior)
+        columnas = len(superior[0])
+        for a in range(filas):
+            for b in range(filas):
+                L[a][b] += sum(superior[a][c] * superior[b][c]
+                               for c in range(columnas))
+    if k >= 1:
+        inferior = _ine_frontera(n, caras, k)
+        if inferior and inferior[0]:
+            filas = len(inferior)
+            for a in range(fk):
+                for b in range(fk):
+                    L[a][b] += sum(inferior[r][a] * inferior[r][b]
+                                   for r in range(filas))
+    return L
+
+
+def _odc_rango_entero(n, caras, i):
+    if i < 1:
+        return 0
+    A = _ine_frontera(n, caras, i)
+    return _ine_rango(A, 0) if (A and A[0]) else 0
+
+
+def _odc_betti_ordinario(n, caras):
+    f = _odc_f_vector(n, caras)
+    dimension = max((k for k in range(n + 1) if f[k]), default=0)
+    betti = []
+    for k in range(dimension + 1):
+        r_sup = _odc_rango_entero(n, caras, k + 1)
+        r_inf = _odc_rango_entero(n, caras, k)
+        betti.append(f[k] - r_sup - r_inf)
+    return betti
+
+
+def _odc_grado(n, caras, f, beta, k):
+    filas = f[k] if k < len(f) else 0
+    rango_superior = _odc_rango_entero(n, caras, k + 1)
+    rango_inferior = _odc_rango_entero(n, caras, k)
+    L = _odc_laplaciano(n, caras, k)
+    rango_laplaciano = _ine_rango(L, 0) if (L and L[0]) else 0
+    traza = sum(L[i][i] for i in range(len(L)))
+    traza_superior = (k + 2) * (f[k + 1] if k + 1 < len(f) else 0)
+    traza_inferior = (k + 1) * f[k] if k >= 1 else 0
+    traza_esperada = traza_superior + traza_inferior
+    dimension_ok = filas == rango_superior + rango_inferior + beta
+    nucleo_ok = rango_laplaciano == filas - beta
+    traza_ok = traza == traza_esperada
+    return {
+        "grado": k,
+        "filas": filas,
+        "rango_superior": rango_superior,
+        "rango_inferior": rango_inferior,
+        "beta": beta,
+        "rango_laplaciano": rango_laplaciano,
+        "traza": traza,
+        "traza_superior": traza_superior,
+        "traza_inferior": traza_inferior,
+        "traza_esperada": traza_esperada,
+        "dimension_ok": dimension_ok,
+        "nucleo_ok": nucleo_ok,
+        "traza_ok": traza_ok,
+        "se_cumple": dimension_ok and nucleo_ok and traza_ok,
+    }
+
+
+def _odc_analizar_ortogonal(n, caras):
+    f = _odc_f_vector(n, caras)
+    betti = _odc_betti_ordinario(n, caras)
+    grados = []
+    for k in range(len(betti)):
+        grados.append(_odc_grado(n, caras, f, betti[k], k))
+    cuadrado_cero = True
+    for k in range(1, len(betti)):
+        inferior = _ine_frontera(n, caras, k)
+        superior = _ine_frontera(n, caras, k + 1)
+        if not (inferior and inferior[0] and superior and superior[0]):
+            continue
+        for i in range(len(inferior)):
+            for j in range(len(superior[0])):
+                if sum(inferior[i][c] * superior[c][j]
+                       for c in range(len(superior))) != 0:
+                    cuadrado_cero = False
+    return {
+        "dimension": len(betti) - 1,
+        "f_vector": f,
+        "grados": grados,
+        "cuadrado_cero": cuadrado_cero,
+        "se_cumple": cuadrado_cero
+        and all(grado["se_cumple"] for grado in grados),
+    }
+
+
+def _odc_betti_reducida(n, caras, p):
+    f = [0] * n
+    for S in caras:
+        if S:
+            f[_ine_bits(S) - 1] += 1
+    rangos = {}
+    for i in range(1, n + 1):
+        A = _ine_frontera(n, caras, i)
+        rangos[i] = _ine_rango(A, p) if (A and A[0]) else 0
+    betti = []
+    for i in range(n):
+        r_i = 0 if i == 0 else rangos.get(i, 0)
+        betti.append(f[i] - r_i - rangos.get(i + 1, 0))
+    reducida = [0] * (n + 1)
+    if not any(S for S in caras):
+        reducida[0] = 1
+    else:
+        reducida[1] = betti[0] - 1
+        for i in range(1, n):
+            reducida[i + 1] = betti[i]
+    return reducida
+
+
+def _odc_tabla_hochster(n, caras, p):
+    tabla = {}
+    for W in range(1 << n):
+        j = _ine_bits(W)
+        sub = {S for S in caras if S & ~W == 0}
+        reducida = _odc_betti_reducida(n, sub, p)
+        for grado in range(-1, n):
+            beta = reducida[grado + 1]
+            if beta:
+                i = j - grado - 1
+                if i >= 0:
+                    tabla[(i, j)] = tabla.get((i, j), 0) + beta
+    return tabla
+
+
+def _odc_a_lista(tabla):
+    return [[int(i), int(j), int(b)]
+            for (i, j), b in sorted(tabla.items())]
+
+
+def _odc_link(n, caras, W):
+    total = (1 << n) - 1
+    T = total ^ W
+    return {A for A in range(1 << n)
+            if (A & ~W) == 0 and (T | A) in caras}
+
+
+def _odc_campo(n, caras, p):
+    dual = _ine_dual(n, caras)
+    tabla = _odc_tabla_hochster(n, dual, p)
+    rhs = {}
+    for W in range(1 << n):
+        j = _ine_bits(W)
+        reducida = _odc_betti_reducida(n, _odc_link(n, caras, W), p)
+        for i in range(2, n + 1):
+            indice = i - 1
+            b = reducida[indice] if indice < len(reducida) else 0
+            if b:
+                rhs[(i, j)] = rhs.get((i, j), 0) + b
+    alto = {k: v for k, v in tabla.items() if k[0] >= 2}
+    fila_cero = {k: v for k, v in tabla.items() if k[0] == 0}
+    fila_uno = {k: v for k, v in tabla.items() if k[0] == 1}
+    generadores = {}
+    for F in _ine_facetas(n, caras):
+        j = n - _ine_bits(F)
+        generadores[j] = generadores.get(j, 0) + 1
+    alta_ok = alto == rhs
+    cero_ok = fila_cero == {(0, 0): 1}
+    generadores_ok = fila_uno == {
+        (1, j): cuenta for j, cuenta in generadores.items() if cuenta}
+    return {
+        "tabla": _odc_a_lista(tabla),
+        "enlaces": _odc_a_lista(rhs),
+        "generadores": [[j, generadores[j]] for j in sorted(generadores)],
+        "alta_ok": alta_ok,
+        "cero_ok": cero_ok,
+        "generadores_ok": generadores_ok,
+        "se_cumple": alta_ok and cero_ok and generadores_ok,
+    }
+
+
+def _odc_analizar_hochster(n, caras):
+    campos = {"Q": _odc_campo(n, caras, 0),
+              "F2": _odc_campo(n, caras, 2),
+              "F3": _odc_campo(n, caras, 3)}
+    return {
+        "campos": campos,
+        "se_cumple": all(c["se_cumple"] for c in campos.values()),
+    }
+
+
+def _odc_ricci(n, caras, k):
+    inferiores = [S for S in caras if _ine_bits(S) == k]
+    medios = [S for S in caras if _ine_bits(S) == k + 1]
+    superiores = [S for S in caras if _ine_bits(S) == k + 2]
+    c_inf = {}
+    for rho in inferiores:
+        c_inf[rho] = sum(1 for sigma in medios if (rho & ~sigma) == 0)
+    salida = []
+    for sigma in medios:
+        sup = sum(1 for tau in superiores if (sigma & ~tau) == 0)
+        valor = (k + 1) + sup
+        for rho in inferiores:
+            if (rho & ~sigma) == 0:
+                valor -= c_inf[rho] - 1 - sup
+        salida.append((sigma, valor))
+    return salida
+
+
+def _odc_forman_grado(n, caras, f, k):
+    valores = [valor for _, valor in _odc_ricci(n, caras, k)]
+    filas = f[k] if k < len(f) else 0
+    total = sum(valores)
+    if k == 0:
+        esperado = (2 * f[0] + 4 * (f[1] if len(f) > 1 else 0)
+                    - f[0] * f[0])
+        cuadrado = 0
+    else:
+        medios = [S for S in caras if _ine_bits(S) == k + 1]
+        c_inf = [sum(1 for sigma in medios if (rho & ~sigma) == 0)
+                 for rho in (S for S in caras if _ine_bits(S) == k)]
+        cuadrado = sum(c * c for c in c_inf)
+        esperado = (2 * (k + 1) * (f[k] if k < len(f) else 0)
+                    + (k + 2) * (k + 2) * (f[k + 1] if k + 1 < len(f) else 0)
+                    - cuadrado)
+    return {
+        "grado": k,
+        "simplices": filas,
+        "total": total,
+        "esperado": esperado,
+        "cuadrado_cofaces": cuadrado,
+        "min": min(valores) if valores else 0,
+        "max": max(valores) if valores else 0,
+        "negativos": sum(1 for valor in valores if valor < 0),
+        "se_cumple": total == esperado,
+    }
+
+
+def _odc_analizar_forman(n, caras):
+    f = _odc_f_vector(n, caras)
+    betti = _odc_betti_ordinario(n, caras)
+    grados = [_odc_forman_grado(n, caras, f, k)
+              for k in range(len(betti))]
+    return {
+        "grados": grados,
+        "se_cumple": all(grado["se_cumple"] for grado in grados),
+    }
+
+
+def _odc_smith(A):
+    """Diagonal de Smith de ``A`` por operaciones enteras de fila y columna.
+
+    Implementacion independiente del paquete: elimina con division entera y
+    reubica el pivote mas pequeno hasta que divide a todo el bloque.  La
+    diagonal devuelta es canonica (salvo signo) y basta para leer rango y
+    torsion.
+    """
+    m = len(A)
+    n = len(A[0]) if m else 0
+    M = [list(fila) for fila in A]
+    limite = min(m, n)
+    t = 0
+    while t < limite:
+        pivote = None
+        for i in range(t, m):
+            for j in range(t, n):
+                if M[i][j]:
+                    pivote = (i, j)
+                    break
+            if pivote is not None:
+                break
+        if pivote is None:
+            break
+        bi, bj = pivote
+        if bi != t:
+            M[t], M[bi] = M[bi], M[t]
+        if bj != t:
+            for fila in M:
+                fila[t], fila[bj] = fila[bj], fila[t]
+        while True:
+            for i in range(t + 1, m):
+                if M[i][t]:
+                    q = M[i][t] // M[t][t]
+                    for j in range(t, n):
+                        M[i][j] -= q * M[t][j]
+            for j in range(t + 1, n):
+                if M[t][j]:
+                    q = M[t][j] // M[t][t]
+                    for i in range(t, m):
+                        M[i][j] -= q * M[i][t]
+            if (all(M[i][t] == 0 for i in range(t + 1, m))
+                    and all(M[t][j] == 0 for j in range(t + 1, n))):
+                break
+            menor = None
+            for i in range(t, m):
+                if M[i][t] and (menor is None
+                                or abs(M[i][t]) < abs(M[menor[0]][menor[1]])):
+                    menor = (i, t)
+            for j in range(t, n):
+                if M[t][j] and (menor is None
+                                or abs(M[t][j]) < abs(M[menor[0]][menor[1]])):
+                    menor = (t, j)
+            if menor is None:
+                break
+            mi, mj = menor
+            if mi != t:
+                M[t], M[mi] = M[mi], M[t]
+            if mj != t:
+                for fila in M:
+                    fila[t], fila[mj] = fila[mj], fila[t]
+        p = M[t][t]
+        if p < 0:
+            M[t] = [-v for v in M[t]]
+            p = -p
+        malo = None
+        for i in range(t + 1, m):
+            for j in range(t + 1, n):
+                if M[i][j] % p:
+                    malo = i
+                    break
+            if malo is not None:
+                break
+        if malo is not None:
+            for j in range(n):
+                M[t][j] += M[malo][j]
+            continue
+        t += 1
+    return [abs(M[i][i]) for i in range(limite)]
+
+
+def _odc_homologia(n, caras):
+    """Homologia entera: Betti reducidos y torsion con indice ``grado+1``."""
+    f = _odc_f_vector(n, caras)
+    rangos = {}
+    torsion = [[] for _ in range(n + 1)]
+    for i in range(1, n + 1):
+        A = _ine_frontera(n, caras, i)
+        diagonal = _odc_smith(A) if (A and A[0]) else []
+        rangos[i] = sum(1 for d in diagonal if d)
+        torsion[i] = [d for d in diagonal if d > 1]
+    no_reducida = []
+    for k in range(n):
+        fk = f[k] if k < len(f) else 0
+        rk = 0 if k == 0 else rangos.get(k, 0)
+        rk1 = rangos.get(k + 1, 0)
+        no_reducida.append(fk - rk - rk1)
+    beta = [0] * (n + 1)
+    if not any(S for S in caras):
+        beta[0] = 1
+    else:
+        beta[1] = no_reducida[0] - 1
+        for k in range(1, n):
+            beta[k + 1] = no_reducida[k]
+    return {"betti_reducida": beta, "torsion": torsion}
+
+
+def _odc_betti_ordinario_campo(n, caras, p):
+    reducida = _odc_betti_reducida(n, caras, p)
+    tiene = any(S for S in caras)
+    salida = []
+    for k in range(n):
+        if k == 0:
+            salida.append(reducida[1] + 1 if tiene else 0)
+        else:
+            salida.append(reducida[k + 1])
+    return salida
+
+
+def _odc_es_cm(n, caras, p):
+    for F in sorted(caras):
+        enlace = {G for G in caras
+                  if (G & F) == 0 and (G | F) in caras}
+        dimension = max((_ine_bits(G) - 1 for G in enlace), default=-1)
+        reducida = _odc_betti_reducida(n, enlace, p)
+        for grado in range(0, dimension):
+            if reducida[grado + 1]:
+                return False
+    return True
+
+
+def _odc_emparejamiento(n, caras):
+    """Emparejamiento canonico: dimension creciente y mascara maxima."""
+    celdas = sorted((S for S in caras if S), key=lambda S: (_ine_bits(S), S))
+    usadas = set()
+    pares = []
+    for S in celdas:
+        if _ine_bits(S) < 2 or S in usadas:
+            continue
+        candidatas = [S & ~(1 << v) for v in range(n) if (S >> v) & 1]
+        candidatas = [T for T in candidatas
+                      if T in caras and T not in usadas]
+        if not candidatas:
+            continue
+        T = max(candidatas)
+        usadas.add(S)
+        usadas.add(T)
+        pares.append((T, S))
+    criticas = sorted(set(celdas) - usadas,
+                      key=lambda S: (_ine_bits(S), S))
+    return pares, criticas
+
+
+def _odc_aciclico(n, pares):
+    indice = {inferior: j for j, (inferior, _) in enumerate(pares)}
+    grafo = [[] for _ in pares]
+    for j, (inferior, superior) in enumerate(pares):
+        for v in range(n):
+            if (superior >> v) & 1:
+                cara = superior & ~(1 << v)
+                if cara != inferior and cara in indice:
+                    grafo[j].append(indice[cara])
+    color = [0] * len(pares)
+
+    def visita(u):
+        color[u] = 1
+        for w in grafo[u]:
+            if color[w] == 1:
+                return True
+            if color[w] == 0 and visita(w):
+                return True
+        color[u] = 2
+        return False
+
+    return not any(color[i] == 0 and visita(i) for i in range(len(pares)))
+
+
+def _odc_morse(n, caras):
+    pares, criticas = _odc_emparejamiento(n, caras)
+    valido = True
+    usadas = set()
+    for inferior, superior in pares:
+        if (_ine_bits(superior) - _ine_bits(inferior) != 1
+                or (inferior & superior) != inferior
+                or inferior not in caras or superior not in caras
+                or inferior in usadas or superior in usadas):
+            valido = False
+        usadas.add(inferior)
+        usadas.add(superior)
+    aciclico = _odc_aciclico(n, pares) if valido else False
+    vector = [0] * n
+    for S in criticas:
+        vector[_ine_bits(S) - 1] += 1
+    euler = sum((1 if (_ine_bits(S) - 1) % 2 == 0 else -1)
+                for S in caras if S)
+    euler_critico = sum((1 if k % 2 == 0 else -1) * vector[k]
+                        for k in range(n))
+    return {
+        "vector": vector,
+        "emparejamiento_valido": valido,
+        "aciclico": aciclico,
+        "euler": euler,
+        "euler_critico": euler_critico,
+    }
+
+
+def _odc_sintesis_campo(n, caras, dual, homologia, p):
+    reducida = _odc_betti_reducida(n, caras, p)
+    reducida_dual = _odc_betti_reducida(n, dual, p)
+    pares = []
+    dualidad_ok = True
+    for i in range(-1, n - 1):
+        j = n - 3 - i
+        valor = reducida[i + 1]
+        esperado = (reducida_dual[j + 1] if -1 <= j <= n - 1 else 0)
+        ok = valor == esperado
+        dualidad_ok = dualidad_ok and ok
+        pares.append([i, j, valor, esperado, ok])
+
+    etiqueta = {0: "Q", 2: "F_2", 3: "F_3"}[p]
+    tabla = _odc_tabla_hochster(n, dual, p)
+    diagonales = sorted({j - i for (i, j), valor in tabla.items()
+                         if i >= 1 and valor})
+    lineal = len(diagonales) <= 1
+    cm = _odc_es_cm(n, caras, p)
+    eagon_reiner = cm == lineal
+
+    betti = _odc_betti_ordinario_campo(n, caras, p)
+    if p == 0:
+        uct = list(betti)
+        uct_ok = True
+    else:
+        def cuenta(grado):
+            if grado < 0 or grado >= n:
+                return 0
+            return sum(1 for d in homologia["torsion"][grado + 1]
+                       if d % p == 0)
+        uct = []
+        for k in range(n):
+            rango = homologia["betti_reducida"][k + 1]
+            if k == 0 and homologia["betti_reducida"][0] == 0:
+                rango += 1
+            uct.append(rango + cuenta(k) + cuenta(k - 1))
+        uct_ok = uct == list(betti)
+
+    return {
+        "betti": list(betti),
+        "betti_dual": _odc_betti_ordinario_campo(n, dual, p),
+        "dualidad": pares,
+        "dualidad_ok": bool(dualidad_ok),
+        "cm": bool(cm),
+        "lineal": bool(lineal),
+        "diagonales": diagonales,
+        "eagon_reiner_ok": bool(eagon_reiner),
+        "betti_uct": uct,
+        "uct_ok": bool(uct_ok),
+        "se_cumple": bool(dualidad_ok and eagon_reiner and uct_ok),
+    }
+
+
+def _odc_analizar_sintesis(n, caras):
+    dual = frozenset(_ine_dual(n, caras))
+    homologia = _odc_homologia(n, caras)
+    homologia_dual = _odc_homologia(n, dual)
+    campos = {
+        "Q": _odc_sintesis_campo(n, caras, dual, homologia, 0),
+        "F2": _odc_sintesis_campo(n, caras, dual, homologia, 2),
+        "F3": _odc_sintesis_campo(n, caras, dual, homologia, 3),
+    }
+
+    torsion_c = [[k, list(homologia["torsion"][k + 1])]
+                 for k in range(n)]
+    torsion_dual = [[k, list(homologia_dual["torsion"][k + 1])]
+                    for k in range(n)]
+    pares_torsion = []
+    dualidad_torsion = True
+    for i in range(n):
+        j = n - 4 - i
+        factores = torsion_c[i][1]
+        esperados = torsion_dual[j][1] if 0 <= j < n else []
+        ok = factores == esperados
+        dualidad_torsion = dualidad_torsion and ok
+        pares_torsion.append([i, j, list(factores),
+                              list(esperados), ok])
+    libre_torsion = all(not factores for _, factores in torsion_c)
+
+    morse = _odc_morse(n, caras)
+    vector = list(morse["vector"])
+    betti = {
+        "Q": _odc_betti_ordinario_campo(n, caras, 0),
+        "F2": _odc_betti_ordinario_campo(n, caras, 2),
+        "F3": _odc_betti_ordinario_campo(n, caras, 3),
+    }
+    morse_campos = {}
+    morse_ok = True
+    for etiqueta, beta in betti.items():
+        debil = all(vector[k] >= beta[k] for k in range(n))
+        fuerte = all(
+            sum((-1) ** (k - j) * vector[j] for j in range(k + 1))
+            >= sum((-1) ** (k - j) * beta[j] for j in range(k + 1))
+            for k in range(n))
+        ok = bool(debil and fuerte)
+        morse_ok = morse_ok and ok
+        morse_campos[etiqueta] = {
+            "betti": beta,
+            "exceso": [vector[k] - beta[k] for k in range(n)],
+            "debil_ok": bool(debil),
+            "fuerte_ok": bool(fuerte),
+            "se_cumple": ok,
+        }
+
+    euler = morse["euler"]
+    euler_critico = morse["euler_critico"]
+    f2_apretado = vector == betti["F2"]
+    sintesis_ok = bool(
+        all(campo["se_cumple"] for campo in campos.values())
+        and dualidad_torsion
+        and morse["emparejamiento_valido"]
+        and morse["aciclico"]
+        and euler == euler_critico
+        and morse_ok)
+
+    return {
+        "vertices": int(n),
+        "dimension": max((_ine_bits(S) - 1 for S in caras if S),
+                         default=-1),
+        "campos": campos,
+        "torsion": {
+            "C": torsion_c,
+            "dual": torsion_dual,
+            "pares": pares_torsion,
+            "dualidad_ok": bool(dualidad_torsion),
+            "libre": bool(libre_torsion),
+        },
+        "morse": {
+            "vector": vector,
+            "emparejamiento_valido": bool(morse["emparejamiento_valido"]),
+            "aciclico": bool(morse["aciclico"]),
+            "euler": euler,
+            "euler_critico": euler_critico,
+            "campos": morse_campos,
+            "f2_apretado": bool(f2_apretado),
+            "se_cumple": bool(
+                morse["emparejamiento_valido"] and morse["aciclico"]
+                and euler == euler_critico and morse_ok),
+        },
+        "se_cumple": sintesis_ok,
+    }
+
+
+def _odc_analizar_grafo(nombre, n, caras, facetas):
+    f = _odc_f_vector(n, caras)
+    vertices, aristas, triangulos = f[0], f[1], f[2]
+    grados = [0] * n
+    for S in caras:
+        if _ine_bits(S) == 2:
+            for v in range(n):
+                if (S >> v) & 1:
+                    grados[v] += 1
+    suma_grados_cuadrado = sum(d * d for d in grados)
+    ricci = sorted(_odc_ricci(n, caras, 1))
+    por_arista = [[int(S), int(valor)] for S, valor in ricci]
+    total = sum(valor for _, valor in ricci)
+    cerrado = 4 * aristas + 9 * triangulos - suma_grados_cuadrado
+    media = Fraction(total, aristas) if aristas else Fraction(0)
+    cota = (Fraction(4) - Fraction(4 * aristas, vertices)
+            if vertices else Fraction(0))
+    defecto = cota - media
+    regular = len(set(grados)) <= 1
+    libre_triangulos = triangulos == 0
+    constante = None
+    constante_ok = True
+    if regular and libre_triangulos and aristas:
+        constante = 4 - 2 * grados[0]
+        constante_ok = all(valor == constante for _, valor in ricci)
+    negativas = sum(1 for _, valor in ricci if valor < 0)
+    ceros = sum(1 for _, valor in ricci if valor == 0)
+    return {
+        "clave": nombre,
+        "vertices": vertices,
+        "facetas": sorted(int(F) for F in facetas),
+        "aristas": aristas,
+        "triangulos": triangulos,
+        "grados": grados,
+        "suma_grados_cuadrado": suma_grados_cuadrado,
+        "por_arista": por_arista,
+        "total": total,
+        "total_cerrado": cerrado,
+        "media": str(media),
+        "cota": str(cota),
+        "defecto": str(defecto),
+        "regular": regular,
+        "libre_triangulos": libre_triangulos,
+        "defecto_nulo": defecto == 0,
+        "defecto_no_negativo": defecto >= 0,
+        "defecto_cero_sii_regular": (
+            (defecto == 0) == regular) if libre_triangulos else True,
+        "constante": constante,
+        "constante_ok": constante_ok,
+        "negativas": negativas,
+        "ceros": ceros,
+        "fraccion_negativa": str(Fraction(negativas, aristas)
+                                if aristas else Fraction(0)),
+        "identidad_ok": total == cerrado,
+        "se_cumple": (
+            total == cerrado
+            and (defecto >= 0 if libre_triangulos else True)
+            and (((defecto == 0) == regular) if libre_triangulos else True)
+            and constante_ok
+        ),
+    }
+
+
+def _odc_analizar(nombre, n, datos):
+    facetas = sorted(int(F) for F in datos["facetas"])
+    caras = _nuc_caras(n, facetas)
+    ortogonal = _odc_analizar_ortogonal(n, caras)
+    hochster = _odc_analizar_hochster(n, caras)
+    forman = _odc_analizar_forman(n, caras)
+    sintesis = _odc_analizar_sintesis(n, caras)
+    return {
+        "clave": nombre,
+        "vertices": int(n),
+        "facetas": facetas,
+        "f_vector": _odc_f_vector(n, caras),
+        "ortogonal": ortogonal,
+        "hochster_dual": hochster,
+        "forman": forman,
+        "sintesis": sintesis,
+        "se_cumple": bool(ortogonal["se_cumple"]
+                          and hochster["se_cumple"]
+                          and forman["se_cumple"]
+                          and sintesis["se_cumple"]),
     }
 
 
@@ -2341,6 +3046,106 @@ def verificar(recibo):
     check("ine_lectura", isinstance(ine.get("lectura"), str)
           and bool(ine.get("lectura")))
     check("ine_todas", ine.get("todas") is True)
+
+    # --- ortogonal, dual y curvatura (v0.18.0) ------------------------
+    odc = recibo.get("ortogonal_dual_curvatura", {})
+    check("odc_presente", isinstance(odc, dict) and bool(odc))
+    check("odc_claves",
+          set(odc) == {"testigos", "controles_grafos",
+                       "auditoria_exhaustiva", "leyes", "todas",
+                       "limites", "lectura"}, sorted(odc))
+    odc_testigos = odc.get("testigos", {})
+    odc_grafos = odc.get("controles_grafos", {})
+    odc_claves_testigos = {
+        "ciclo_3_frustrado", "esfera_2", "hipergrafo_ternario",
+        "c3_join_c3", "dos_triangulos", "rp2", "toro_7",
+    }
+    odc_claves_grafos = {
+        "camino_4", "camino_6", "ciclo_3", "ciclo_4", "ciclo_5",
+        "ciclo_6", "ciclo_7", "completo_3", "completo_4", "completo_5",
+        "estrella_5", "k33", "petersen",
+    }
+    check("odc_grupos",
+          set(odc_testigos) == odc_claves_testigos
+          and set(odc_grafos) == odc_claves_grafos)
+    for nombre in sorted(odc_testigos):
+        datos = odc_testigos[nombre]
+        try:
+            recomputado = _odc_analizar(nombre, int(datos["vertices"]),
+                                        datos)
+            ok = bool(recomputado == datos
+                      and datos.get("se_cumple") is True)
+        except (KeyError, TypeError, ValueError, ZeroDivisionError):
+            ok = False
+        check("%s: odc_testigo" % nombre, ok)
+    for nombre in sorted(odc_grafos):
+        datos = odc_grafos[nombre]
+        try:
+            facetas = sorted(int(F) for F in datos["facetas"])
+            n = max(F.bit_length() for F in facetas)
+            caras = _nuc_caras(n, facetas)
+            recomputado = _odc_analizar_grafo(nombre, n, caras, facetas)
+            ok = bool(recomputado == datos
+                      and datos.get("se_cumple") is True)
+        except (KeyError, TypeError, ValueError, ZeroDivisionError):
+            ok = False
+        check("%s: odc_grafo" % nombre, ok)
+
+    odc_aud = odc.get("auditoria_exhaustiva", {})
+    filas = odc_aud.get("por_n", [])
+    check("odc_auditoria",
+          [(f.get("n"), f.get("complejos"), f.get("propios"),
+            f.get("fallos")) for f in filas]
+          == [(2, 5, 4, 0), (3, 19, 18, 0), (4, 167, 166, 0)]
+          and odc_aud.get("propios") == 188
+          and odc_aud.get("se_cumple") is True)
+
+    odc_leyes = odc.get("leyes", {})
+    odc_nombres = ("H_UNI_73", "H_UNI_74", "H_UNI_75", "H_UNI_76",
+                   "H_UNI_77", "H_UNI_78")
+    check("odc_leyes_claves",
+          set(odc_leyes) == set(odc_nombres), sorted(odc_leyes))
+    for nombre in odc_nombres:
+        ley = odc_leyes.get(nombre, {})
+        check("%s: odc_se_cumple" % nombre,
+              ley.get("se_cumple") is True
+              and ley.get("nombre") == nombre)
+    cierre = odc_leyes.get("H_UNI_78", {})
+    check("odc_cierre",
+          cierre.get("sin_float") is True
+          and cierre.get("sin_rutas_absolutas") is True
+          and cierre.get("corpus_ok") is True
+          and cierre.get("leyes_ok") is True)
+    check("odc_limites", isinstance(odc.get("limites"), dict)
+          and len(odc.get("limites", {})) == 6)
+
+    # Sintesis explicita: la 2-torsion de ``rp2`` debe producir la
+    # bifurcacion Q/F3 lineal y F2 no lineal, y un vector de Morse apretado.
+    rp2 = odc_testigos.get("rp2", {}).get("sintesis", {})
+    torsion_rp2 = {int(k): list(f) for k, f in rp2.get("torsion", {})
+                   .get("C", [])}
+    campos_rp2 = rp2.get("campos", {})
+    morse_rp2 = rp2.get("morse", {})
+    check("odc_rp2_torsion", torsion_rp2.get(1) == [2], torsion_rp2)
+    check("odc_rp2_eagon",
+          campos_rp2.get("Q", {}).get("cm") is True
+          and campos_rp2.get("F2", {}).get("cm") is False
+          and campos_rp2.get("F3", {}).get("cm") is True
+          and campos_rp2.get("Q", {}).get("lineal") is True
+          and campos_rp2.get("F2", {}).get("lineal") is False
+          and campos_rp2.get("F3", {}).get("lineal") is True)
+    check("odc_rp2_morse",
+          morse_rp2.get("vector") == [1, 1, 1, 0, 0, 0]
+          and morse_rp2.get("f2_apretado") is True)
+    check("odc_esfera_morse",
+          odc_testigos.get("esfera_2", {}).get("sintesis", {})
+          .get("morse", {}).get("vector") == [1, 0, 1, 0])
+    check("odc_toro_morse",
+          odc_testigos.get("toro_7", {}).get("sintesis", {})
+          .get("morse", {}).get("vector") == [1, 2, 1, 0, 0, 0, 0])
+    check("odc_lectura", isinstance(odc.get("lectura"), str)
+          and bool(odc.get("lectura")))
+    check("odc_todas", odc.get("todas") is True)
 
     consistencia = recibo.get("consistencia", {})
     afirmaciones = consistencia.get("afirmaciones", [])

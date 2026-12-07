@@ -8,7 +8,7 @@ Estructura::
 
     {
       "esquema": "RECIBO_UNIFICADO_CORPUS",
-      "version": "0.17.0",
+      "version": "0.18.0",
       "sistema": {...},
       "instancias": {
          "ciclo_3_frustrado": {"lentes": {...}, "obstruccion": true},
@@ -132,6 +132,14 @@ la dualidad de bloqueadores, el nervio de las caras minimales no faciales con
 ``beta~_k(N) = beta~_{n-k-3}(Delta)``, el numero cromatico fraccionario del
 1-esqueleto con certificado primal-dual y la evasividad por Kahn-Saks-
 Sturtevant ``H_UNI_68``-``H_UNI_72``.
+El bloque ``ortogonal_dual_curvatura`` (v0.18.0) anade la descomposicion
+ortogonal exacta de Eckmann-Hodge ``C_k = im d_{k+1} + im d_k^T + ker L_k``
+con ``f_k = r_{k+1} + r_k + beta_k`` y las trazas de ``L_k``, la dualidad de
+Alexander-Hochster ``beta_{i,j}(R/I_{K*}) = sum_{|W|=j} dim H~_{i-2}``
+``(link_K(V\\W))``, la curvatura de Forman-Ricci global con su defecto
+fraccionario de regularidad, y la sintesis de torsion de Smith, la
+bifurcacion caracteristica de Eagon-Reiner y el vector critico de Morse
+discreto ``H_UNI_73``-``H_UNI_78``.
 """
 
 from . import __version__
@@ -152,6 +160,7 @@ from . import (
     morse_reisner,
     nucleo_fraccionario_obstruccion,
     orden_superior,
+    ortogonal_dual_curvatura,
     persistencia,
     torsion,
 )
@@ -450,6 +459,9 @@ def construir_recibo():
         "independencia_nervio_y_evasividad":
             independencia_nervio_evasividad
             .construir_independencia_nervio_evasividad(),
+        "ortogonal_dual_curvatura":
+            ortogonal_dual_curvatura
+            .construir_ortogonal_dual_curvatura(),
     }
     cuerpo["consistencia"] = _consistencia(instancias)
     return sellar(cuerpo)

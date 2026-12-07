@@ -1,6 +1,6 @@
 # Puente Unificado de Obstrucciones de Frontera
 
-**v0.17.0** — una misma obstrucción de frontera, vista por seis lentes exactas,
+**v0.18.0** — una misma obstrucción de frontera, vista por seis lentes exactas,
 con sus correcciones de orden superior (copa, Massey y Möbius ternario), su
 geometría (el complejo de consistencia y la torre de la obstrucción), su
 **progresión** (la persistencia exacta de la filtración por tamaño de coalición),
@@ -35,7 +35,12 @@ el núcleo fraccionario con la identidad `ε* = 1 − 1/τ*` y certificados
 primal–dual exactos que se comprueban sin resolver ningún LP, y su
 **combinatoria de decisión**: el polinomio de independencia, el nervio de las
 caras minimales no faciales, el número cromático fraccionario con certificado
-primal–dual y la evasividad de Kahn–Saks–Sturtevant.
+primal–dual y la evasividad de Kahn–Saks–Sturtevant, y su **descomposición
+ortogonal, dual y curva**: la suma directa de Eckmann–Hodge con la traza exacta
+del Laplaciano, la dualidad de Alexander–Hochster entre los Betti del dual y la
+homología de los enlaces, la curvatura de Forman–Ricci global con el defecto
+fraccionario de regularidad y la síntesis de torsión de Smith, característica y
+Morse discreto.
 
 Este repositorio es una *piedra de Rosetta ejecutable*: no afirma que seis teorías
 "se parezcan", sino que **calcula** un único sistema acoplado canónico y demuestra,
@@ -46,7 +51,7 @@ proyecciones del mismo hecho algebraico.
 - Cero `float`, cero red, cero reloj, cero dependencias externas.
 - Un recibo determinista `RECIBO_UNIFICADO_CORPUS.json` con sello SHA-256
   autorreferente y verificador autónomo independiente.
-- 1349 pruebas, `--self-test` con 591 comprobaciones, verificador autónomo con 866.
+- 1390 pruebas, `--self-test` con 660 comprobaciones, verificador autónomo con 906.
 
 ---
 
@@ -1102,7 +1107,87 @@ homología se calcula directamente; para `toro_7` (`m = 21`) se certifica
 
 ---
 
-## 18. Hipótesis del puente
+## 18. Ortogonalidad, dualidad de Alexander–Hochster y curvatura (`v0.18.0`)
+
+`v0.17.0` midió la combinatoria de caras; `v0.18.0` cierra tres identidades que
+quedaban abiertas entre lentes: la descomposición ortogonal exacta del
+Laplaciano de Eckmann–Hodge, la dualidad de Alexander–Hochster entre los Betti
+bigraduados del dual y la homología de los enlaces, y la curvatura de
+Forman–Ricci global con su defecto fraccionario de regularidad. La misma capa
+acopla la torsión de Smith, la característica del cuerpo y el campo de Morse
+discreto en una sola identidad.
+
+**Descomposición ortogonal (`H_UNI_73`).** Para un complejo `Δ` sobre `[n]`, con
+`d_k` la frontera entera y `L_k = d_{k+1} d_{k+1}^T + d_k^T d_k`, las imágenes
+`im d_{k+1}` e `im d_k^T` son ortogonales y
+
+```
+C_k = im d_{k+1} ⊕ im d_k^T ⊕ ker L_k,
+f_k = r_{k+1} + r_k + β_k,     rango(L_k) = f_k − β_k,
+tr L_k = (k+2) f_{k+1} + (k+1) f_k  (k ≥ 1),    tr L_0 = 2 f_1.
+```
+
+Los rangos se calculan sobre `Q` con eliminación exacta de fracciones y la traza
+por doble conteo de las entradas no nulas de `d_k`, de modo que `β_k` queda
+identificado con `dim ker L_k` sin resolver ningún sistema.
+
+**Dualidad de Alexander–Hochster (`H_UNI_74`).** Con `Δ* = {V∖S : S ∉ Δ}` y la
+fórmula de Hochster aplicada al dual, la dualidad de Alexander de los enlaces da
+
+```
+β_{i,j}(R/I_{Δ*}) = Σ_{|W|=j} dim H̃_{i−2}(link_Δ(V∖W))   (i ≥ 2),
+β_{1,j} = #caras minimales no faciales de Δ* de tamaño j,
+β_{0,j} = [j = 0].
+```
+
+La identidad se comprueba sobre `Q`, `F₂` y `F₃` recorriendo los `2^n`
+subconjuntos `W`; la fila de generadores se lee contando las facetas `F` de `Δ`
+con `n − |F| = j`.
+
+**Curvatura de Forman–Ricci (`H_UNI_75`, `H_UNI_76`).** Con la curvatura
+aumentada de pesos unidad y `c_k(ρ)` el número de `k`-simplices que contienen a
+`ρ`, el doble conteo da, para `k ≥ 1`,
+
+```
+Σ_{σ^k} F(σ) = 2(k+1) f_k + (k+2)² f_{k+1} − Σ_{ρ^{k−1}} c_k(ρ)²,
+Σ_v F(v) = 2 f_0 + 4 f_1 − f_0².
+```
+
+En un grafo libre de triángulos, Cauchy–Schwarz da `media(F) ≤ 4 − 4E/V` con
+igualdad sii el grafo es regular, y el defecto fraccionario
+`δ = (4 − 4E/V) − media(F) ∈ Q` mide la irregularidad. Un grafo `d`-regular
+libre de triángulos tiene `F(e) = 4 − 2d`.
+
+**Síntesis torsión–característica–Morse (`H_UNI_77`).** La dualidad de Alexander
+transporta la torsión entera, `T_i(Δ) = T_{n−4−i}(Δ*)`, y los Betti sobre `F_p`
+se reconstruyen desde los factores de Smith por coeficientes universales. El
+criterio de Reisner equivale, cuerpo a cuerpo, a la linealidad de la resolución
+minimal de `I_{Δ*}` (Eagon–Reiner), y el vector crítico de Morse satisface Euler,
+las desigualdades débil y fuerte, y resulta apretado sobre `F₂`. En `rp2` la
+`2`-torsión `Z/2` de `H_1` aparece a la vez como fallo de Reisner y de
+linealidad solo sobre `F₂` y como exceso del vector de Morse.
+
+**Cierre (`H_UNI_78`).** El bloque `ortogonal_dual_curvatura` es aditivo,
+determinista, sin `float` ni rutas absolutas. La auditoría exhaustiva recorre
+`188` complejos propios con `n ≤ 4` (`4 + 18 + 166`) con `0` fallos, y los trece
+grafos de control certifican los defectos exactos: `1/3` en `camino_4`, `4/15`
+en `camino_6`, `9/5` en `estrella_5`, `0` en todos los ciclos y completos, y
+curvatura constante `−2` en `K_{3,3}` y Petersen.
+
+```
+testigo              n  f-vector         β           tr(L_k)        ΣF            β_{1,j}
+ciclo_3_frustrado    3  [1,3,3]          [1,1]       [6,6]          [9,0]         3   (j=1)
+esfera_2             4  [1,4,6,4]        [1,0,1]     [12,24,12]     [16,24,0]     4   (j=1)
+hipergrafo_ternario  4  [1,4,6,4]        [1,0,1]     [12,24,12]     [16,24,0]     4   (j=1)
+c3_join_c3           6  [1,6,15,18,9]    [1,0,0,1]   [30,84,90,36]  [36,72,54,0]  9   (j=2)
+dos_triangulos       6  [1,6,15,18,9]    [1,0,0,1]   [30,84,90,36]  [36,72,54,0]  9   (j=2)
+rp2                  6  [1,6,15,10]      [1,0,0]     [30,60,30]     [36,0,0]      10  (j=3)
+toro_7               7  [1,7,21,14]      [1,2,1]     [42,84,42]     [49,-42,0]    14  (j=4)
+```
+
+---
+
+## 19. Hipótesis del puente
 
 - **H_UNI_1 (misma familia):** las seis lentes se calculan sobre la misma matriz
   de incidencia y el mismo vector de holonomía.
@@ -1206,7 +1291,7 @@ verificador como en el autónomo.
 
 ---
 
-## 19. Grados de libertad
+## 20. Grados de libertad
 
 El sistema tiene `k` variables `x_i` y `k` restricciones. Para `C_3` el sistema es
 cuadrado con `det A = 2`, sin grados de libertad racionales: la solución es única
@@ -1219,7 +1304,7 @@ reaparece como clase topológica esencial de `K` (`dof_algebraico + dof_topologi
 
 ---
 
-## 20. Uso
+## 21. Uso
 
 ```bash
 # Pruebas
@@ -1245,7 +1330,7 @@ Dos emisiones consecutivas son **byte a byte idénticas** (`cmp` RC 0).
 
 ---
 
-## 21. Estructura
+## 22. Estructura
 
 ```
 puente.py                          lanzador de la CLI
@@ -1274,10 +1359,11 @@ src/puente_unificado/
   betti_calor_ollivier_rigidez.py  Betti graduados, calor, Ollivier-Ricci y rigidez H_UNI_58-62
   nucleo_fraccionario_obstruccion.py  juego canonico, nucleo y certificados H_UNI_63-67
   independencia_nervio_evasividad.py  polinomio, nervio, chi_f y evasividad H_UNI_68-72
+  ortogonal_dual_curvatura.py  Hodge ortogonal, dualidad de Hochster y Forman H_UNI_73-78
   recibo.py           construcción y esquema del recibo
   verificador.py      verificación estructural y por recomputo
   cli.py              códigos de salida
-tests/                1349 pruebas exactas
+tests/                1390 pruebas exactas
 TEORIA_UNIFICADA.md   desarrollo matemático
 ```
 

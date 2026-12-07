@@ -69,7 +69,7 @@ def _mutar(recibo):
     """Devuelve una copia alterada y **re-sellada**: el sello es valido para
     el cuerpo falso, de modo que solo el recomputo matematico lo detecta.
 
-    Se alteran diecisiete capas: una lente primaria de ``v0.1.0``, un testigo del
+    Se alteran dieciocho capas: una lente primaria de ``v0.1.0``, un testigo del
     bloque ``orden_superior`` de ``v0.2.0``, la ``torre_obstruccion`` de
     ``v0.3.0``, la ``persistencia_consistencia`` de ``v0.4.0``, la
     ``dualidad_alexander`` de ``v0.5.0``, el bloque
@@ -84,7 +84,8 @@ def _mutar(recibo):
     ``hodge_forman_reisner`` de ``v0.14.0`` y el bloque
     ``betti_graduados_calor_ollivier_y_rigidez`` de ``v0.15.0`` y el bloque
     ``nucleo_fraccionario_obstruccion`` de ``v0.16.0`` y el bloque
-    ``independencia_nervio_y_evasividad`` de ``v0.17.0``.  El sello re-hecho
+    ``independencia_nervio_y_evasividad`` de ``v0.17.0`` y el bloque
+    ``ortogonal_dual_curvatura`` de ``v0.18.0``.  El sello re-hecho
     es correcto, asi que la unica defensa posible es recalcular las
     matematicas.
     """
@@ -210,16 +211,28 @@ def _mutar(recibo):
                    "H_UNI_72"):
         ine["leyes"][nombre]["se_cumple"] = False
     ine["todas"] = False
+    odc = copia["ortogonal_dual_curvatura"]
+    odc["testigos"]["esfera_2"]["ortogonal"]["grados"][0]["traza"] = 11
+    odc["testigos"]["toro_7"]["hochster_dual"]["campos"]["Q"]["alta_ok"] = False
+    odc["testigos"]["rp2"]["forman"]["grados"][1]["total"] = 0
+    odc["testigos"]["rp2"]["sintesis"]["morse"]["vector"][1] = 0
+    odc["testigos"]["toro_7"]["sintesis"]["campos"]["F2"]["lineal"] = True
+    odc["controles_grafos"]["camino_4"]["defecto"] = "0"
+    odc["auditoria_exhaustiva"]["propios"] = 187
+    for nombre in ("H_UNI_73", "H_UNI_74", "H_UNI_75", "H_UNI_76",
+                   "H_UNI_77", "H_UNI_78"):
+        odc["leyes"][nombre]["se_cumple"] = False
+    odc["todas"] = False
     return sellar(copia)
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(
         prog="puente.py",
-        description="Puente unificado de obstrucciones de frontera (v0.17.0).",
+        description="Puente unificado de obstrucciones de frontera (v0.18.0).",
     )
     parser.add_argument("--self-test", action="store_true",
-                        help="prueba las seis lentes, la torre, la persistencia, la dualidad, los joins, la homologia entera, Stanley-Reisner/Morse, Hochster/Morse/copa, Auslander-Terai/colapso/UCT, BEH/Gorenstein/Hodge, Kirchhoff/Froberg/Macaulay, Hodge/Forman/Reisner, Betti/calor/Ollivier/rigidez y el nucleo fraccionario")
+                        help="prueba las seis lentes, la torre, la persistencia, la dualidad, los joins, la homologia entera, Stanley-Reisner/Morse, Hochster/Morse/copa, Auslander-Terai/colapso/UCT, BEH/Gorenstein/Hodge, Kirchhoff/Froberg/Macaulay, Hodge/Forman/Reisner, Betti/calor/Ollivier/rigidez, el nucleo fraccionario, independencia/nervio/evasividad y ortogonal/dual/curvatura")
     parser.add_argument("--generar", nargs="?", const=NOMBRE_POR_DEFECTO,
                         default=None, metavar="RUTA",
                         help="genera el recibo sellado (por defecto %s)"

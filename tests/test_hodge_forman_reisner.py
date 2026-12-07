@@ -719,8 +719,8 @@ class PruebasRecibo(unittest.TestCase):
         cls.recibo = rc.construir_recibo()
 
     def test_version(self):
-        self.assertEqual(__version__, "0.17.0")
-        self.assertEqual(self.recibo["version"], "0.17.0")
+        self.assertEqual(__version__, "0.18.0")
+        self.assertEqual(self.recibo["version"], "0.18.0")
 
     def test_bloque_presente(self):
         self.assertIn("hodge_forman_reisner", self.recibo)

@@ -2437,7 +2437,163 @@ $N \simeq \Delta^*$ por el lema del nervio y se usa la dualidad de Alexander.
 
 ---
 
-## 23. Determinismo y verificabilidad
+## 23. Ortogonalidad de Eckmann–Hodge, dualidad de Alexander–Hochster y curvatura de Forman (`v0.18.0`)
+
+### 23.1 La descomposición ortogonal (`H_UNI_73`)
+
+Sea $\Delta$ un complejo simplicial sobre $[n]$, $C_k$ el $\mathbb{Q}$-espacio
+de $k$-cadenas de dimensión $f_k$, y $d_k \colon C_k \to C_{k-1}$ la frontera
+entera con $d_0 = 0$. El Laplaciano de Eckmann–Hodge es
+
+$$
+L_k = d_{k+1} d_{k+1}^{\top} + d_k^{\top} d_k \in M_{f_k}(\mathbb{Z}).
+$$
+
+Como $d_k d_{k+1} = 0$, las imágenes $\operatorname{im} d_{k+1}$ e
+$\operatorname{im} d_k^{\top}$ son ortogonales, y el teorema de Hodge da la suma
+directa ortogonal
+
+$$
+C_k = \operatorname{im} d_{k+1} \oplus \operatorname{im} d_k^{\top}
+      \oplus \ker L_k,
+\qquad
+f_k = r_{k+1} + r_k + \beta_k,
+$$
+
+donde $r_i = \operatorname{rango}_{\mathbb{Q}}(d_i)$ y $\beta_k = \dim \ker L_k$
+es el Betti armónico. En consecuencia
+$\operatorname{rango}(L_k) = f_k - \beta_k$. La traza se obtiene por doble
+conteo de las entradas no nulas de las fronteras:
+
+$$
+\operatorname{tr} L_k = (k+2) f_{k+1} + (k+1) f_k \quad (k \ge 1),
+\qquad
+\operatorname{tr} L_0 = 2 f_1.
+$$
+
+Todas las cantidades son enteras: los rangos salen de la eliminación exacta de
+fracciones y la traza de contar unos en $d_k$ y $d_{k+1}$.
+
+### 23.2 Dualidad de Alexander–Hochster (`H_UNI_74`)
+
+Sea $\Delta^* = \{V \setminus S : S \notin \Delta\}$ el complejo dual de
+Alexander e $I_{\Delta^*}$ su ideal de Stanley–Reisner. La fórmula de Hochster
+sobre $\Delta^*$, junto con la dualidad de Alexander de los enlaces
+$\Delta^*[W] \cong (\operatorname{link}_{\Delta}(V \setminus W))^*$, da
+
+$$
+\beta_{i,j}(R/I_{\Delta^*})
+= \sum_{|W| = j} \dim \widetilde{H}_{i-2}
+  \bigl(\operatorname{link}_{\Delta}(V \setminus W); K\bigr)
+\qquad (i \ge 2).
+$$
+
+La fila de generadores es puramente combinatoria:
+
+$$
+\beta_{1,j}(R/I_{\Delta^*})
+= \#\{F \text{ faceta de } \Delta : n - |F| = j\},
+\qquad
+\beta_{0,j}(R/I_{\Delta^*}) = [j = 0].
+$$
+
+La identidad se verifica sobre $K \in \{\mathbb{Q}, \mathbb{F}_2,
+\mathbb{F}_3\}$ recorriendo los $2^n$ subconjuntos $W$ y calculando la homología
+reducida del enlace.
+
+### 23.3 Curvatura de Forman–Ricci global (`H_UNI_75`, `H_UNI_76`)
+
+Con pesos unidad, la curvatura aumentada de Forman de un $k$-símplice $\sigma$ es
+
+$$
+F(\sigma^k) = (k+1) + \#\operatorname{cofaces}(\sigma)
+- \sum_{\rho \prec \sigma} \bigl(c_k(\rho) - 1
+  - \#\operatorname{cofaces}(\sigma)\bigr),
+$$
+
+donde $c_k(\rho)$ cuenta los $k$-símplices que contienen a $\rho$. Sumando por
+doblez conteo sobre el complejo,
+
+$$
+\sum_{\sigma^k} F(\sigma)
+= 2(k+1) f_k + (k+2)^2 f_{k+1}
+- \sum_{\rho^{k-1}} c_k(\rho)^2 \quad (k \ge 1),
+$$
+
+y en grado cero la cara vacía (dimension $-1$ en la implementación) da
+$\sum_v F(v) = 2 f_0 + 4 f_1 - f_0^2$. Para un grafo, con $T$ triángulos,
+
+$$
+\sum_e F(e) = 4E + 9T - \sum_v d_v^2.
+$$
+
+Si $T = 0$, Cauchy–Schwarz implica
+$\operatorname{media}(F) = (4E - \sum_v d_v^2)/E \le 4 - 4E/V$, con igualdad
+sii el 1-esqueleto es regular. El **defecto fraccionario de regularidad**
+
+$$
+\delta = \Bigl(4 - \frac{4E}{V}\Bigr) - \operatorname{media}(F) \in
+\mathbb{Q}_{\ge 0}
+$$
+
+mide exactamente la irregularidad, y un grafo $d$-regular libre de triángulos
+tiene $F(e) = 4 - 2d$.
+
+### 23.4 Síntesis torsión–característica–Morse (`H_UNI_77`)
+
+La dualidad de Alexander se extiende a la homología entera: si $T_i$ es la
+torsión de $H_i(\Delta; \mathbb{Z})$ y $T_i^*$ la de $H_i(\Delta^*;
+\mathbb{Z})$, entonces
+
+$$
+T_i(\Delta) = T_{n-4-i}(\Delta^*).
+$$
+
+Los Betti sobre $\mathbb{F}_p$ se reconstruyen desde los factores de Smith por
+coeficientes universales,
+
+$$
+\beta_k(\mathbb{F}_p)
+= \operatorname{rango} H_k(\mathbb{Z})
++ \dim (T_k \otimes \mathbb{F}_p)
++ \dim \operatorname{Tor}(T_{k-1}, \mathbb{F}_p),
+$$
+
+de modo que un factor $d$ contribuye con uno sii $p \mid d$. El criterio de
+Reisner sobre $\Delta$ equivale, cuerpo a cuerpo, a la linealidad de la
+resolución minimal de $I_{\Delta^*}$: la tabla de Hochster del dual tiene una
+sola diagonal $j - i$ sii $\Delta$ es Cohen–Macaulay sobre ese cuerpo
+(Eagon–Reiner). Finalmente, el campo de Morse canónico produce un vector $c$
+con
+
+$$
+\sum_k (-1)^k c_k = \chi(\Delta), \qquad
+c_k \ge \beta_k(\Delta; \mathbb{F}_p),
+$$
+
+$$
+\sum_{j \le k} (-1)^{k-j} c_j
+\ge \sum_{j \le k} (-1)^{k-j} \beta_j(\Delta; \mathbb{F}_p),
+$$
+
+y en todo el corpus el vector resulta apretado sobre $\mathbb{F}_2$,
+$c_k = \beta_k(\Delta; \mathbb{F}_2)$. En $rp2$ la $2$-torsión $\mathbb{Z}/2$
+de $H_1$ se manifiesta simultáneamente como fallo de Reisner, fallo de
+linealidad y exceso del vector de Morse solo sobre $\mathbb{F}_2$.
+
+### 23.5 Cierre (`H_UNI_78`)
+
+El bloque `ortogonal_dual_curvatura` es aditivo y determinista, sin `float` ni
+rutas absolutas. La auditoría exhaustiva recorre los `188` complejos propios con
+$n \le 4$ ($4 + 18 + 166$) con $0$ fallos. Los trece grafos de control
+certifican el defecto exacto: $1/3$ en `camino_4`, $4/15$ en `camino_6`, $9/5$
+en `estrella_5`, $0$ en todos los ciclos y completos, y curvatura constante $-2$
+en $K_{3,3}$ y Petersen. El recibo certifica siete testigos y trece controles;
+el barrido exhaustivo vive en las pruebas.
+
+---
+
+## 24. Determinismo y verificabilidad
 
 
 
@@ -2457,7 +2613,7 @@ solo la biblioteca estándar.
 
 ---
 
-## 24. Resumen de magnitudes exactas
+## 25. Resumen de magnitudes exactas
 
 ```
 C_3:  det A = 2,  SNF (1,1,2),  torsión Z/2,  Δ = 1,
@@ -2590,6 +2746,21 @@ Controles no evasivos: agujereado_3 D 1, agujereado_4 D 1,
            triangulo_con_arista n 4, |Delta| 10, chi~ 0, D 3, colapsable.
 Auditoria n <= 5: 7767 complejos propios, 0 fallos; n=5: 6114 evasivas,
            1465 no evasivas, 5724 con chi~ != 0.
+
+Ortogonal, dual y curvatura (v0.18.0), beta = dim ker L_k, tr L_k:
+ciclo_3_frustrado: f [1,3,3], beta [1,1], tr [6,6], sumF [9,0],
+           Hochster (1,1,3) sobre Q/F2/F3.
+esfera_2 e hipergrafo_ternario: f [1,4,6,4], beta [1,0,1], tr [12,24,12],
+           sumF [16,24,0], Hochster (1,1,4).
+c3_join_c3 y dos_triangulos: f [1,6,15,18,9], beta [1,0,0,1], tr [30,84,90,36],
+           sumF [36,72,54,0], Hochster (1,2,9).
+RP^2:      f [1,6,15,10], beta [1,0,0], tr [30,60,30], sumF [36,0,0],
+           T_1 [2], lineal solo en Q y F_3, Morse [1,1,1].
+T^2 (toro_7): f [1,7,21,14], beta [1,2,1], tr [42,84,42], sumF [49,-42,0],
+           no-CM en Q/F2/F3, Morse [1,2,1].
+Defecto de regularidad: camino_4 1/3, camino_6 4/15, estrella_5 9/5,
+           ciclos y completos 0; K33 y Petersen F = -2 constante.
+Auditoria n <= 4: 188 complejos propios, 0 fallos (4+18+166).
 ```
 
 Todas las cantidades son `int` o `Fraction`; ninguna es `float`.

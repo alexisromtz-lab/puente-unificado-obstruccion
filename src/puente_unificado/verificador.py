@@ -2572,6 +2572,141 @@ def _estructura_independencia(bloque):
     return comprobaciones
 
 
+def _estructura_ortogonal_dual(bloque):
+    """Comprueba ``ortogonal_dual_curvatura`` (v0.18.0).
+
+    Recalcula desde las facetas la descomposicion ortogonal, la dualidad de
+    Alexander-Hochster y la curvatura de Forman; recalcula tambien los
+    grafos de control y la auditoria exhaustiva.  La igualdad del
+    diccionario completo detecta cualquier campo alterado aunque el sello
+    se haya rehecho.
+    """
+    if not isinstance(bloque, dict):
+        return [_comprobacion("odc_presente", False, None)]
+    comprobaciones = [_comprobacion("odc_presente", True)]
+    comprobaciones.append(_comprobacion(
+        "odc_claves",
+        set(bloque) == {"testigos", "controles_grafos",
+                        "auditoria_exhaustiva", "leyes", "todas",
+                        "limites", "lectura"},
+        sorted(bloque)))
+
+    from . import ortogonal_dual_curvatura as odc
+
+    testigos = bloque.get("testigos", {})
+    grafos = bloque.get("controles_grafos", {})
+    esperados = {
+        "testigos": odc.testigos(),
+        "grafos": odc.grafos_control(),
+    }
+    comprobaciones.append(_comprobacion(
+        "odc_grupos",
+        set(testigos) == set(esperados["testigos"])
+        and set(grafos) == set(esperados["grafos"]),
+        (sorted(testigos), sorted(grafos))))
+
+    for nombre in sorted(esperados["testigos"]):
+        n = esperados["testigos"][nombre][0]
+        datos = testigos.get(nombre, {})
+        try:
+            facetas = sorted(int(F) for F in datos["facetas"])
+            caras = _ine_caras(n, facetas)
+            recomputado = odc.analizar(nombre, n, caras, facetas)
+            ok = (recomputado == datos
+                  and datos.get("se_cumple") is True)
+        except (KeyError, TypeError, ValueError, ZeroDivisionError):
+            ok = False
+        comprobaciones.append(_comprobacion(
+            "%s: odc_testigo" % nombre, ok))
+
+    for nombre in sorted(esperados["grafos"]):
+        n, caras, facetas = esperados["grafos"][nombre]
+        datos = grafos.get(nombre, {})
+        try:
+            recomputado = odc.analizar_grafo(nombre, n, caras, facetas)
+            ok = (recomputado == datos
+                  and datos.get("se_cumple") is True)
+        except (KeyError, TypeError, ValueError, ZeroDivisionError):
+            ok = False
+        comprobaciones.append(_comprobacion(
+            "%s: odc_grafo" % nombre, ok))
+
+    # La sintesis H_UNI_77 debe exhibir la bifurcacion caracteristica de
+    # ``rp2``: 2-torsion en H_1, fallo de Reisner/linealidad solo sobre F_2
+    # y vector de Morse apretado sobre F_2.
+    rp2 = testigos.get("rp2", {}).get("sintesis", {})
+    torsion_rp2 = {int(k): list(f)
+                   for k, f in rp2.get("torsion", {}).get("C", [])}
+    campos_rp2 = rp2.get("campos", {})
+    morse_rp2 = rp2.get("morse", {})
+    comprobaciones.append(_comprobacion(
+        "odc_rp2_torsion", torsion_rp2.get(1) == [2],
+        torsion_rp2.get(1)))
+    comprobaciones.append(_comprobacion(
+        "odc_rp2_eagon",
+        campos_rp2.get("Q", {}).get("cm") is True
+        and campos_rp2.get("F2", {}).get("cm") is False
+        and campos_rp2.get("F3", {}).get("cm") is True
+        and campos_rp2.get("Q", {}).get("lineal") is True
+        and campos_rp2.get("F2", {}).get("lineal") is False
+        and campos_rp2.get("F3", {}).get("lineal") is True))
+    comprobaciones.append(_comprobacion(
+        "odc_rp2_morse",
+        morse_rp2.get("vector") == [1, 1, 1, 0, 0, 0]
+        and morse_rp2.get("f2_apretado") is True))
+    comprobaciones.append(_comprobacion(
+        "odc_esfera_morse",
+        testigos.get("esfera_2", {}).get("sintesis", {})
+        .get("morse", {}).get("vector") == [1, 0, 1, 0]))
+    comprobaciones.append(_comprobacion(
+        "odc_toro_morse",
+        testigos.get("toro_7", {}).get("sintesis", {})
+        .get("morse", {}).get("vector") == [1, 2, 1, 0, 0, 0, 0]))
+
+    auditoria = bloque.get("auditoria_exhaustiva", {})
+    try:
+        recomputada = odc.auditoria_exhaustiva(auditoria.get("n_max", 4))
+        auditoria_ok = recomputada == auditoria
+    except (KeyError, TypeError, ValueError, ZeroDivisionError):
+        auditoria_ok = False
+    comprobaciones.append(_comprobacion(
+        "odc_auditoria",
+        auditoria_ok
+        and auditoria.get("propios") == 188
+        and auditoria.get("se_cumple") is True))
+
+    leyes = bloque.get("leyes", {})
+    nombres = ("H_UNI_73", "H_UNI_74", "H_UNI_75", "H_UNI_76",
+               "H_UNI_77", "H_UNI_78")
+    comprobaciones.append(_comprobacion(
+        "odc_leyes_claves",
+        set(leyes) == set(nombres), sorted(leyes)))
+    for nombre in nombres:
+        ley = leyes.get(nombre, {})
+        comprobaciones.append(_comprobacion(
+            "%s: odc_se_cumple" % nombre,
+            ley.get("se_cumple") is True and ley.get("nombre") == nombre))
+    cierre = leyes.get("H_UNI_78", {})
+    comprobaciones.append(_comprobacion(
+        "odc_cierre",
+        cierre.get("sin_float") is True
+        and cierre.get("sin_rutas_absolutas") is True
+        and cierre.get("corpus_ok") is True
+        and cierre.get("leyes_ok") is True))
+    comprobaciones.append(_comprobacion(
+        "odc_limites",
+        isinstance(bloque.get("limites"), dict)
+        and len(bloque.get("limites", {})) == 6,
+        sorted(bloque.get("limites", {}))))
+    comprobaciones.append(_comprobacion(
+        "odc_lectura",
+        isinstance(bloque.get("lectura"), str)
+        and bool(bloque.get("lectura"))))
+    comprobaciones.append(_comprobacion(
+        "odc_todas", bloque.get("todas") is True))
+    return comprobaciones
+
+
 def verificar_estructura(recibo):
     comprobaciones = []
     comprobaciones.append(_comprobacion(
@@ -2656,6 +2791,8 @@ def verificar_estructura(recibo):
         recibo.get("nucleo_fraccionario_obstruccion")))
     comprobaciones.extend(_estructura_independencia(
         recibo.get("independencia_nervio_y_evasividad")))
+    comprobaciones.extend(_estructura_ortogonal_dual(
+        recibo.get("ortogonal_dual_curvatura")))
 
     return {
         "ok": all(c["se_cumple"] for c in comprobaciones),
@@ -3751,6 +3888,71 @@ def self_test():
         check(nombre, bloque_ine["leyes"][nombre]["se_cumple"])
     check("ine_limites_cinco", len(bloque_ine["limites"]) == 5)
     check("ine_todas", bloque_ine["todas"])
+
+    # --- ortogonal, dual y curvatura (v0.18.0) ---------------------------
+    from . import ortogonal_dual_curvatura as odc
+
+    propios_odc = odc.testigos()
+    check("odc_siete_testigos", len(propios_odc) == 7)
+    for nombre in sorted(propios_odc):
+        n, caras, facetas = propios_odc[nombre]
+        datos = odc.analizar(nombre, n, caras, facetas)
+        check("%s: odc_se_cumple" % nombre, datos["se_cumple"])
+        check("%s: odc_ortogonal" % nombre,
+              datos["ortogonal"]["se_cumple"]
+              and datos["ortogonal"]["cuadrado_cero"])
+        check("%s: odc_hochster" % nombre,
+              datos["hochster_dual"]["se_cumple"])
+        check("%s: odc_forman" % nombre, datos["forman"]["se_cumple"])
+        check("%s: odc_sintesis" % nombre, datos["sintesis"]["se_cumple"])
+    esfera = odc.analizar("esfera_2", *propios_odc["esfera_2"])
+    check("odc_esfera_f_vector", esfera["f_vector"] == [4, 6, 4, 0, 0])
+    check("odc_esfera_grados",
+          [g["beta"] for g in esfera["ortogonal"]["grados"]] == [1, 0, 1]
+          and [g["traza"] for g in esfera["ortogonal"]["grados"]]
+          == [12, 24, 12])
+    check("odc_esfera_morse",
+          esfera["sintesis"]["morse"]["vector"] == [1, 0, 1, 0])
+    rp2 = odc.analizar("rp2", *propios_odc["rp2"])
+    torsion_rp2 = {k: f for k, f in rp2["sintesis"]["torsion"]["C"]}
+    check("odc_rp2_torsion", torsion_rp2.get(1) == [2])
+    check("odc_rp2_eagon",
+          rp2["sintesis"]["campos"]["Q"]["cm"] is True
+          and rp2["sintesis"]["campos"]["F2"]["cm"] is False
+          and rp2["sintesis"]["campos"]["F3"]["cm"] is True
+          and rp2["sintesis"]["campos"]["Q"]["lineal"] is True
+          and rp2["sintesis"]["campos"]["F2"]["lineal"] is False
+          and rp2["sintesis"]["campos"]["F3"]["lineal"] is True)
+    check("odc_rp2_morse",
+          rp2["sintesis"]["morse"]["vector"] == [1, 1, 1, 0, 0, 0]
+          and rp2["sintesis"]["morse"]["f2_apretado"])
+    toro = odc.analizar("toro_7", *propios_odc["toro_7"])
+    check("odc_toro_morse",
+          toro["sintesis"]["morse"]["vector"] == [1, 2, 1, 0, 0, 0, 0])
+    grafos_odc = odc.grafos_control()
+    check("odc_trece_grafos", len(grafos_odc) == 13)
+    defectos = {}
+    for nombre in sorted(grafos_odc):
+        n, caras, facetas = grafos_odc[nombre]
+        datos = odc.analizar_grafo(nombre, n, caras, facetas)
+        defectos[nombre] = datos["defecto"]
+        check("%s: odc_grafo" % nombre, datos["se_cumple"])
+    check("odc_defectos",
+          defectos["camino_4"] == "1/3"
+          and defectos["camino_6"] == "4/15"
+          and defectos["estrella_5"] == "9/5"
+          and all(defectos["ciclo_%d" % d] == "0" for d in range(3, 8)))
+    auditoria_odc = odc.auditoria_exhaustiva(4)
+    check("odc_auditoria_188", auditoria_odc["propios"] == 188)
+    check("odc_auditoria_ok", auditoria_odc["se_cumple"])
+
+    bloque_odc = odc.construir_ortogonal_dual_curvatura()
+    check("odc_leyes_todas", bloque_odc["leyes"]["H_UNI_78"]["se_cumple"])
+    for nombre in ("H_UNI_73", "H_UNI_74", "H_UNI_75", "H_UNI_76",
+                   "H_UNI_77", "H_UNI_78"):
+        check(nombre, bloque_odc["leyes"][nombre]["se_cumple"])
+    check("odc_limites_seis", len(bloque_odc["limites"]) == 6)
+    check("odc_todas", bloque_odc["todas"])
 
     return {
         "ok": all(c["se_cumple"] for c in comprobaciones),
