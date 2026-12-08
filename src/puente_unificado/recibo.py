@@ -173,6 +173,14 @@ sensibilidad de Cauchy-Dehn con la caida exacta de una unidad de rango,
 el contraste dimensional del bipartito ``K33``, las matrices de Gram con
 cosenos exactos en ``Q(sqrt 5)`` y la dualidad polar por centroides de
 cara ``H_UNI_94``-``H_UNI_97``.
+El bloque ``maxwell_calladine_prestress`` (v0.23.0) anade la
+identidad de Maxwell-Calladine ``dof_int - s = d n - d(d+1)/2 - m``
+sobre doce casos, la matriz de tensiones ``Omega(omega)`` con
+``Omega 1 = 0`` y ``Omega p_k = 0``, la cota de rango afin
+``rango Omega <= n - (dim_aff + 1)``, la dualidad de Gale de ``K5``
+con ``Omega = g g^T >= 0`` y el certificado de prestress de ``K6``
+``Omega^2 = 12 Omega``, ``tr Omega = 24``, frente al control
+negativo de la conica ``H_UNI_98``-``H_UNI_102``.
 """
 
 from . import __version__
@@ -198,6 +206,7 @@ from . import (
     ortogonal_dual_curvatura,
     persistencia,
     laplaciano_rigidez_cauchy_dualidad,
+    maxwell_calladine_prestress,
     rigidez_grados_libertad_platonica,
     torsion,
 )
@@ -511,6 +520,11 @@ def construir_recibo():
         "laplaciano_rigidez_cauchy_dualidad":
             laplaciano_rigidez_cauchy_dualidad
             .construir_laplaciano_rigidez_cauchy_dualidad(),
+        "maxwell_calladine_prestress":
+            maxwell_calladine_prestress
+            .construir_maxwell_calladine_prestress(
+                laplaciano_rigidez_cauchy_dualidad
+                .analisis_laplaciano()),
     }
     cuerpo["consistencia"] = _consistencia(instancias)
     return sellar(cuerpo)

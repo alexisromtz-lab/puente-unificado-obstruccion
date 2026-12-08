@@ -3056,6 +3056,102 @@ def _estructura_lrc(bloque):
     return comprobaciones
 
 
+def _estructura_mcp(bloque):
+    """Comprueba ``maxwell_calladine_prestress`` (v0.23.0).
+
+    Recalcula la identidad de Maxwell-Calladine en los doce casos, las
+    matrices de tensiones ``Omega``, la dualidad de Gale de ``K5`` y los
+    certificados de prestress de ``K5`` y ``K6`` frente al control negativo
+    de la conica.  La igualdad del diccionario completo detecta cualquier
+    campo alterado aunque el sello se haya rehecho.
+    """
+    if not isinstance(bloque, dict):
+        return [_comprobacion("mcp_presente", False, None)]
+    comprobaciones = [_comprobacion("mcp_presente", True)]
+    comprobaciones.append(_comprobacion(
+        "mcp_claves",
+        set(bloque) == {"maxwell", "tensiones", "gale", "prestress",
+                        "leyes", "todas", "limites"},
+        sorted(bloque)))
+
+    from . import maxwell_calladine_prestress as mcp
+    from .laplaciano_rigidez_cauchy_dualidad import analisis_laplaciano
+
+    try:
+        laplaciano = analisis_laplaciano()
+        leyes = {
+            "H_UNI_98": mcp.ley_maxwell(laplaciano),
+            "H_UNI_99": mcp.ley_matriz_tensiones(),
+            "H_UNI_100": mcp.ley_gale(),
+            "H_UNI_101": mcp.ley_prestress(),
+        }
+        leyes["H_UNI_102"] = mcp.ley_cierre(
+            leyes, leyes["H_UNI_98"]["autotensiones_totales"])
+        maxwell = leyes["H_UNI_98"]["detalle"]
+        tensiones = leyes["H_UNI_99"]["detalle"]
+    except (KeyError, TypeError, ValueError, IndexError, ZeroDivisionError):
+        leyes = maxwell = tensiones = None
+    comprobaciones.append(_comprobacion(
+        "mcp_maxwell", maxwell is not None
+        and bloque.get("maxwell") == maxwell))
+    dimensiones = {"k33_2d": 2}
+    comprobaciones.append(_comprobacion(
+        "mcp_doce",
+        isinstance(maxwell, dict) and len(maxwell) == 12
+        and all(d.get("grados_internos", 0) - d.get("autotensiones", 0)
+                == (dimensiones.get(nombre, 3) * d.get("vertices", 0)
+                    - dimensiones.get(nombre, 3)
+                    * (dimensiones.get(nombre, 3) + 1) // 2
+                    - d.get("aristas", 0))
+                for nombre, d in maxwell.items())))
+    comprobaciones.append(_comprobacion(
+        "mcp_tensiones", tensiones is not None
+        and bloque.get("tensiones") == tensiones
+        and tensiones.get("k33_conica", {}).get("cota_rango") == 3
+        and tensiones.get("k33_conica", {}).get("rangos") == [3]
+        and tensiones.get("k5", {}).get("rangos") == [1]
+        and tensiones.get("k6", {}).get("rangos") == [1, 2, 1]))
+    comprobaciones.append(_comprobacion(
+        "mcp_gale",
+        leyes is not None
+        and bloque.get("gale") == leyes["H_UNI_100"]
+        and leyes["H_UNI_100"]["rango"] == 1
+        and leyes["H_UNI_100"]["inercia"] == [1, 0, 4]
+        and leyes["H_UNI_100"]["semidefinida"] is True))
+    comprobaciones.append(_comprobacion(
+        "mcp_prestress",
+        leyes is not None
+        and bloque.get("prestress") == leyes["H_UNI_101"]
+        and leyes["H_UNI_101"]["k6"]["rango"] == 2
+        and leyes["H_UNI_101"]["k6"]["inercia"] == [2, 0, 4]
+        and leyes["H_UNI_101"]["k6"]["semidefinida"] is True
+        and leyes["H_UNI_101"]["conica"]["inercias"] == [[2, 1, 3]]
+        and leyes["H_UNI_101"]["conica"]["indefinida"] is True))
+    comprobaciones.append(_comprobacion(
+        "mcp_leyes",
+        leyes is not None
+        and bloque.get("leyes") == leyes
+        and set(bloque.get("leyes", {})) == {
+            "H_UNI_98", "H_UNI_99", "H_UNI_100", "H_UNI_101",
+            "H_UNI_102"}))
+    comprobaciones.append(_comprobacion(
+        "mcp_cierre",
+        leyes is not None
+        and leyes["H_UNI_102"]["se_cumple"] is True
+        and leyes["H_UNI_102"]["sin_float"] is True
+        and leyes["H_UNI_102"]["sin_rutas_absolutas"] is True
+        and leyes["H_UNI_102"]["casos"] == 12
+        and leyes["H_UNI_102"]["autotensiones"] == 5))
+    comprobaciones.append(_comprobacion(
+        "mcp_limites",
+        isinstance(bloque.get("limites"), dict)
+        and len(bloque.get("limites", {})) == 7,
+        sorted(bloque.get("limites", {}))))
+    comprobaciones.append(_comprobacion(
+        "mcp_todas", bloque.get("todas") is True))
+    return comprobaciones
+
+
 def _estructura_rigidez_platonica(bloque):
     """Comprueba ``rigidez_grados_libertad_platonica`` (v0.21.0).
 
@@ -3300,6 +3396,8 @@ def verificar_estructura(recibo):
         recibo.get("rigidez_grados_libertad_platonica")))
     comprobaciones.extend(_estructura_lrc(
         recibo.get("laplaciano_rigidez_cauchy_dualidad")))
+    comprobaciones.extend(_estructura_mcp(
+        recibo.get("maxwell_calladine_prestress")))
 
     return {
         "ok": all(c["se_cumple"] for c in comprobaciones),
@@ -4630,6 +4728,68 @@ def self_test():
         check(nombre, bloque_lrc["leyes"][nombre]["se_cumple"])
     check("lrc_limites_diez", len(bloque_lrc["limites"]) == 10)
     check("lrc_todas", bloque_lrc["todas"])
+
+    # --- Maxwell-Calladine y prestress (v0.23.0) ------------------------
+    from . import maxwell_calladine_prestress as mcp
+
+    mcp_casos = mcp.casos_nuevos()
+    check("mcp_cinco_casos", len(mcp_casos) == 5)
+    bloque_mcp = mcp.construir_maxwell_calladine_prestress(lap_lrc)
+    mcp_maxwell = bloque_mcp["maxwell"]
+    mcp_dimensiones = {"k33_2d": 2}
+    check("mcp_doce_casos", len(mcp_maxwell) == 12)
+    check("mcp_identidad_maxwell", all(
+        d["grados_internos"] - d["autotensiones"]
+        == (mcp_dimensiones.get(nombre, 3) * d["vertices"]
+            - mcp_dimensiones.get(nombre, 3)
+            * (mcp_dimensiones.get(nombre, 3) + 1) // 2
+            - d["aristas"])
+        for nombre, d in mcp_maxwell.items()))
+    check("mcp_testigos_maxwell",
+          mcp_maxwell.get("cubo", {}).get("grados_internos") == 6
+          and mcp_maxwell.get("dodecaedro", {}).get("grados_internos") == 24
+          and mcp_maxwell.get("k33_conica", {}).get("grados_internos") == 4
+          and mcp_maxwell.get("k33_conica", {}).get("autotensiones") == 1
+          and mcp_maxwell.get("k5", {}).get("autotensiones") == 1
+          and mcp_maxwell.get("k6", {}).get("autotensiones") == 3)
+    mcp_tensiones = bloque_mcp["tensiones"]
+    check("mcp_tensiones_tres", set(mcp_tensiones)
+          == {"k33_conica", "k5", "k6"})
+    check("mcp_tensiones_anula", all(
+        base["simetrica"] and base["anula_unos"] and base["anula_puntos"]
+        and base["equilibrio"] and base["omega_no_nula"] and base["cota_ok"]
+        for dato in mcp_tensiones.values() for base in dato["base"]))
+    check("mcp_cota_afin",
+          mcp_tensiones.get("k33_conica", {}).get("cota_rango") == 3
+          and mcp_tensiones.get("k33_conica", {}).get("rangos") == [3]
+          and mcp_tensiones.get("k5", {}).get("cota_rango") == 1
+          and mcp_tensiones.get("k5", {}).get("rangos") == [1]
+          and mcp_tensiones.get("k6", {}).get("cota_rango") == 2
+          and mcp_tensiones.get("k6", {}).get("rangos") == [1, 2, 1])
+    mcp_gale = bloque_mcp["gale"]
+    check("mcp_gale",
+          mcp_gale.get("gale_ok") is True
+          and mcp_gale.get("coincide_gramo") is True
+          and mcp_gale.get("semidefinida") is True
+          and mcp_gale.get("rango") == 1
+          and mcp_gale.get("inercia") == [1, 0, 4]
+          and mcp_gale.get("gale") == ["2", "-1", "-1", "-1", "1"])
+    mcp_k6 = bloque_mcp["prestress"]["k6"]
+    check("mcp_prestress_k6",
+          mcp_k6["omega_cuadrado_12_omega"] is True
+          and mcp_k6["traza"] == "24" and mcp_k6["rango"] == 2
+          and mcp_k6["inercia"] == [2, 0, 4]
+          and mcp_k6["semidefinida"] is True)
+    mcp_conica = bloque_mcp["prestress"]["conica"]
+    check("mcp_conica_indefinida",
+          mcp_conica["autotensiones"] == 1
+          and mcp_conica["inercias"] == [[2, 1, 3]]
+          and mcp_conica["indefinida"] is True)
+    for nombre in ("H_UNI_98", "H_UNI_99", "H_UNI_100", "H_UNI_101",
+                   "H_UNI_102"):
+        check(nombre, bloque_mcp["leyes"][nombre]["se_cumple"])
+    check("mcp_limites_siete", len(bloque_mcp["limites"]) == 7)
+    check("mcp_todas", bloque_mcp["todas"])
 
     return {
         "ok": all(c["se_cumple"] for c in comprobaciones),

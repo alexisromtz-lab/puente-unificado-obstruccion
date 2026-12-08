@@ -1,6 +1,6 @@
 # Puente Unificado de Obstrucciones de Frontera
 
-**v0.22.0** — una misma obstrucción de frontera, vista por seis lentes exactas,
+**v0.23.0** — una misma obstrucción de frontera, vista por seis lentes exactas,
 con sus correcciones de orden superior (copa, Massey y Möbius ternario), su
 geometría (el complejo de consistencia y la torre de la obstrucción), su
 **progresión** (la persistencia exacta de la filtración por tamaño de coalición),
@@ -51,7 +51,10 @@ libertad internos, la cuenta de Maxwell `3n − 6`, las coordenadas platónicas 
 `Q(√5)` con el número áureo y las fronteras trianguladas, y su **segunda
 lectura de la rigidez**: el Laplaciano `K = RᵀR` con `ker K = se(3) ⊕ modos
 internos`, la caída exacta de Cauchy–Dehn, el contraste dimensional `K₃,₃` y
-las matrices de Gram y la dualidad polar en `Q(√5)`.
+las matrices de Gram y la dualidad polar en `Q(√5)`, y su **lado dual de
+la rigidez**: la identidad de Maxwell–Calladine, las matrices de tensión
+`Ω(ω)`, la dualidad de Gale en `K₅` y el certificado de prestress
+semidefinito frente al control negativo de la cónica.
 
 Este repositorio es una *piedra de Rosetta ejecutable*: no afirma que seis teorías
 "se parezcan", sino que **calcula** un único sistema acoplado canónico y demuestra,
@@ -62,7 +65,7 @@ proyecciones del mismo hecho algebraico.
 - Cero `float`, cero red, cero reloj, cero dependencias externas.
 - Un recibo determinista `RECIBO_UNIFICADO_CORPUS.json` con sello SHA-256
   autorreferente y verificador autónomo independiente.
-- 1565 pruebas, `--self-test` con 766 comprobaciones, verificador autónomo con 1018.
+- 1621 pruebas, `--self-test` con 783 comprobaciones, verificador autónomo con 1041.
 
 ---
 
@@ -1570,9 +1573,111 @@ cinco secciones sin importar la biblioteca y detecta cualquier campo alterado
 aunque el sello se rehaga. Los `30` modos internos y los `5` mecanismos de
 Cauchy–Dehn son los testigos cuantitativos del cierre.
 
+## 23. Maxwell–Calladine, autotensiones y prestress (`v0.23.0`)
+
+`v0.22.0` midió el rango de `R(p)` y su Laplaciano. `v0.23.0` cierra el **lado
+dual**: la identidad de Maxwell–Calladine que liga grados internos y
+autotensiones, la matriz de tensiones `Ω(ω)` de cada autotensión, la dualidad de
+Gale en `n = d + 2` y dos certificados de prestress semidefinido con su control
+negativo. Todo sigue siendo aritmética exacta sobre `Q(√5)`.
+
+**La identidad de Maxwell–Calladine (`H_UNI_98`).** Con `R ∈ M_{m×dn}` y el
+subespacio trivial de dimensión `d(d+1)/2`,
+
+```
+dof_int − s = d n − d(d+1)/2 − m,      s = m − rang R.
+```
+
+La tabla de los doce casos es exacta:
+
+```
+caso                  n    m    rango   internos   s
+tetraedro             4    6      6         0        0
+octaedro              6   12     12         0        0
+icosaedro            12   30     30         0        0
+cubo                  8   12     12         6        0
+cubo + 6 diag.        8   18     18         0        0
+dodecaedro           20   30     30        24        0
+dodecaedro + diag.   20   54     54         0        0
+K₃,₃ en 2D            6    9      9         0        0
+K₃,₃ genérico 3D      6    9      9         3        0
+K₃,₃ sobre cónica     6    9      8         4        1
+K₅                    5   10      9         0        1
+K₆                    6   15     12         0        3
+```
+
+Los siete casos platónicos tienen `s = 0`: su flexibilidad es cinemática pura
+(`6` modos en el cubo, `24` en el dodecaedro). Las autotensiones nacen en las
+realizaciones singulares: la cónica coplanar, `K₅` y `K₆` aportan `1 + 1 + 3`.
+
+**La matriz de tensiones (`H_UNI_99`).** Para una autotensión `ω` (equilibrio en
+cada vértice) se define
+
+```
+Ω(ω)_{ii} = Σ_{j∼i} ω_{ij},      Ω(ω)_{ij} = −ω_{ij}   (i ≠ j).
+```
+
+Toda `Ω(ω)` es simétrica y anula los movimientos triviales infinitesimales:
+
+```
+Ω 1 = 0,      Ω p_k = 0   (k = 1,…,d),
+```
+
+de donde `rang Ω ≤ n − (dim_aff + 1)`, con `dim_aff` la dimensión afín de los
+puntos. La tabla certifica que la cota es la afín y no siempre `n − 4`:
+
+```
+caso          n   dim_aff   cota   rango Ω
+K₃,₃ cónica    6      2        3       3
+K₅             5      3        1       1
+K₆             6      3        2     1,2,1
+```
+
+En la cónica coplanar la cota `n − 4 = 2` sería falsa: el rango es `3 = 6 − 3`.
+
+**Dualidad de Gale (`H_UNI_100`).** En `K₅`, con `n = d + 2 = 5`, el vector
+
+```
+g = (2, −1, −1, −1, 1),      Σ g_i = 0,      Σ g_i p_i = 0,
+```
+
+genera la autotensión `ω_{ij} = −g_i g_j` y la matriz de tensiones
+
+```
+Ω = g gᵀ ≥ 0,      rang Ω = 1 = n − d − 1,      inercia (1,0,4).
+```
+
+La matriz explícita se verifica entrada a entrada y coincide con `g gᵀ`.
+Es un certificado **algebraico** de prestress en el sentido de Connelly: aquí
+solo se certifican las hipótesis de rango, simetría y semidefinición, no una
+conclusión física.
+
+**Prestress y control negativo (`H_UNI_101`).** En `K₆` (octaedro más sus tres
+diagonales) la tensión uniforme `ω = 2` en las doce aristas del octaedro y
+`ω = −4` en las tres diagonales es una autotensión. Su matriz satisface
+
+```
+Ω = 6I + 6P − 2J,      Ω² = 12 Ω,      tr Ω = 24,
+rang Ω = 2 = n − 4,      inercia (2,0,4),      espectro {12,12,0,0,0,0},
+```
+
+luego `Ω ≥ 0`: hay certificado de prestress. El control negativo es la cónica:
+su única autotensión tiene inercia `(2,1,3)`, es **indefinida**, y como el
+espacio es unidimensional ninguna tensión suya es semidefinida. El contraste
+`K₆` semidefinido frente a cónica indefinida es el testigo del bloque.
+
+**Cierre (`H_UNI_102`).** El bloque `maxwell_calladine_prestress` es aditivo y
+determinista, sin `float`, red, reloj ni rutas absolutas. Contiene `12` casos de
+la cuenta de Maxwell, `5` autotensiones explícitas (una en la cónica, una en
+`K₅` y tres en `K₆`), un certificado de Gale, dos certificados de prestress
+semidefinido y un control negativo; `7` límites y `5` leyes
+`H_UNI_98`–`H_UNI_102`. El verificador autónomo recalcula las cuatro secciones
+con sus propios medios y compara el diccionario completo: cualquier entero,
+fracción o entrada de matriz alterada se detecta aunque el sello se rehaga.
+
 ---
 
-## 23. Hipótesis del puente
+## 24. Hipótesis del puente
 
 - **H_UNI_1 (misma familia):** las seis lentes se calculan sobre la misma matriz
   de incidencia y el mismo vector de holonomía.
@@ -1676,7 +1781,7 @@ verificador como en el autónomo.
 
 ---
 
-## 24. Grados de libertad
+## 25. Grados de libertad
 
 El sistema tiene `k` variables `x_i` y `k` restricciones. Para `C_3` el sistema es
 cuadrado con `det A = 2`, sin grados de libertad racionales: la solución es única
@@ -1689,7 +1794,7 @@ reaparece como clase topológica esencial de `K` (`dof_algebraico + dof_topologi
 
 ---
 
-## 25. Uso
+## 26. Uso
 
 ```bash
 # Pruebas
@@ -1715,7 +1820,7 @@ Dos emisiones consecutivas son **byte a byte idénticas** (`cmp` RC 0).
 
 ---
 
-## 26. Estructura
+## 27. Estructura
 
 ```
 puente.py                          lanzador de la CLI
@@ -1749,10 +1854,11 @@ src/puente_unificado/
   morse_betti_determinante_dehn.py  Morse-Betti, pseudo-determinante y Dehn-Sommerville H_UNI_84-88
   rigidez_grados_libertad_platonica.py  rigidez, Laman y geometria platonica H_UNI_89-93
   laplaciano_rigidez_cauchy_dualidad.py  Laplaciano, Cauchy-Dehn y dualidad polar H_UNI_94-97
+  maxwell_calladine_prestress.py  Maxwell-Calladine, autotensiones y prestress H_UNI_98-102
   recibo.py           construcción y esquema del recibo
   verificador.py      verificación estructural y por recomputo
   cli.py              códigos de salida
-tests/                1565 pruebas exactas
+tests/                1621 pruebas exactas
 TEORIA_UNIFICADA.md   desarrollo matemático
 ```
 

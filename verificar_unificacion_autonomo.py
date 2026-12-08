@@ -118,6 +118,12 @@ Comprueba, sin importar el paquete:
     un mecanismo, el contraste dimensional del bipartito ``K33``, las
     matrices de Gram con cosenos en ``Q(sqrt 5)`` y la dualidad polar por
     centroides de cara, con las leyes ``H_UNI_94``-``H_UNI_97``.
+27. El bloque ``maxwell_calladine_prestress`` (v0.23.0): la
+    identidad de Maxwell-Calladine en doce casos, las matrices de
+    tensiones ``Omega``, la dualidad de Gale en ``K5`` y el
+    certificado de prestress semidefinito de ``K6`` frente al
+    control negativo de la conica, con las leyes
+    ``H_UNI_98``-``H_UNI_102``.
 
 No re-deriva las matematicas: eso lo hace ``puente.py --verificar``.  Este
 script prueba integridad, forma y coherencia interna con un unico archivo.
@@ -130,7 +136,7 @@ import sys
 from fractions import Fraction
 
 ESQUEMA = "RECIBO_UNIFICADO_CORPUS"
-VERSION = "0.22.0"
+VERSION = "0.23.0"
 INSTANCIAS = ["arbol_abierto", "ciclo_3_frustrado", "ciclo_4_consistente"]
 LENTES = [
     "algebra_fp",
@@ -3736,6 +3742,343 @@ def _lrc_dualidad():
         }
     return salida
 
+def _mcp_punto(t):
+    return tuple(_R5(v) for v in t)
+
+
+def _mcp_puntos(n, dimension):
+    bases = (2, 3, 5, 7)
+    return [tuple(_R5(bases[d] ** (i + 1)) for d in range(dimension))
+            for i in range(n)]
+
+
+def _mcp_casos():
+    k33 = [(i, 3 + j) for i in range(3) for j in range(3)]
+    conica = [(t, t * t, 0) for t in range(6)]
+    octaedro = [(1, 0, 0), (-1, 0, 0), (0, 1, 0),
+                (0, -1, 0), (0, 0, 1), (0, 0, -1)]
+    k6 = [(i, j) for i in range(6) for j in range(i + 1, 6)]
+    return {
+        "k33_2d": (_mcp_puntos(6, 2), k33, 2),
+        "k33_generico": (_mcp_puntos(6, 3), k33, 3),
+        "k33_conica": ([_mcp_punto(p) for p in conica], k33, 3),
+        "k5": ([_mcp_punto(p) for p in
+                [(0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 1), (1, 1, 1)]],
+               [(i, j) for i in range(5) for j in range(i + 1, 5)], 3),
+        "k6": ([_mcp_punto(p) for p in octaedro], k6, 3),
+    }
+
+
+def _mcp_rigidez(puntos, aristas, dimension):
+    filas = []
+    for i, j in aristas:
+        fila = [_CERO5] * (dimension * len(puntos))
+        for k in range(dimension):
+            fila[dimension * i + k] = puntos[i][k] - puntos[j][k]
+            fila[dimension * j + k] = puntos[j][k] - puntos[i][k]
+        filas.append(fila)
+    return filas
+
+
+def _mcp_autotensiones(puntos, aristas, dimension):
+    rigidez = _mcp_rigidez(puntos, aristas, dimension)
+    filas = [[rigidez[e][v] for e in range(len(aristas))]
+             for v in range(dimension * len(puntos))]
+    return _lrc_nucleo(filas, len(aristas))
+
+
+def _mcp_equilibrio(puntos, aristas, omega, dimension):
+    for i in range(len(puntos)):
+        for k in range(dimension):
+            total = _CERO5
+            for e, (a, b) in enumerate(aristas):
+                if a == i:
+                    total = total + omega[e] * (puntos[a][k] - puntos[b][k])
+                elif b == i:
+                    total = total + omega[e] * (puntos[b][k] - puntos[a][k])
+            if total != _CERO5:
+                return False
+    return True
+
+
+def _mcp_matriz_tensiones(vertices, aristas, omega):
+    matriz = [[_CERO5] * vertices for _ in range(vertices)]
+    for (i, j), peso in zip(aristas, omega):
+        matriz[i][j] = matriz[i][j] - peso
+        matriz[j][i] = matriz[j][i] - peso
+        matriz[i][i] = matriz[i][i] + peso
+        matriz[j][j] = matriz[j][j] + peso
+    return matriz
+
+
+def _mcp_multiplica(matriz, vector):
+    salida = []
+    for fila in matriz:
+        total = _CERO5
+        for a, b in zip(fila, vector):
+            if a != _CERO5 and b != _CERO5:
+                total = total + a * b
+        salida.append(total)
+    return salida
+
+
+def _mcp_producto(a, b):
+    n = len(a)
+    m = len(b[0])
+    salida = [[_CERO5] * m for _ in range(n)]
+    for i in range(n):
+        for k in range(len(b)):
+            if a[i][k] == _CERO5:
+                continue
+            for j in range(m):
+                if b[k][j] != _CERO5:
+                    salida[i][j] = salida[i][j] + a[i][k] * b[k][j]
+    return salida
+
+
+def _mcp_traza(matriz):
+    total = _CERO5
+    for i in range(len(matriz)):
+        total = total + matriz[i][i]
+    return total
+
+
+def _mcp_inercia(matriz):
+    a = [[x if isinstance(x, _R5) else _R5(x) for x in fila]
+         for fila in matriz]
+    activos = list(range(len(a)))
+    positivos = negativos = ceros = 0
+    while activos:
+        pivote = None
+        for i in activos:
+            if a[i][i] != _CERO5:
+                pivote = i
+                break
+        if pivote is not None:
+            valor = a[pivote][pivote]
+            if _rpd_signo(valor) > 0:
+                positivos += 1
+            else:
+                negativos += 1
+            for i in activos:
+                if i == pivote or a[i][pivote] == _CERO5:
+                    continue
+                factor = a[i][pivote] / valor
+                for j in activos:
+                    if a[pivote][j] != _CERO5:
+                        a[i][j] = a[i][j] - factor * a[pivote][j]
+            for i in activos:
+                a[i][pivote] = _CERO5
+                a[pivote][i] = _CERO5
+            activos.remove(pivote)
+            continue
+        par = None
+        for x in range(len(activos)):
+            for y in range(x + 1, len(activos)):
+                if a[activos[x]][activos[y]] != _CERO5:
+                    par = (activos[x], activos[y])
+                    break
+            if par is not None:
+                break
+        if par is None:
+            ceros += len(activos)
+            break
+        i, j = par
+        b = a[i][j]
+        c = a[j][j]
+        positivos += 1
+        negativos += 1
+        inv00 = -c / (b * b)
+        inv01 = _UNO5 / b
+        for x in activos:
+            if x == i or x == j:
+                continue
+            cx1 = a[x][i]
+            cx2 = a[x][j]
+            if cx1 == _CERO5 and cx2 == _CERO5:
+                continue
+            for y in activos:
+                if y == i or y == j:
+                    continue
+                valor = (cx1 * (inv00 * a[i][y] + inv01 * a[j][y])
+                         + cx2 * (inv01 * a[i][y]))
+                a[x][y] = a[x][y] - valor
+        for x in activos:
+            a[x][i] = _CERO5
+            a[x][j] = _CERO5
+            a[i][x] = _CERO5
+            a[j][x] = _CERO5
+        activos = [x for x in activos if x != i and x != j]
+    return (positivos, negativos, ceros)
+
+
+def _mcp_semidefinida(matriz):
+    p, n, _ = _mcp_inercia(matriz)
+    return n == 0 and (p > 0 or len(matriz) == 0)
+
+
+def _mcp_dimension_afin(puntos):
+    if len(puntos) < 2:
+        return 0
+    filas = [[puntos[i][k] - puntos[0][k] for k in range(len(puntos[0]))]
+             for i in range(1, len(puntos))]
+    return int(_lrc_rango_filas(filas, len(puntos[0])))
+
+
+def _mcp_texto_matriz(matriz):
+    return [[_rpd_texto(x) for x in fila] for fila in matriz]
+
+
+def _mcp_texto_vector(vector):
+    return [_rpd_texto(x) for x in vector]
+
+
+def _mcp_analisis():
+    laplaciano = _lrc_laplaciano()
+    salida = {}
+    for nombre, dato in laplaciano.items():
+        salida[nombre] = {
+            "vertices": dato["vertices"],
+            "aristas": dato["aristas"],
+            "rango": dato["rango_rigidez"],
+            "grados_internos": dato["grados_internos"],
+            "autotensiones": dato["aristas"] - dato["rango_rigidez"],
+            "fuente": "v0.22.0",
+        }
+    for nombre, (puntos, aristas, dimension) in _mcp_casos().items():
+        rigidez = _mcp_rigidez(puntos, aristas, dimension)
+        n = dimension * len(puntos)
+        rango = int(_lrc_rango_filas(rigidez, n))
+        salida[nombre] = {
+            "vertices": len(puntos),
+            "aristas": len(aristas),
+            "rango": rango,
+            "grados_internos": int(n - dimension * (dimension + 1) // 2
+                                   - rango),
+            "autotensiones": int(len(aristas) - rango),
+            "fuente": "v0.23.0",
+        }
+    return salida
+
+
+def _mcp_tensiones():
+    casos = _mcp_casos()
+    salida = {}
+    for nombre in ("k33_conica", "k5", "k6"):
+        puntos, aristas, _ = casos[nombre]
+        n = len(puntos)
+        rango = int(_lrc_rango_filas(_mcp_rigidez(puntos, aristas, 3), 3 * n))
+        autos = len(aristas) - rango
+        base = _mcp_autotensiones(puntos, aristas, 3)
+        afin = _mcp_dimension_afin(puntos)
+        cota = n - (afin + 1)
+        matrices = []
+        rangos = []
+        ok = len(base) == autos
+        for omega in base:
+            matriz = _mcp_matriz_tensiones(n, aristas, omega)
+            simetria = all(matriz[i][j] == matriz[j][i]
+                           for i in range(n) for j in range(n))
+            unos = [sum((matriz[i][j] for j in range(n)), _CERO5)
+                    for i in range(n)]
+            anula_unos = all(x == _CERO5 for x in unos)
+            anula_puntos = all(
+                all(x == _CERO5
+                    for x in _mcp_multiplica(
+                        matriz, [puntos[i][k] for i in range(n)]))
+                for k in range(3))
+            equilibrio = _mcp_equilibrio(puntos, aristas, omega, 3)
+            rango_m = int(_lrc_rango_filas(matriz, n))
+            rangos.append(rango_m)
+            cota_ok = rango_m <= cota
+            ok = (ok and simetria and anula_unos and anula_puntos
+                  and equilibrio and cota_ok)
+            matrices.append({
+                "omega": _mcp_texto_vector(omega),
+                "omega_no_nula": any(x != _CERO5 for x in omega),
+                "matriz": _mcp_texto_matriz(matriz),
+                "rango": rango_m,
+                "simetrica": simetria,
+                "anula_unos": anula_unos,
+                "anula_puntos": anula_puntos,
+                "equilibrio": equilibrio,
+                "cota_ok": cota_ok,
+            })
+        salida[nombre] = {
+            "vertices": n,
+            "aristas": len(aristas),
+            "dim_afin": afin,
+            "cota_rango": cota,
+            "autotensiones": autos,
+            "base": matrices,
+            "rangos": rangos,
+            "se_cumple": bool(ok),
+        }
+    return salida
+
+
+def _mcp_gale():
+    puntos, aristas, _ = _mcp_casos()["k5"]
+    g = [_R5(v) for v in (2, -1, -1, -1, 1)]
+    suma = sum(g, _CERO5)
+    momento = [_CERO5, _CERO5, _CERO5]
+    for gi, p in zip(g, puntos):
+        for k in range(3):
+            momento[k] = momento[k] + gi * p[k]
+    omega = [-g[i] * g[j] for i, j in aristas]
+    matriz = _mcp_matriz_tensiones(5, aristas, omega)
+    gramo = [[g[i] * g[j] for j in range(5)] for i in range(5)]
+    return {
+        "gale": _mcp_texto_vector(g),
+        "suma": _rpd_texto(suma),
+        "momento": _mcp_texto_vector(momento),
+        "omega": _mcp_texto_vector(omega),
+        "matriz": _mcp_texto_matriz(matriz),
+        "rango": int(_lrc_rango_filas(matriz, 5)),
+        "inercia": list(_mcp_inercia(matriz)),
+        "gale_ok": bool(suma == _CERO5 and all(x == _CERO5 for x in momento)),
+        "equilibrio": bool(_mcp_equilibrio(puntos, aristas, omega, 3)),
+        "coincide_gramo": bool(all(matriz[i][j] == gramo[i][j]
+                                   for i in range(5) for j in range(5))),
+        "semidefinida": bool(_mcp_semidefinida(matriz)),
+    }
+
+
+def _mcp_prestress():
+    puntos, aristas, _ = _mcp_casos()["k6"]
+    largas = {(0, 1), (2, 3), (4, 5)}
+    omega = [-_R5(4) if par in largas else _R5(2) for par in aristas]
+    matriz = _mcp_matriz_tensiones(6, aristas, omega)
+    cuadrado = _mcp_producto(matriz, matriz)
+    doce = [[matriz[i][j] * _R5(12) for j in range(6)] for i in range(6)]
+    annihilator = all(cuadrado[i][j] == doce[i][j]
+                      for i in range(6) for j in range(6))
+    rango = int(_lrc_rango_filas(matriz, 6))
+    inercia = _mcp_inercia(matriz)
+    cpuntos, caristas, _ = _mcp_casos()["k33_conica"]
+    base = _mcp_autotensiones(cpuntos, caristas, 3)
+    inercias = [list(_mcp_inercia(_mcp_matriz_tensiones(6, caristas, w)))
+                for w in base]
+    return {
+        "k6": {
+            "omega": _mcp_texto_vector(omega),
+            "matriz": _mcp_texto_matriz(matriz),
+            "equilibrio": bool(_mcp_equilibrio(puntos, aristas, omega, 3)),
+            "omega_cuadrado_12_omega": bool(annihilator),
+            "traza": _rpd_texto(_mcp_traza(matriz)),
+            "rango": rango,
+            "inercia": list(inercia),
+            "semidefinida": bool(_mcp_semidefinida(matriz)),
+            "espectro": "{12,12,0,0,0,0}",
+            "cota_ok": bool(rango <= 2),
+        },
+        "conica": {
+            "autotensiones": len(base),
+            "inercias": inercias,
+            "indefinida": bool(inercias and all(i[1] > 0 for i in inercias)),
+        },
+    }
+
 def verificar(recibo):
     comprobaciones = []
 
@@ -5948,6 +6291,94 @@ def verificar(recibo):
     check("lrc_lectura", isinstance(lrc.get("lectura"), str)
           and bool(lrc.get("lectura")))
     check("lrc_todas", lrc.get("todas") is True)
+
+    # --- Maxwell-Calladine y prestress (v0.23.0) -----------------------
+    mcp = recibo.get("maxwell_calladine_prestress", {})
+    check("mcp_presente", isinstance(mcp, dict) and bool(mcp))
+    check("mcp_claves",
+          set(mcp) == {"maxwell", "tensiones", "gale", "prestress",
+                       "leyes", "todas", "limites"}, sorted(mcp))
+    mcp_maxwell = mcp.get("maxwell", {})
+    mcp_maxwell_auto = _mcp_analisis()
+    check("mcp_maxwell", mcp_maxwell == mcp_maxwell_auto,
+          sorted(mcp_maxwell))
+    check("mcp_doce_casos", len(mcp_maxwell) == 12, len(mcp_maxwell))
+    mcp_dimensiones = {"k33_2d": 2}
+    check("mcp_maxwell_identidad", all(
+        d.get("grados_internos", 0) - d.get("autotensiones", 0)
+        == (mcp_dimensiones.get(nombre, 3) * d.get("vertices", 0)
+            - mcp_dimensiones.get(nombre, 3)
+            * (mcp_dimensiones.get(nombre, 3) + 1) // 2
+            - d.get("aristas", 0))
+        for nombre, d in mcp_maxwell.items()))
+    check("mcp_maxwell_testigos",
+          mcp_maxwell.get("cubo", {}).get("grados_internos") == 6
+          and mcp_maxwell.get("dodecaedro", {}).get("grados_internos") == 24
+          and mcp_maxwell.get("k33_conica", {}).get("autotensiones") == 1
+          and mcp_maxwell.get("k5", {}).get("autotensiones") == 1
+          and mcp_maxwell.get("k6", {}).get("autotensiones") == 3)
+    mcp_tensiones = mcp.get("tensiones", {})
+    mcp_tensiones_auto = _mcp_tensiones()
+    check("mcp_tensiones", mcp_tensiones == mcp_tensiones_auto,
+          sorted(mcp_tensiones))
+    check("mcp_cota_afin",
+          mcp_tensiones.get("k33_conica", {}).get("cota_rango") == 3
+          and mcp_tensiones.get("k33_conica", {}).get("rangos") == [3]
+          and mcp_tensiones.get("k5", {}).get("cota_rango") == 1
+          and mcp_tensiones.get("k5", {}).get("rangos") == [1]
+          and mcp_tensiones.get("k6", {}).get("cota_rango") == 2
+          and mcp_tensiones.get("k6", {}).get("rangos") == [1, 2, 1])
+    mcp_gale = mcp.get("gale", {})
+    mcp_gale_auto = _mcp_gale()
+    check("mcp_gale", all(mcp_gale.get(k) == v
+                          for k, v in mcp_gale_auto.items()),
+          sorted(mcp_gale))
+    check("mcp_gale_vector",
+          mcp_gale.get("gale") == ["2", "-1", "-1", "-1", "1"]
+          and mcp_gale.get("rango") == 1
+          and mcp_gale.get("inercia") == [1, 0, 4]
+          and mcp_gale.get("semidefinida") is True)
+    mcp_prestress = mcp.get("prestress", {})
+    mcp_prestress_auto = _mcp_prestress()
+    check("mcp_prestress",
+          mcp_prestress.get("k6") == mcp_prestress_auto["k6"]
+          and mcp_prestress.get("conica")
+          == mcp_prestress_auto["conica"])
+    check("mcp_prestress_k6",
+          mcp_prestress.get("k6", {}).get("traza") == "24"
+          and mcp_prestress.get("k6", {}).get("rango") == 2
+          and mcp_prestress.get("k6", {}).get("inercia") == [2, 0, 4]
+          and mcp_prestress.get("k6", {}).get("semidefinida") is True)
+    check("mcp_conica_indefinida",
+          mcp_prestress.get("conica", {}).get("inercias") == [[2, 1, 3]]
+          and mcp_prestress.get("conica", {}).get("indefinida") is True)
+    mcp_leyes = mcp.get("leyes", {})
+    mcp_nombres = ("H_UNI_98", "H_UNI_99", "H_UNI_100", "H_UNI_101",
+                   "H_UNI_102")
+    check("mcp_leyes_claves", set(mcp_leyes) == set(mcp_nombres),
+          sorted(mcp_leyes))
+    for nombre in mcp_nombres:
+        ley = mcp_leyes.get(nombre, {})
+        check("%s: mcp_se_cumple" % nombre,
+              ley.get("se_cumple") is True and ley.get("nombre") == nombre)
+    check("mcp_leyes_recomputo",
+          mcp_leyes.get("H_UNI_98", {}).get("detalle") == mcp_maxwell_auto
+          and mcp_leyes.get("H_UNI_99", {}).get("detalle")
+          == mcp_tensiones_auto
+          and all(mcp_leyes.get("H_UNI_100", {}).get(k) == v
+                  for k, v in mcp_gale_auto.items())
+          and mcp_leyes.get("H_UNI_101", {}).get("k6")
+          == mcp_prestress_auto["k6"])
+    cierre_mcp = mcp_leyes.get("H_UNI_102", {})
+    check("mcp_cierre",
+          cierre_mcp.get("sin_float") is True
+          and cierre_mcp.get("sin_rutas_absolutas") is True
+          and cierre_mcp.get("leyes_ok") is True
+          and cierre_mcp.get("casos") == 12
+          and cierre_mcp.get("autotensiones") == 5)
+    check("mcp_limites", isinstance(mcp.get("limites"), dict)
+          and len(mcp.get("limites", {})) == 7)
+    check("mcp_todas", mcp.get("todas") is True)
 
     consistencia = recibo.get("consistencia", {})
     afirmaciones = consistencia.get("afirmaciones", [])

@@ -69,7 +69,7 @@ def _mutar(recibo):
     """Devuelve una copia alterada y **re-sellada**: el sello es valido para
     el cuerpo falso, de modo que solo el recomputo matematico lo detecta.
 
-    Se alteran veintidos capas: una lente primaria de ``v0.1.0``, un testigo del
+    Se alteran veintitres capas: una lente primaria de ``v0.1.0``, un testigo del
     bloque ``orden_superior`` de ``v0.2.0``, la ``torre_obstruccion`` de
     ``v0.3.0``, la ``persistencia_consistencia`` de ``v0.4.0``, la
     ``dualidad_alexander`` de ``v0.5.0``, el bloque
@@ -89,7 +89,8 @@ def _mutar(recibo):
     ``moore_penrose_k_polinomio`` de ``v0.19.0`` y el bloque
     ``morse_betti_determinante_dehn`` de ``v0.20.0``, el bloque
     ``rigidez_grados_libertad_platonica`` de ``v0.21.0`` y el bloque
-    ``laplaciano_rigidez_cauchy_dualidad`` de ``v0.22.0``.  El sello
+    ``laplaciano_rigidez_cauchy_dualidad`` de ``v0.22.0`` y el bloque
+    ``maxwell_calladine_prestress`` de ``v0.23.0``.  El sello
     re-hecho es correcto, asi que la unica defensa posible es recalcular
     las matematicas.
     """
@@ -288,16 +289,28 @@ def _mutar(recibo):
     for nombre in ("H_UNI_94", "H_UNI_95", "H_UNI_96", "H_UNI_97"):
         lrc["leyes"][nombre]["se_cumple"] = False
     lrc["todas"] = False
+    mcp = copia["maxwell_calladine_prestress"]
+    mcp["maxwell"]["k33_conica"]["grados_internos"] = 3
+    mcp["maxwell"]["k5"]["autotensiones"] = 0
+    mcp["tensiones"]["k6"]["rangos"] = [1, 1, 1]
+    mcp["tensiones"]["k33_conica"]["cota_rango"] = 2
+    mcp["gale"]["inercia"] = [2, 0, 3]
+    mcp["prestress"]["k6"]["traza"] = "36"
+    mcp["prestress"]["conica"]["inercias"] = [[2, 0, 4]]
+    for nombre in ("H_UNI_98", "H_UNI_99", "H_UNI_100", "H_UNI_101",
+                   "H_UNI_102"):
+        mcp["leyes"][nombre]["se_cumple"] = False
+    mcp["todas"] = False
     return sellar(copia)
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(
         prog="puente.py",
-        description="Puente unificado de obstrucciones de frontera (v0.22.0).",
+        description="Puente unificado de obstrucciones de frontera (v0.23.0).",
     )
     parser.add_argument("--self-test", action="store_true",
-                        help="prueba las seis lentes, la torre, la persistencia, la dualidad, los joins, la homologia entera, Stanley-Reisner/Morse, Hochster/Morse/copa, Auslander-Terai/colapso/UCT, BEH/Gorenstein/Hodge, Kirchhoff/Froberg/Macaulay, Hodge/Forman/Reisner, Betti/calor/Ollivier/rigidez, el nucleo fraccionario, independencia/nervio/evasividad, ortogonal/dual/curvatura Moore-Penrose/polinomio-K/Morse-Betti/Dehn-Sommerville, rigidez/Laman/geometria platonica y Laplaciano de rigidez/Cauchy-Dehn/dualidad polar")
+                        help="prueba las seis lentes, la torre, la persistencia, la dualidad, los joins, la homologia entera, Stanley-Reisner/Morse, Hochster/Morse/copa, Auslander-Terai/colapso/UCT, BEH/Gorenstein/Hodge, Kirchhoff/Froberg/Macaulay, Hodge/Forman/Reisner, Betti/calor/Ollivier/rigidez, el nucleo fraccionario, independencia/nervio/evasividad, ortogonal/dual/curvatura Moore-Penrose/polinomio-K/Morse-Betti/Dehn-Sommerville, rigidez/Laman/geometria platonica y Laplaciano de rigidez/Cauchy-Dehn/dualidad polar y Maxwell-Calladine/autotensiones/prestress")
     parser.add_argument("--generar", nargs="?", const=NOMBRE_POR_DEFECTO,
                         default=None, metavar="RUTA",
                         help="genera el recibo sellado (por defecto %s)"

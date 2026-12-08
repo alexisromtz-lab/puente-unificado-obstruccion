@@ -81,7 +81,7 @@ class PruebasCLI(unittest.TestCase):
     def test_ayuda_menciona_version_nueva(self):
         r = ejecutar("puente.py", "--help")
         self.assertEqual(r.returncode, 0, r.stdout)
-        self.assertIn("v0.22.0", r.stdout)
+        self.assertIn("v0.23.0", r.stdout)
 
     def test_autonomo_rechaza_mutacion_torre_resellada(self):
         import hashlib

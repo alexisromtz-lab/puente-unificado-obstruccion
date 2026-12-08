@@ -3250,9 +3250,178 @@ alterado se detecta aunque el sello se rehaga. La compatibilidad con
 `v0.1.0`–`v0.21.0` se comprueba sección por sección contra el commit de
 `v0.21.0`.
 
+## 28. Maxwell–Calladine, autotensiones y prestress (`v0.23.0`)
+
+`v0.22.0` estudió el operador `K = RᵀR` y descompuso su núcleo. `v0.23.0`
+cierra el lado dual de esa historia con cuatro piezas encadenadas: la identidad
+de Maxwell–Calladine, la matriz de tensiones de una autotensión, la dualidad de
+Gale en codimensión dos y el certificado de prestress semidefinido con su
+control negativo. Todo es álgebra lineal exacta sobre `Q(√5)`; no hay `float`
+ni redondeo.
+
+### 28.1 La identidad de Maxwell–Calladine (`H_UNI_98`)
+
+Sea `R = R_d(G, p) ∈ M_{m×dn}(Q(√5))` la matriz de rigidez de un grafo `G` con
+`n` vértices, `m` aristas y puntos `p_i ∈ Q(√5)^d` que afínmente generan
+`R^d`. El subespacio de movimientos triviales infinitesimales tiene dimensión
+`d(d+1)/2` (las `d` traslaciones y los `d(d−1)/2` giros). Por el teorema del
+rango,
+
+```
+dim ker R = d n − rang R = d(d+1)/2 + dof_int,
+s = m − rang R,
+```
+
+y restando ambas expresiones se obtiene la **identidad de Maxwell–Calladine**
+
+```
+dof_int − s = d n − d(d+1)/2 − m.
+```
+
+Los doce casos la cumplen exactamente:
+
+```
+caso                  n    m    rango   internos   s
+tetraedro             4    6      6         0        0
+octaedro              6   12     12         0        0
+icosaedro            12   30     30         0        0
+cubo                  8   12     12         6        0
+cubo + 6 diag.        8   18     18         0        0
+dodecaedro           20   30     30        24        0
+dodecaedro + diag.   20   54     54         0        0
+K₃,₃ en 2D            6    9      9         0        0
+K₃,₃ genérico 3D      6    9      9         3        0
+K₃,₃ sobre cónica     6    9      8         4        1
+K₅                    5   10      9         0        1
+K₆                    6   15     12         0        3
+```
+
+Los siete casos platónicos tienen `s = 0`: su flexibilidad es cinemática pura
+(`6` modos internos en el cubo, `24` en el dodecaedro). Las autotensiones
+aparecen solo en las realizaciones singulares. El caso `K₃,₃` sobre la cónica
+`(t, t², 0)`, `t = 0,…,5`, es el testigo decisivo: es coplanar (`dim_aff = 2`),
+tiene `dof_int = 4` y una autotensión, y muestra que la dimensión afín, no el
+número de vértices, gobierna las cotas siguientes.
+
+### 28.2 La matriz de tensiones y la cota afín (`H_UNI_99`)
+
+Una autotensión es un `ω ∈ ker(Rᵀ)`, es decir, un peso por arista que equilibra
+cada vértice:
+
+```
+Σ_{j∼i} ω_{ij} (p_i − p_j) = 0      para todo i.
+```
+
+Su matriz de tensiones es la matriz simétrica `n×n`
+
+```
+Ω(ω)_{ii} = Σ_{j∼i} ω_{ij},      Ω(ω)_{ij} = −ω_{ij}   (i ≠ j).
+```
+
+**Lema.** `Ω 1 = 0` y `Ω p_k = 0` para cada coordenada `k`.
+
+*Demostración.* La fila `i` de `Ω 1` es `Σ_j Ω_{ij} = Σ_{j∼i} ω_{ij} −
+Σ_{j∼i} ω_{ij} = 0`. La fila `i` de `Ω p_k` es
+
+```
+Σ_j Ω_{ij} p_{jk}
+  = (Σ_{j∼i} ω_{ij}) p_{ik} − Σ_{j∼i} ω_{ij} p_{jk}
+  = Σ_{j∼i} ω_{ij} (p_{ik} − p_{jk}),
+```
+
+que es exactamente la coordenada `k` del equilibrio en el vértice `i`; es nula
+por ser `ω` autotensión. ∎
+
+Como `1, p_1, …, p_d` son linealmente independientes cuando `dim_aff = d`, el
+rango de `Ω` está acotado por
+
+```
+rang Ω ≤ n − (dim_aff + 1).
+```
+
+La cota es afín, no `n − 4`:
+
+```
+caso          n   dim_aff   cota   rango Ω
+K₃,₃ cónica    6      2        3       3
+K₅             5      3        1       1
+K₆             6      3        2     1,2,1
+```
+
+En la cónica coplanar `n − 4 = 2` sería falsa: el rango es `3 = 6 − 3`. En `K₅`
+la cota `1` es alcanzada por `Ω = g gᵀ`; en `K₆` las tres autotensiones tienen
+rangos `1, 2, 1`, y la tensión uniforme alcanza la cota `2`.
+
+### 28.3 Dualidad de Gale (`H_UNI_100`)
+
+En `K₅`, con `n = d + 2`, la configuración tiene una única relación afín
+
+```
+g = (2, −1, −1, −1, 1),      Σ g_i = 0,      Σ g_i p_i = 0.
+```
+
+El vector de Gale produce la autotensión
+
+```
+ω_{ij} = −g_i g_j,
+```
+
+que equilibra cada vértice porque `Σ_j ω_{ij} (p_i − p_j) = −g_i Σ_j g_j
+(p_i − p_j) = −g_i (p_i Σ g_j − Σ g_j p_j) = 0`. La matriz de tensiones es el
+producto externo
+
+```
+Ω = g gᵀ ≥ 0,      rang Ω = 1 = n − d − 1,      inercia (1,0,4),
+```
+
+y sus entradas explícitas se comprueban una a una. Es un certificado
+**algebraico** de prestress: se certifican simetría, equilibrio, rango y
+semidefinición, no una conclusión física sobre estabilidad.
+
+### 28.4 Prestress en `K₆` y control negativo (`H_UNI_101`)
+
+`K₆` es el octaedro (doce aristas) más sus tres diagonales antipodales, con
+`n = 6`, `m = 15`. La tensión uniforme
+
+```
+ω = 2   en las doce aristas del octaedro,      ω = −4   en las tres diagonales
+```
+
+es una autotensión. Su matriz de tensiones, con `P` la permutación de pares
+`(0,1)(2,3)(4,5)` y `J` la matriz de unos, es
+
+```
+Ω = 6I + 6P − 2J.
+```
+
+De ahí se verifica exactamente
+
+```
+Ω² = 12 Ω,      tr Ω = 24,      rango Ω = 2 = n − 4,
+inercia (2,0,4),      espectro {12,12,0,0,0,0},
+```
+
+luego `Ω ≥ 0`: hay certificado de prestress. El control negativo es la cónica.
+Su única autotensión tiene inercia `(2,1,3)`: es indefinida, y como el espacio de
+autotensiones es unidimensional, **ninguna** tensión de ese espacio es
+semidefinida. El contraste `K₆` semidefinido frente a cónica indefinida es el
+testigo cuantitativo del bloque.
+
+### 28.5 Cierre (`H_UNI_102`)
+
+El bloque `maxwell_calladine_prestress` es aditivo y determinista, sin `float`,
+red, reloj ni rutas absolutas. Contiene `12` casos de la cuenta de Maxwell, `5`
+autotensiones explícitas (una en la cónica, una en `K₅` y tres en `K₆`), un
+certificado de Gale, dos certificados de prestress semidefinido y un control
+negativo, con `7` límites y `5` leyes `H_UNI_98`–`H_UNI_102`. El verificador
+autónomo recalcula las cuatro secciones con sus propios medios y compara el
+diccionario completo: cualquier entero, fracción o entrada de matriz alterada se
+detecta aunque el sello se rehaga. La compatibilidad con `v0.1.0`–`v0.22.0` se
+comprueba sección por sección contra el commit de `v0.22.0`.
+
 ---
 
-## 28. Determinismo y verificabilidad
+## 29. Determinismo y verificabilidad
 
 
 
@@ -3272,7 +3441,7 @@ solo la biblioteca estándar.
 
 ---
 
-## 29. Resumen de magnitudes exactas
+## 30. Resumen de magnitudes exactas
 
 ```
 C_3:  det A = 2,  SNF (1,1,2),  torsión Z/2,  Δ = 1,
