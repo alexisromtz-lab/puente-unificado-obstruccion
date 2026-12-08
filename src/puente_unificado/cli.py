@@ -69,7 +69,7 @@ def _mutar(recibo):
     """Devuelve una copia alterada y **re-sellada**: el sello es valido para
     el cuerpo falso, de modo que solo el recomputo matematico lo detecta.
 
-    Se alteran veintiuna capas: una lente primaria de ``v0.1.0``, un testigo del
+    Se alteran veintidos capas: una lente primaria de ``v0.1.0``, un testigo del
     bloque ``orden_superior`` de ``v0.2.0``, la ``torre_obstruccion`` de
     ``v0.3.0``, la ``persistencia_consistencia`` de ``v0.4.0``, la
     ``dualidad_alexander`` de ``v0.5.0``, el bloque
@@ -87,10 +87,11 @@ def _mutar(recibo):
     ``independencia_nervio_y_evasividad`` de ``v0.17.0`` y el bloque
     ``ortogonal_dual_curvatura`` de ``v0.18.0`` y el bloque
     ``moore_penrose_k_polinomio`` de ``v0.19.0`` y el bloque
-    ``morse_betti_determinante_dehn`` de ``v0.20.0`` y el bloque
-    ``rigidez_grados_libertad_platonica`` de ``v0.21.0``.  El sello re-hecho
-    es correcto, asi que la unica defensa posible es recalcular las
-    matematicas.
+    ``morse_betti_determinante_dehn`` de ``v0.20.0``, el bloque
+    ``rigidez_grados_libertad_platonica`` de ``v0.21.0`` y el bloque
+    ``laplaciano_rigidez_cauchy_dualidad`` de ``v0.22.0``.  El sello
+    re-hecho es correcto, asi que la unica defensa posible es recalcular
+    las matematicas.
     """
     copia = json.loads(json_canonico(recibo))
     objetivo = copia["instancias"]["ciclo_3_frustrado"]["lentes"][
@@ -273,16 +274,30 @@ def _mutar(recibo):
                    "H_UNI_93"):
         rgp["leyes"][nombre]["se_cumple"] = False
     rgp["todas"] = False
+    lrc = copia["laplaciano_rigidez_cauchy_dualidad"]
+    lrc["laplaciano"]["cubo"]["nucleo"] = 11
+    lrc["laplaciano"]["icosaedro"]["rango_laplaciano"] = 29
+    lrc["laplaciano"]["dodecaedro"]["modos_internos"][0][0] = "0"
+    lrc["cauchy_dehn"]["tetraedro"]["caida"] = 2
+    lrc["cauchy_dehn"]["octaedro"]["mecanismo"] = []
+    lrc["k33"]["conica"]["grados_internos_3d"] = 3
+    lrc["gram"]["icosaedro"]["cosenos"][0] = "-1/3"
+    lrc["dualidad"]["cubo"]["aristas_dual"] = 8
+    lrc["leyes"]["H_UNI_94"]["detalle"]["cubo"]["nucleo"] = 11
+    lrc["leyes"]["H_UNI_97"]["modos_totales"] = 29
+    for nombre in ("H_UNI_94", "H_UNI_95", "H_UNI_96", "H_UNI_97"):
+        lrc["leyes"][nombre]["se_cumple"] = False
+    lrc["todas"] = False
     return sellar(copia)
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(
         prog="puente.py",
-        description="Puente unificado de obstrucciones de frontera (v0.21.0).",
+        description="Puente unificado de obstrucciones de frontera (v0.22.0).",
     )
     parser.add_argument("--self-test", action="store_true",
-                        help="prueba las seis lentes, la torre, la persistencia, la dualidad, los joins, la homologia entera, Stanley-Reisner/Morse, Hochster/Morse/copa, Auslander-Terai/colapso/UCT, BEH/Gorenstein/Hodge, Kirchhoff/Froberg/Macaulay, Hodge/Forman/Reisner, Betti/calor/Ollivier/rigidez, el nucleo fraccionario, independencia/nervio/evasividad, ortogonal/dual/curvatura y Moore-Penrose/polinomio-K/Morse-Betti/Dehn-Sommerville y rigidez/Laman/geometria platonica")
+                        help="prueba las seis lentes, la torre, la persistencia, la dualidad, los joins, la homologia entera, Stanley-Reisner/Morse, Hochster/Morse/copa, Auslander-Terai/colapso/UCT, BEH/Gorenstein/Hodge, Kirchhoff/Froberg/Macaulay, Hodge/Forman/Reisner, Betti/calor/Ollivier/rigidez, el nucleo fraccionario, independencia/nervio/evasividad, ortogonal/dual/curvatura Moore-Penrose/polinomio-K/Morse-Betti/Dehn-Sommerville, rigidez/Laman/geometria platonica y Laplaciano de rigidez/Cauchy-Dehn/dualidad polar")
     parser.add_argument("--generar", nargs="?", const=NOMBRE_POR_DEFECTO,
                         default=None, metavar="RUTA",
                         help="genera el recibo sellado (por defecto %s)"

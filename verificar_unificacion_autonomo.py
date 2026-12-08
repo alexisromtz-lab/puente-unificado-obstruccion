@@ -111,6 +111,13 @@ Comprueba, sin importar el paquete:
     en ``Q(sqrt 5)`` con la dualidad y las identidades del numero aureo, y
     ``h``-vector de las fronteras con el enlace Maxwell-Euler, con las
     leyes ``H_UNI_89``-``H_UNI_93``.
+26. El bloque ``laplaciano_rigidez_cauchy_dualidad`` (v0.22.0): el
+    Laplaciano ``K = R^T R`` con ``ker K = ker R = se(3) + modos
+    internos`` (6 + 6 en el cubo, 6 + 24 en el dodecaedro), la
+    sensibilidad de Cauchy-Dehn con caida exacta de una unidad de rango y
+    un mecanismo, el contraste dimensional del bipartito ``K33``, las
+    matrices de Gram con cosenos en ``Q(sqrt 5)`` y la dualidad polar por
+    centroides de cara, con las leyes ``H_UNI_94``-``H_UNI_97``.
 
 No re-deriva las matematicas: eso lo hace ``puente.py --verificar``.  Este
 script prueba integridad, forma y coherencia interna con un unico archivo.
@@ -123,7 +130,7 @@ import sys
 from fractions import Fraction
 
 ESQUEMA = "RECIBO_UNIFICADO_CORPUS"
-VERSION = "0.21.0"
+VERSION = "0.22.0"
 INSTANCIAS = ["arbol_abierto", "ciclo_3_frustrado", "ciclo_4_consistente"]
 LENTES = [
     "algebra_fp",
@@ -3215,6 +3222,520 @@ def _rpd_comb(n, k):
     return numerador // denominador
 
 
+
+# ---------------------------------------------------------------------------
+# Laplaciano de rigidez, Cauchy-Dehn y dualidad polar (v0.22.0)
+# ---------------------------------------------------------------------------
+_CERO5 = _R5(0)
+_UNO5 = _R5(1)
+
+_LRC_DUALES = {
+    "cubo": "octaedro",
+    "dodecaedro": "icosaedro",
+    "icosaedro": "dodecaedro",
+    "octaedro": "cubo",
+    "tetraedro": "tetraedro",
+}
+
+_LRC_COSENOS = {
+    "cubo": {"-1", "-1/3", "1", "1/3"},
+    "dodecaedro": {"-1", "-1/3", "-1/3*r5", "1", "1/3", "1/3*r5"},
+    "icosaedro": {"-1", "-1/5*r5", "1", "1/5*r5"},
+    "octaedro": {"-1", "0", "1"},
+    "tetraedro": {"-1/3", "1"},
+}
+
+_LRC_RADIOS = {
+    "cubo": "3",
+    "dodecaedro": "3",
+    "icosaedro": "5/2+1/2*r5",
+    "octaedro": "1",
+    "tetraedro": "3",
+}
+
+
+def _lrc_punto(t):
+    return tuple(_R5(v) for v in t)
+
+
+def _lrc_coordenadas():
+    tetraedro = [_lrc_punto((1, 1, 1)), _lrc_punto((1, -1, -1)),
+                 _lrc_punto((-1, 1, -1)), _lrc_punto((-1, -1, 1))]
+    cubo = []
+    for i in range(8):
+        cubo.append((_R5(1 if i & 1 else -1),
+                     _R5(1 if i & 2 else -1),
+                     _R5(1 if i & 4 else -1)))
+    octaedro = [_lrc_punto((1, 0, 0)), _lrc_punto((-1, 0, 0)),
+                _lrc_punto((0, 1, 0)), _lrc_punto((0, -1, 0)),
+                _lrc_punto((0, 0, 1)), _lrc_punto((0, 0, -1))]
+    return {
+        "tetraedro": tetraedro,
+        "cubo": cubo,
+        "octaedro": octaedro,
+        "icosaedro": _rpd_coordenadas_ico(),
+        "dodecaedro": _rpd_coordenadas_dodeca(),
+    }
+
+
+_LRC_CARAS_CUBO = [(0, 1, 3, 2), (4, 6, 7, 5), (0, 2, 6, 4),
+                   (1, 5, 7, 3), (0, 4, 5, 1), (2, 3, 7, 6)]
+
+
+def _lrc_aristas():
+    coordenadas = _lrc_coordenadas()
+    salida = {}
+    for nombre in sorted(coordenadas):
+        aristas, _ = _rpd_aristas_minimas(coordenadas[nombre])
+        salida[nombre] = sorted(aristas)
+    return salida
+
+
+def _lrc_caras():
+    coordenadas = _lrc_coordenadas()
+    salida = {}
+    for nombre in ("tetraedro", "octaedro", "icosaedro"):
+        puntos = coordenadas[nombre]
+        aristas, _ = _rpd_aristas_minimas(puntos)
+        salida[nombre] = _rpd_caras_triangulares(len(puntos), aristas)
+    salida["cubo"] = list(_LRC_CARAS_CUBO)
+    puntos = coordenadas["dodecaedro"]
+    aristas, _ = _rpd_aristas_minimas(puntos)
+    salida["dodecaedro"] = [tuple(sorted(c))
+                            for c in _rpd_ciclos5(len(puntos), aristas)]
+    return salida
+
+
+def _lrc_refuerzos():
+    aristas = _lrc_aristas()
+    caras = _lrc_caras()
+    salida = {}
+    diagonales_cubo = set()
+    for cara in caras["cubo"]:
+        diagonales_cubo.add(tuple(sorted((cara[0], cara[2]))))
+    salida["cubo_refuerzo"] = sorted(set(aristas["cubo"])
+                                     | diagonales_cubo)
+    diagonales_dodecaedro = set()
+    n = len(_lrc_coordenadas()["dodecaedro"])
+    for ciclo in caras["dodecaedro"]:
+        orden = _rpd_orden_ciclico(n, aristas["dodecaedro"], ciclo)
+        diagonales_dodecaedro.add(tuple(sorted((orden[0], orden[2]))))
+        diagonales_dodecaedro.add(tuple(sorted((orden[0], orden[3]))))
+    salida["dodecaedro_refuerzo"] = sorted(
+        set(aristas["dodecaedro"]) | diagonales_dodecaedro)
+    return salida
+
+
+def _lrc_matriz(puntos, aristas):
+    filas = []
+    for i, j in aristas:
+        fila = [_CERO5] * (3 * len(puntos))
+        for d in range(3):
+            delta = puntos[i][d] - puntos[j][d]
+            fila[3 * i + d] = delta
+            fila[3 * j + d] = -delta
+        filas.append(fila)
+    return filas
+
+
+def _lrc_laplaciano_matriz(puntos, aristas):
+    rigidez = _lrc_matriz(puntos, aristas)
+    n = 3 * len(puntos)
+    salida = [[_CERO5] * n for _ in range(n)]
+    for fila in rigidez:
+        for a in range(n):
+            if fila[a] == _CERO5:
+                continue
+            for b in range(a, n):
+                if fila[b] != _CERO5:
+                    salida[a][b] = salida[a][b] + fila[a] * fila[b]
+    for a in range(n):
+        for b in range(a):
+            salida[a][b] = salida[b][a]
+    return salida
+
+
+def _lrc_multiplica(matriz, vector):
+    salida = []
+    for fila in matriz:
+        total = _CERO5
+        for a, b in zip(fila, vector):
+            if a != _CERO5 and b != _CERO5:
+                total = total + a * b
+        salida.append(total)
+    return salida
+
+
+def _lrc_trivial(puntos):
+    n = 3 * len(puntos)
+    salida = []
+    for d in range(3):
+        vector = [_CERO5] * n
+        for i in range(len(puntos)):
+            vector[3 * i + d] = _UNO5
+        salida.append(vector)
+    for d in range(3):
+        vector = [_CERO5] * n
+        for i in range(len(puntos)):
+            p = puntos[i]
+            if d == 0:
+                vector[3 * i + 1] = -p[2]
+                vector[3 * i + 2] = p[1]
+            elif d == 1:
+                vector[3 * i + 0] = p[2]
+                vector[3 * i + 2] = -p[0]
+            else:
+                vector[3 * i + 0] = -p[1]
+                vector[3 * i + 1] = p[0]
+        salida.append(vector)
+    return salida
+
+
+def _lrc_rango_filas(filas, n_columnas):
+    if not filas:
+        return 0
+    matriz = [[x if isinstance(x, _R5) else _R5(x) for x in fila]
+              for fila in filas]
+    rango = 0
+    for columna in range(n_columnas):
+        pivote = None
+        for i in range(rango, len(matriz)):
+            if matriz[i][columna] != _CERO5:
+                pivote = i
+                break
+        if pivote is None:
+            continue
+        matriz[rango], matriz[pivote] = matriz[pivote], matriz[rango]
+        inverso = matriz[rango][columna].inverso()
+        for i in range(rango + 1, len(matriz)):
+            factor = matriz[i][columna] * inverso
+            if factor != _CERO5:
+                matriz[i] = [a - factor * b
+                             for a, b in zip(matriz[i], matriz[rango])]
+        rango += 1
+        if rango == len(matriz):
+            break
+    return rango
+
+
+def _lrc_rref(filas, n_columnas):
+    matriz = [[x if isinstance(x, _R5) else _R5(x) for x in fila]
+              for fila in filas]
+    pivotes = []
+    fila_actual = 0
+    for columna in range(n_columnas):
+        pivote = None
+        for i in range(fila_actual, len(matriz)):
+            if matriz[i][columna] != _CERO5:
+                pivote = i
+                break
+        if pivote is None:
+            continue
+        matriz[fila_actual], matriz[pivote] = (matriz[pivote],
+                                               matriz[fila_actual])
+        inverso = matriz[fila_actual][columna].inverso()
+        matriz[fila_actual] = [x * inverso for x in matriz[fila_actual]]
+        for i in range(len(matriz)):
+            if i != fila_actual and matriz[i][columna] != _CERO5:
+                factor = matriz[i][columna]
+                matriz[i] = [a - factor * b for a, b in
+                             zip(matriz[i], matriz[fila_actual])]
+        pivotes.append(columna)
+        fila_actual += 1
+        if fila_actual == len(matriz):
+            break
+    return matriz, pivotes
+
+
+def _lrc_nucleo(filas, n_columnas):
+    matriz, pivotes = _lrc_rref(filas, n_columnas)
+    base = []
+    for libre in range(n_columnas):
+        if libre in pivotes:
+            continue
+        vector = [_CERO5] * n_columnas
+        vector[libre] = _UNO5
+        for fila, columna in enumerate(pivotes):
+            vector[columna] = -matriz[fila][libre]
+        base.append(vector)
+    return base
+
+
+def _lrc_extension(trivial, nucleo, n):
+    filas = [list(v) for v in trivial]
+    rango = _lrc_rango_filas(filas, n)
+    modos = []
+    for vector in nucleo:
+        candidato = filas + [list(vector)]
+        nuevo = _lrc_rango_filas(candidato, n)
+        if nuevo > rango:
+            filas = candidato
+            rango = nuevo
+            modos.append(vector)
+    return modos
+
+
+def _lrc_laplaciano():
+    coordenadas = _lrc_coordenadas()
+    aristas = _lrc_aristas()
+    refuerzos = _lrc_refuerzos()
+    casos = [(nombre, coordenadas[nombre], aristas[nombre])
+             for nombre in sorted(coordenadas)]
+    casos.append(("cubo_refuerzo", coordenadas["cubo"],
+                  refuerzos["cubo_refuerzo"]))
+    casos.append(("dodecaedro_refuerzo", coordenadas["dodecaedro"],
+                  refuerzos["dodecaedro_refuerzo"]))
+    salida = {}
+    for nombre, puntos, lista in casos:
+        n = 3 * len(puntos)
+        rigidez = _lrc_matriz(puntos, lista)
+        rango_r = _lrc_rango_filas(rigidez, n)
+        k = _lrc_laplaciano_matriz(puntos, lista)
+        rango_k = _lrc_rango_filas(k, n)
+        trivial = _lrc_trivial(puntos)
+        rango_t = _lrc_rango_filas(trivial, n)
+        anula = all(all(x == _CERO5
+                        for x in _lrc_multiplica(rigidez, v))
+                    for v in trivial)
+        simetrica = all(k[a][b] == k[b][a]
+                        for a in range(n) for b in range(n))
+        diagonal = all(_rpd_signo(k[a][a]) >= 0 for a in range(n))
+        nucleo = _lrc_nucleo(rigidez, n)
+        modos = _lrc_extension(trivial, nucleo, n)
+        modos_ok = all(all(x == _CERO5
+                           for x in _lrc_multiplica(rigidez, m))
+                       for m in modos)
+        independientes = (_lrc_rango_filas(trivial + modos, n)
+                          == rango_t + len(modos))
+        salida[nombre] = {
+            "vertices": len(puntos),
+            "aristas": len(lista),
+            "cota": int(3 * len(puntos) - 6),
+            "rango_rigidez": int(rango_r),
+            "rango_laplaciano": int(rango_k),
+            "trivial": int(rango_t),
+            "trivial_anula": bool(anula),
+            "laplaciano_simetrico": bool(simetrica),
+            "laplaciano_diagonal_no_negativa": bool(diagonal),
+            "nucleo": int(len(nucleo)),
+            "grados_internos": int(len(nucleo) - rango_t),
+            "modos_cuenta": len(modos),
+            "modos_internos": [[_rpd_texto(x) for x in m] for m in modos],
+            "isostatico": bool(len(lista) == 3 * len(puntos) - 6
+                               and rango_r == 3 * len(puntos) - 6),
+            "se_cumple": bool(
+                rango_k == rango_r and rango_t == 6 and anula
+                and simetrica and diagonal
+                and len(nucleo) == n - rango_r
+                and len(modos) == n - rango_r - rango_t
+                and modos_ok and independientes),
+        }
+    return salida
+
+
+def _lrc_cauchy():
+    coordenadas = _lrc_coordenadas()
+    aristas = _lrc_aristas()
+    refuerzos = _lrc_refuerzos()
+    casos = [
+        ("tetraedro", coordenadas["tetraedro"], aristas["tetraedro"]),
+        ("octaedro", coordenadas["octaedro"], aristas["octaedro"]),
+        ("icosaedro", coordenadas["icosaedro"], aristas["icosaedro"]),
+        ("cubo_refuerzo", coordenadas["cubo"],
+         refuerzos["cubo_refuerzo"]),
+        ("dodecaedro_refuerzo", coordenadas["dodecaedro"],
+         refuerzos["dodecaedro_refuerzo"]),
+    ]
+    salida = {}
+    for nombre, puntos, lista in casos:
+        lista = sorted(lista)
+        n = 3 * len(puntos)
+        rango = _lrc_rango_filas(_lrc_matriz(puntos, lista), n)
+        sin_arista = lista[1:]
+        rigidez = _lrc_matriz(puntos, sin_arista)
+        rango_sin = _lrc_rango_filas(rigidez, n)
+        nucleo = _lrc_nucleo(rigidez, n)
+        trivial = _lrc_trivial(puntos)
+        modos = _lrc_extension(trivial, nucleo, n)
+        mecanismo_ok = (
+            len(modos) == 1
+            and all(x == _CERO5
+                    for x in _lrc_multiplica(rigidez, modos[0])))
+        salida[nombre] = {
+            "vertices": len(puntos),
+            "aristas": len(lista),
+            "rango": int(rango),
+            "arista_suprimida": [int(lista[0][0]), int(lista[0][1])],
+            "rango_sin_arista": int(rango_sin),
+            "caida": int(rango - rango_sin),
+            "nucleo_sin_arista": int(len(nucleo)),
+            "grados_internos": int(len(nucleo) - len(trivial)),
+            "mecanismo": ([_rpd_texto(x) for x in modos[0]]
+                          if len(modos) == 1 else []),
+            "se_cumple": bool(
+                rango == 3 * len(puntos) - 6
+                and rango_sin == rango - 1
+                and len(modos) == 1 and mecanismo_ok),
+        }
+    return salida
+
+
+def _lrc_rango_puntos(puntos, aristas):
+    return _lrc_rango_filas(_lrc_matriz(puntos, aristas),
+                            3 * len(puntos))
+
+
+def _lrc_rango2d(puntos, aristas):
+    n = len(puntos)
+    filas = []
+    for i, j in aristas:
+        fila = [_CERO5] * (2 * n)
+        for d in range(2):
+            delta = _R5(puntos[i][d]) - _R5(puntos[j][d])
+            fila[2 * i + d] = delta
+            fila[2 * j + d] = -delta
+        filas.append(fila)
+    return _lrc_rango_filas(filas, 2 * n)
+
+
+def _lrc_k33():
+    aristas = [(i, 3 + j) for i in range(3) for j in range(3)]
+    generico = [list(p) for p in _rpd_puntos(6, 3)]
+    conica = [[t, t * t, 0] for t in range(6)]
+    planos = [[1, 0, 0], [0, 1, 0], [-1, -1, 0],
+              [1, 0, 1], [0, 1, 1], [-1, -1, 1]]
+    rango_2d_generico = _lrc_rango2d(generico, aristas)
+    rango_3d_generico = _lrc_rango_puntos(generico, aristas)
+    rango_2d_conica = _lrc_rango2d(conica, aristas)
+    rango_3d_conica = _lrc_rango_puntos(conica, aristas)
+    rango_3d_planos = _lrc_rango_puntos(planos, aristas)
+    generico_dof = 3 * 6 - 6 - rango_3d_generico
+    conica_dof = 3 * 6 - 6 - rango_3d_conica
+    planos_dof = 3 * 6 - 6 - rango_3d_planos
+    return {
+        "generico": {
+            "rango_2d": int(rango_2d_generico),
+            "rango_3d": int(rango_3d_generico),
+            "grados_internos_3d": int(generico_dof),
+            "autostress_3d": int(len(aristas) - rango_3d_generico),
+        },
+        "conica": {
+            "rango_2d": int(rango_2d_conica),
+            "rango_3d": int(rango_3d_conica),
+            "grados_internos_3d": int(conica_dof),
+            "autostress_3d": int(len(aristas) - rango_3d_conica),
+        },
+        "planos_paralelos": {
+            "rango_3d": int(rango_3d_planos),
+            "grados_internos_3d": int(planos_dof),
+        },
+        "contraste_ok": bool(
+            rango_2d_generico == 9
+            and rango_3d_generico == 9 and generico_dof == 3
+            and rango_2d_conica == 8 and rango_3d_conica == 8
+            and conica_dof == 4
+            and rango_3d_planos == 9 and planos_dof == 3),
+        "se_cumple": bool(
+            rango_2d_generico == 9
+            and rango_3d_generico == 9 and generico_dof == 3
+            and rango_2d_conica == 8 and rango_3d_conica == 8
+            and conica_dof == 4
+            and rango_3d_planos == 9 and planos_dof == 3),
+    }
+
+
+def _lrc_producto(p, q):
+    total = _CERO5
+    for d in range(3):
+        total = total + p[d] * q[d]
+    return total
+
+
+def _lrc_gram():
+    coordenadas = _lrc_coordenadas()
+    salida = {}
+    for nombre in sorted(coordenadas):
+        puntos = coordenadas[nombre]
+        gram = [[_lrc_producto(p, q) for q in puntos] for p in puntos]
+        rango = _lrc_rango_filas(gram, len(puntos))
+        radio2 = _lrc_producto(puntos[0], puntos[0])
+        constante = all(_lrc_producto(p, p) == radio2 for p in puntos)
+        simetrica = all(gram[i][j] == gram[j][i]
+                        for i in range(len(puntos))
+                        for j in range(len(puntos)))
+        cocientes = sorted({_rpd_texto(gram[i][j] / radio2)
+                            for i in range(len(puntos))
+                            for j in range(len(puntos))})
+        esperado = sorted(_LRC_COSENOS[nombre])
+        salida[nombre] = {
+            "vertices": len(puntos),
+            "rango_gram": int(rango),
+            "radio2": _rpd_texto(radio2),
+            "radio_constante": bool(constante),
+            "simetrica": bool(simetrica),
+            "cosenos": cocientes,
+            "cosenos_esperados": esperado,
+            "se_cumple": bool(
+                rango == 3 and constante and simetrica
+                and _rpd_texto(radio2) == _LRC_RADIOS[nombre]
+                and cocientes == esperado),
+        }
+    return salida
+
+
+def _lrc_dualidad():
+    coordenadas = _lrc_coordenadas()
+    caras = _lrc_caras()
+    aristas = _lrc_aristas()
+    esperados = {
+        "cubo": (6, 12, 8), "dodecaedro": (12, 30, 20),
+        "icosaedro": (20, 30, 12), "octaedro": (8, 12, 6),
+        "tetraedro": (4, 6, 4),
+    }
+    salida = {}
+    for nombre in sorted(coordenadas):
+        puntos = coordenadas[nombre]
+        lista = caras[nombre]
+        centros = []
+        for cara in lista:
+            centro = []
+            for d in range(3):
+                total = _CERO5
+                for v in cara:
+                    total = total + puntos[v][d]
+                centro.append(total / _R5(len(cara)))
+            centros.append(tuple(centro))
+        adyacencia = []
+        for i in range(len(lista)):
+            for j in range(i + 1, len(lista)):
+                if len(set(lista[i]) & set(lista[j])) == 2:
+                    adyacencia.append((i, j))
+        distancias = sorted({_rpd_texto(_rpd_dist2(centros[i], centros[j]))
+                             for i, j in adyacencia})
+        vertices_dual = len(lista)
+        aristas_dual = len(adyacencia)
+        caras_dual = len(puntos)
+        conteo = (vertices_dual, aristas_dual, caras_dual)
+        salida[nombre] = {
+            "vertices": len(puntos),
+            "aristas": len(aristas[nombre]),
+            "caras": len(lista),
+            "vertices_dual": vertices_dual,
+            "aristas_dual": aristas_dual,
+            "caras_dual": caras_dual,
+            "dual": _LRC_DUALES[nombre],
+            "arista2_dual": distancias,
+            "se_cumple": bool(
+                conteo == esperados[nombre]
+                and conteo == (len(lista), len(aristas[nombre]),
+                               len(puntos))
+                and len(distancias) == 1
+                and vertices_dual == len(lista)
+                and aristas_dual == len(aristas[nombre])
+                and caras_dual == len(puntos)),
+        }
+    return salida
+
 def verificar(recibo):
     comprobaciones = []
 
@@ -5314,6 +5835,119 @@ def verificar(recibo):
     check("rgp_lectura", isinstance(rgp.get("lectura"), str)
           and bool(rgp.get("lectura")))
     check("rgp_todas", rgp.get("todas") is True)
+
+    # --- Laplaciano, Cauchy-Dehn y dualidad polar (v0.22.0) ------------
+    lrc = recibo.get("laplaciano_rigidez_cauchy_dualidad", {})
+    check("lrc_presente", isinstance(lrc, dict) and bool(lrc))
+    check("lrc_claves",
+          set(lrc) == {"laplaciano", "cauchy_dehn", "k33", "gram",
+                       "dualidad", "leyes", "todas", "limites", "lectura"},
+          sorted(lrc))
+    lrc_lap = lrc.get("laplaciano", {})
+    lrc_lap_auto = _lrc_laplaciano()
+    check("lrc_laplaciano", lrc_lap == lrc_lap_auto)
+    check("lrc_siete_casos", len(lrc_lap) == 7, sorted(lrc_lap))
+    check("lrc_kernel",
+          lrc_lap.get("cubo", {}).get("rango_laplaciano") == 12
+          and lrc_lap.get("cubo", {}).get("rango_rigidez") == 12
+          and lrc_lap.get("cubo", {}).get("nucleo") == 12
+          and lrc_lap.get("dodecaedro", {}).get("rango_laplaciano") == 30
+          and lrc_lap.get("dodecaedro", {}).get("rango_rigidez") == 30
+          and lrc_lap.get("dodecaedro", {}).get("nucleo") == 30
+          and lrc_lap.get("icosaedro", {}).get("nucleo") == 6)
+    check("lrc_modos",
+          lrc_lap.get("cubo", {}).get("grados_internos") == 6
+          and lrc_lap.get("cubo", {}).get("modos_cuenta") == 6
+          and lrc_lap.get("dodecaedro", {}).get("grados_internos") == 24
+          and lrc_lap.get("dodecaedro", {}).get("modos_cuenta") == 24
+          and all(len(m) == 3 * lrc_lap[n]["vertices"]
+                  and any(x != "0" for x in m)
+                  for n in ("cubo", "dodecaedro")
+                  for m in lrc_lap[n]["modos_internos"]))
+    lrc_cauchy = lrc.get("cauchy_dehn", {})
+    lrc_cauchy_auto = _lrc_cauchy()
+    check("lrc_cauchy", lrc_cauchy == lrc_cauchy_auto)
+    check("lrc_cauchy_mecanismo",
+          len(lrc_cauchy) == 5
+          and all(d.get("caida") == 1 and d.get("grados_internos") == 1
+                  and d.get("rango_sin_arista") == d.get("rango") - 1
+                  and bool(d.get("mecanismo"))
+                  for d in lrc_cauchy.values()))
+    lrc_k33 = lrc.get("k33", {})
+    lrc_k33_auto = _lrc_k33()
+    check("lrc_k33", lrc_k33 == lrc_k33_auto)
+    check("lrc_k33_generico",
+          lrc_k33.get("generico", {}).get("rango_2d") == 9
+          and lrc_k33.get("generico", {}).get("rango_3d") == 9
+          and lrc_k33.get("generico", {}).get("grados_internos_3d") == 3)
+    check("lrc_k33_conica",
+          lrc_k33.get("conica", {}).get("rango_2d") == 8
+          and lrc_k33.get("conica", {}).get("rango_3d") == 8
+          and lrc_k33.get("conica", {}).get("grados_internos_3d") == 4)
+    check("lrc_k33_planos",
+          lrc_k33.get("planos_paralelos", {}).get("rango_3d") == 9
+          and lrc_k33.get("planos_paralelos", {})
+          .get("grados_internos_3d") == 3)
+    lrc_gram = lrc.get("gram", {})
+    lrc_gram_auto = _lrc_gram()
+    check("lrc_gram", lrc_gram == lrc_gram_auto)
+    check("lrc_gram_cosenos",
+          len(lrc_gram) == 5
+          and all(d.get("rango_gram") == 3 and d.get("radio_constante")
+                  for d in lrc_gram.values())
+          and lrc_gram.get("icosaedro", {}).get("cosenos")
+          == ["-1", "-1/5*r5", "1", "1/5*r5"])
+    lrc_dual = lrc.get("dualidad", {})
+    lrc_dual_auto = _lrc_dualidad()
+    check("lrc_dualidad", lrc_dual == lrc_dual_auto)
+    check("lrc_dualidad_recuentos",
+          len(lrc_dual) == 5
+          and (lrc_dual.get("cubo", {}).get("vertices_dual"),
+               lrc_dual.get("cubo", {}).get("aristas_dual"),
+               lrc_dual.get("cubo", {}).get("caras_dual")) == (6, 12, 8)
+          and (lrc_dual.get("icosaedro", {}).get("vertices_dual"),
+               lrc_dual.get("icosaedro", {}).get("aristas_dual"),
+               lrc_dual.get("icosaedro", {}).get("caras_dual"))
+          == (20, 30, 12))
+    lrc_leyes = lrc.get("leyes", {})
+    lrc_nombres = ("H_UNI_94", "H_UNI_95", "H_UNI_96", "H_UNI_97")
+    check("lrc_leyes_claves", set(lrc_leyes) == set(lrc_nombres),
+          sorted(lrc_leyes))
+    for nombre in lrc_nombres:
+        ley = lrc_leyes.get(nombre, {})
+        check("%s: lrc_se_cumple" % nombre,
+              ley.get("se_cumple") is True and ley.get("nombre") == nombre)
+    ley_94 = lrc_leyes.get("H_UNI_94", {})
+    ley_95 = lrc_leyes.get("H_UNI_95", {})
+    ley_96 = lrc_leyes.get("H_UNI_96", {})
+    lrc_campos = ("vertices", "aristas", "rango_rigidez",
+                  "rango_laplaciano", "trivial", "nucleo",
+                  "grados_internos", "isostatico")
+    lrc_resumen = {nombre: {campo: dato[campo] for campo in lrc_campos}
+                   for nombre, dato in lrc_lap_auto.items()}
+    check("lrc_leyes_recomputo",
+          ley_94.get("detalle") == lrc_resumen
+          and ley_95.get("detalle") == lrc_cauchy_auto
+          and ley_95.get("k33") == lrc_k33_auto
+          and ley_96.get("gram") == lrc_gram_auto
+          and ley_96.get("dualidad") == lrc_dual_auto
+          and ley_94.get("esperados") == {
+              "cubo": [12, 6], "cubo_refuerzo": [6, 0],
+              "dodecaedro": [30, 24], "dodecaedro_refuerzo": [6, 0],
+              "icosaedro": [6, 0], "octaedro": [6, 0],
+              "tetraedro": [6, 0]})
+    cierre_lrc = lrc_leyes.get("H_UNI_97", {})
+    check("lrc_cierre",
+          cierre_lrc.get("sin_float") is True
+          and cierre_lrc.get("sin_rutas_absolutas") is True
+          and cierre_lrc.get("leyes_ok") is True
+          and cierre_lrc.get("modos_totales") == 30
+          and cierre_lrc.get("mecanismos") == 5)
+    check("lrc_limites", isinstance(lrc.get("limites"), dict)
+          and len(lrc.get("limites", {})) == 10)
+    check("lrc_lectura", isinstance(lrc.get("lectura"), str)
+          and bool(lrc.get("lectura")))
+    check("lrc_todas", lrc.get("todas") is True)
 
     consistencia = recibo.get("consistencia", {})
     afirmaciones = consistencia.get("afirmaciones", [])

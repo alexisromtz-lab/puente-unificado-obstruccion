@@ -8,7 +8,7 @@ Estructura::
 
     {
       "esquema": "RECIBO_UNIFICADO_CORPUS",
-      "version": "0.21.0",
+      "version": "0.22.0",
       "sistema": {...},
       "instancias": {
          "ciclo_3_frustrado": {"lentes": {...}, "obstruccion": true},
@@ -166,6 +166,13 @@ coordenadas platonicas en ``Q(sqrt 5)`` con la dualidad, los doce
 pentagonos regulares y las identidades del numero aureo, y el ``h``-vector
 de las fronteras con el enlace Maxwell-Euler ``f_1 = 3f_0 - 6 =
 3(h_1 + 1)`` ``H_UNI_89``-``H_UNI_93``.
+El bloque ``laplaciano_rigidez_cauchy_dualidad`` (v0.22.0) anade el
+Laplaciano de rigidez ``K(p) = R(p)^T R(p)`` con ``ker K = ker R =
+se(3) + modos internos`` (6 + 6 en el cubo y 6 + 24 en el dodecaedro), la
+sensibilidad de Cauchy-Dehn con la caida exacta de una unidad de rango,
+el contraste dimensional del bipartito ``K33``, las matrices de Gram con
+cosenos exactos en ``Q(sqrt 5)`` y la dualidad polar por centroides de
+cara ``H_UNI_94``-``H_UNI_97``.
 """
 
 from . import __version__
@@ -190,6 +197,7 @@ from . import (
     orden_superior,
     ortogonal_dual_curvatura,
     persistencia,
+    laplaciano_rigidez_cauchy_dualidad,
     rigidez_grados_libertad_platonica,
     torsion,
 )
@@ -500,6 +508,9 @@ def construir_recibo():
         "rigidez_grados_libertad_platonica":
             rigidez_grados_libertad_platonica
             .construir_rigidez_grados_libertad_platonica(),
+        "laplaciano_rigidez_cauchy_dualidad":
+            laplaciano_rigidez_cauchy_dualidad
+            .construir_laplaciano_rigidez_cauchy_dualidad(),
     }
     cuerpo["consistencia"] = _consistencia(instancias)
     return sellar(cuerpo)

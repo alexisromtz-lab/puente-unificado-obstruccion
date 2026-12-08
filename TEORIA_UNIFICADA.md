@@ -3074,7 +3074,185 @@ sección contra el commit `v0.20.0`.
 
 ---
 
-## 27. Determinismo y verificabilidad
+## 27. Laplaciano de rigidez, Cauchy–Dehn y dualidad polar (`v0.22.0`)
+
+`v0.21.0` certificó el rango de `R(p)`. `v0.22.0` estudia el operador
+`K(p) = R(p)ᵀR(p)`, su núcleo descompuesto en los movimientos triviales y los
+modos internos, la pérdida mínima de rango al suprimir una arista, el contraste
+dimensional de `K₃,₃` y la geometría métrica de los sólidos platónicos a través
+de Gram y de la dualidad polar. Todo sigue siendo álgebra lineal exacta sobre
+`Q(√5)`.
+
+### 27.1 El Laplaciano y la descomposición del núcleo (`H_UNI_94`)
+
+Con `R = R₃(G, p) ∈ M_{3m×3n}(Q(√5))`, el Laplaciano de rigidez es
+
+```
+K = RᵀR ∈ M_{3n×3n},      K = Kᵀ,      uᵀKu = ‖Ru‖² ≥ 0.
+```
+
+De `ker K = ker(RᵀR) = ker R` y del teorema del rango,
+
+```
+rang K = rang R,      dim ker K = 3n − rang R.
+```
+
+El subespacio trivial es el álgebra de Lie del grupo euclidiano,
+
+```
+se(3) = span{ t₁, t₂, t₃, ω₁, ω₂, ω₃ },
+t_a(i) = e_a,      ω_a(i) = e_a × p_i,
+```
+
+con `dim se(3) = 6` porque las coordenadas no son coplanarias. Cada generador
+anula `R(p)`:
+
+```
+R t_a = 0,      R ω_a = 0      (pues (p_i − p_j)·(e_a × p_i − e_a × p_j) = 0).
+```
+
+Los **modos internos** son el complemento
+
+```
+ker R = se(3) ⊕ M_int,      dim M_int = dim ker R − 6.
+```
+
+La tabla exacta de los siete casos certifica la descomposición:
+
+```
+caso                  n    m   rang R   dim ker   dim M_int   isostático
+tetraedro             4    6      6         6          0          sí
+octaedro              6   12     12         6          0          sí
+icosaedro            12   30     30         6          0          sí
+cubo                  8   12     12        12          6          no
+cubo + 6 diag. cara   8   18     18         6          0          sí
+dodecaedro           20   30     30        30         24          no
+dodeca + 24 diag.cara 20  54     54         6          0          sí
+```
+
+Para el cubo y el dodecaedro se registran los `6` y `24` vectores canónicos
+de `M_int`: se parte de la base canónica de RREF del núcleo y se retienen, en
+orden, los vectores que amplían el rango de `se(3)`; se comprueba
+`R m = 0` para cada uno y
+
+```
+rang(se(3) ∪ M_int) = 6 + dim M_int,
+```
+
+de modo que los modos son explícitos y no una mera cuenta dimensional. El
+cubo y el dodecaedro son los dos únicos sólidos platónicos flexibles sin
+diagonales: sus modos internos se eliminan exactamente al añadir una diagonal
+por cara (cubo: `6`) o dos por cara (dodecaedro: `24`).
+
+### 27.2 Cauchy–Dehn: la pérdida mínima de rango (`H_UNI_95`)
+
+En una realización isostática `m = 3n − 6` y `rang R = 3n − 6`. Suprimir una
+arista `e` equivale a borrar su fila de `R`. Si esa fila era independiente, el
+rango baja exactamente en uno:
+
+```
+rang R_{E∖{e}} = 3n − 7,      dim M_int = 1,
+```
+
+y el único modo interno es un **mecanismo** que satisface `R_{E∖{e}} m = 0`.
+El cálculo exacto sobre las cinco realizaciones isostáticas (tetraedro,
+octaedro, icosaedro, cubo con `18` aristas y dodecaedro con `54`) da, en todas,
+
+```
+caída de rango = 1,      grados internos = 1,      mecanismo ≠ 0.
+```
+
+Esto realiza la lectura infinitesimal de Cauchy–Dehn: al quitar una sola
+restricción independiente se pierde exactamente una unidad de rango —el
+mínimo posible al borrar una fila— y el sólido convexo deja de ser
+infinitesimalmente rígido.
+
+### 27.3 El contraste dimensional de `K₃,₃`
+
+El grafo bipartito completo `K₃,₃` tiene `n = 6` y `m = 9`. En el plano,
+`2n − 3 = 9`, de modo que la cuenta de Laman se satura. Tres realizaciones
+separan los regímenes:
+
+```
+realización              rang 2D   rang 3D   dim M_int(3D)   autotensión
+genérica                    9          9            3              0
+sobre una cónica plana      8          8            4              1
+dos planos paralelos        —          9            3              —
+```
+
+En `2D` genérico `rang = 9 = 2·6 − 3`: `K₃,₃` es isostático y de Laman. En
+`3D` la cota de rango es `3n − 6 = 12` y la cuenta de Maxwell exige
+`m ≥ 3n − 6`, pero aquí `m = 9` y el rango genérico vale solo `9`:
+
+```
+dim M_int = 3n − 6 − rang R = 12 − 9 = 3.
+```
+
+La realización sobre la cónica plana `(t, t², 0)` es singular: baja a rango
+`8` tanto en `2D` como en `3D`, deja `4` grados internos y una autotensión
+(`9 − 8 = 1`). En cambio, los dos planos paralelos **no** rebajan el rango
+(`9`, tres grados internos y ninguna autotensión, `9 − 9 = 0`): son el control
+negativo que descarta la lectura
+ingenua de que cualquier coplanariedad por pares degenera la configuración.
+La degeneración verdadera es la que proviene de la cónica, no de los planos.
+
+### 27.4 Gram y dualidad polar (`H_UNI_96`)
+
+Para las coordenadas centradas `p_i`, la matriz de Gram es
+
+```
+G = P Pᵀ,      G_{ij} = p_i · p_j ∈ Q(√5).
+```
+
+Como los cinco sólidos tienen centro en el origen y generan `R³`, `rang G = 3`.
+La diagonal es constante y los cocientes `G_{ij}/G_{ii}` son cosenos exactos:
+
+```
+sólido       R²                    cosenos normalizados
+tetraedro    3                     {1, −1/3}
+cubo         3                     {1, 1/3, −1/3, −1}
+octaedro     1                     {1, 0, −1}
+icosaedro    5/2 + (1/2)√5         {1, ±(1/5)√5, −1}
+dodecaedro   3                     {1, 1/3, ±(1/3)√5, −1/3, −1}
+```
+
+El polar se realiza por centroides de cara,
+
+```
+c_f = (1/|f|) Σ_{v∈f} p_v,
+```
+
+y dos caras son adyacentes en el dual cuando comparten una arista. Las
+aristas del polar tienen longitud al cuadrado constante:
+
+```
+sólido        V*/E*/F*           arista² del dual
+tetraedro     4/6/4              8/9
+cubo → octa   6/12/8             2
+octa → cubo   8/12/6             4/9
+ico → dodeca  20/30/12           2/3 + (2/9)√5
+dodeca → ico  12/30/20           6/5 + (2/5)√5
+```
+
+Los recuentos coinciden con la dualidad combinatorial `TET↔TET`, `CUB↔OCT`,
+`ICO↔DOD`, y las longitudes confirman que el polar de un sólido regular es el
+sólido dual, sin una sola aproximación numérica.
+
+### 27.5 Cierre (`H_UNI_97`)
+
+El bloque `laplaciano_rigidez_cauchy_dualidad` es aditivo y determinista, sin
+`float`, red, reloj ni rutas absolutas. Contiene `30` modos internos
+explícitos (`6` del cubo y `24` del dodecaedro), `5` mecanismos de
+Cauchy–Dehn, `10` límites y `4` leyes `H_UNI_94`–`H_UNI_97`. El verificador
+autónomo recalcula las cinco secciones con sus propios medios y compara el
+diccionario completo: cualquier entero, fracción, coordenada o vector de modo
+alterado se detecta aunque el sello se rehaga. La compatibilidad con
+`v0.1.0`–`v0.21.0` se comprueba sección por sección contra el commit de
+`v0.21.0`.
+
+---
+
+## 28. Determinismo y verificabilidad
 
 
 
@@ -3094,7 +3272,7 @@ solo la biblioteca estándar.
 
 ---
 
-## 28. Resumen de magnitudes exactas
+## 29. Resumen de magnitudes exactas
 
 ```
 C_3:  det A = 2,  SNF (1,1,2),  torsión Z/2,  Δ = 1,

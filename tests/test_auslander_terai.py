@@ -608,8 +608,8 @@ class PruebasRecibo(unittest.TestCase):
         cls.recibo = rc.construir_recibo()
 
     def test_version(self):
-        self.assertEqual(__version__, "0.21.0")
-        self.assertEqual(self.recibo["version"], "0.21.0")
+        self.assertEqual(__version__, "0.22.0")
+        self.assertEqual(self.recibo["version"], "0.22.0")
 
     def test_bloque_presente(self):
         self.assertIn("auslander_terai_uct_y_colapso", self.recibo)

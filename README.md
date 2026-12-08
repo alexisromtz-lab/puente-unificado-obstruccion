@@ -1,6 +1,6 @@
 # Puente Unificado de Obstrucciones de Frontera
 
-**v0.21.0** — una misma obstrucción de frontera, vista por seis lentes exactas,
+**v0.22.0** — una misma obstrucción de frontera, vista por seis lentes exactas,
 con sus correcciones de orden superior (copa, Massey y Möbius ternario), su
 geometría (el complejo de consistencia y la torre de la obstrucción), su
 **progresión** (la persistencia exacta de la filtración por tamaño de coalición),
@@ -48,7 +48,10 @@ Smith, los polinomios de Morse–Betti con el pseudo-determinante entero y el
 `h`-vector de Dehn–Sommerville, y su **rigidez exacta**: el rango de la matriz
 de rigidez sobre `Q`, la equivalencia con la condición de Laman, los grados de
 libertad internos, la cuenta de Maxwell `3n − 6`, las coordenadas platónicas en
-`Q(√5)` con el número áureo y las fronteras trianguladas.
+`Q(√5)` con el número áureo y las fronteras trianguladas, y su **segunda
+lectura de la rigidez**: el Laplaciano `K = RᵀR` con `ker K = se(3) ⊕ modos
+internos`, la caída exacta de Cauchy–Dehn, el contraste dimensional `K₃,₃` y
+las matrices de Gram y la dualidad polar en `Q(√5)`.
 
 Este repositorio es una *piedra de Rosetta ejecutable*: no afirma que seis teorías
 "se parezcan", sino que **calcula** un único sistema acoplado canónico y demuestra,
@@ -59,7 +62,7 @@ proyecciones del mismo hecho algebraico.
 - Cero `float`, cero red, cero reloj, cero dependencias externas.
 - Un recibo determinista `RECIBO_UNIFICADO_CORPUS.json` con sello SHA-256
   autorreferente y verificador autónomo independiente.
-- 1519 pruebas, `--self-test` con 746 comprobaciones, verificador autónomo con 992.
+- 1565 pruebas, `--self-test` con 766 comprobaciones, verificador autónomo con 1018.
 
 ---
 
@@ -1468,7 +1471,108 @@ de `Q(√5)` y en las cinco fronteras platónicas, con `0` fallos.
 
 ---
 
-## 22. Hipótesis del puente
+## 22. Laplaciano de rigidez, Cauchy–Dehn y dualidad polar (`v0.22.0`)
+
+`v0.21.0` midió el rango de la matriz de rigidez `R`. `v0.22.0` estudia su
+**Laplaciano** `K = RᵀR`, la **sensibilidad** de la rigidez al suprimir una
+arista, el contraste dimensional del grafo bipartito `K₃,₃` y la geometría de
+los sólidos platónicos mediante matrices de Gram y dualidad polar. Todo se
+calcula por eliminación exacta sobre `Q(√5)`.
+
+**El Laplaciano y los modos internos (`H_UNI_94`).** Para una configuración
+`p` y un grafo de aristas `E`, el Laplaciano de rigidez
+
+```
+K(p) = R(p)ᵀ R(p),      K = Kᵀ,      uᵀ K u = ‖R u‖² ≥ 0
+```
+
+es simétrico y semidefinido, y comparte el núcleo con `R`:
+
+```
+ker K(p) = ker R(p) = se(3) ⊕ modos internos,      dim se(3) = 6.
+```
+
+Los seis generadores de `se(3)` (tres traslaciones y tres giros) son
+independientes y anulan `R(p)`. La tabla de los siete casos es exacta:
+
+```
+caso                  n    m   rango   núcleo   internos   isostático
+tetraedro             4    6      6        6         0         sí
+octaedro              6   12     12        6         0         sí
+icosaedro            12   30     30        6         0         sí
+cubo                  8   12     12       12         6         no
+cubo + 6 diag. cara   8   18     18        6         0         sí
+dodecaedro           20   30     30       30        24         no
+dodeca + 24 diag.cara 20  54     54        6         0         sí
+```
+
+Los `30` modos internos (`6` del cubo y `24` del dodecaedro) se guardan como
+vectores canónicos explícitos, se comprueba que `R m = 0` y que junto con
+`se(3)` son independientes: `rango(T ∪ modos) = 6 + dim M_int`, es decir
+`12` en el cubo y `30` en el dodecaedro.
+
+**Cauchy–Dehn y el contraste `K₃,₃` (`H_UNI_95`).** En las cinco
+realizaciones isostáticas (tetraedro, octaedro, icosaedro, cubo con `18`
+aristas y dodecaedro con `54`) suprimir la primera arista en orden canónico
+baja el rango exactamente en una unidad y deja un único mecanismo interno:
+
+```
+rango sin arista = 3n − 7,      grados internos = 1,      mecanismo ≠ 0.
+```
+
+El mismo grafo `K₃,₃` muestra que la isostaticidad de Laman no sobrevive en
+dimensión `3`:
+
+```
+realización              rango 2D   rango 3D   internos 3D   autotensión
+genérica                    9          9            3             0
+sobre una cónica plana      8          8            4             1
+dos planos paralelos        —          9            3             —
+```
+
+En `2D` genérico `K₃,₃` es isostático (`9 = 2·6 − 3`); en `3D` genérico
+`rango = 9 < 12 = 3·6 − 6`, de modo que gana `3` grados internos. La
+realización sobre una cónica plana es singular y eleva la cuenta a `4`. Los
+dos planos paralelos **no** rebajan el rango (`9`, tres grados internos, y
+por tanto ninguna autotensión: `9 − 9 = 0`): son el control negativo de que
+la degeneración proviene de la cónica, no de la posible coplanariedad por
+pares.
+
+**Gram y dualidad polar (`H_UNI_96`).** Con las coordenadas centradas,
+`G = P Pᵀ` tiene rango `3`, norma radial al cuadrado constante y cosenos
+normalizados exactos:
+
+```
+sólido       R²                    cosenos normalizados
+tetraedro    3                     {1, −1/3}
+cubo         3                     {1, 1/3, −1/3, −1}
+octaedro     1                     {1, 0, −1}
+icosaedro    5/2 + (1/2)√5         {1, ±(1/5)√5, −1}
+dodecaedro   3                     {1, 1/3, ±(1/3)√5, −1/3, −1}
+```
+
+El polar se construye con los centroides de cara y sus aristas al cuadrado son
+constantes:
+
+```
+sólido        V*/E*/F*           arista² del dual
+tetraedro     4/6/4              8/9
+cubo → octa   6/12/8             2
+octa → cubo   8/12/6             4/9
+ico → dodeca  20/30/12           2/3 + (2/9)√5
+dodeca → ico  12/30/20           6/5 + (2/5)√5
+```
+
+**Cierre (`H_UNI_97`).** El bloque es aditivo, determinista y sin `float`,
+red, reloj ni rutas absolutas. Sus `10` límites y sus `4` leyes
+`H_UNI_94`–`H_UNI_97` quedan sellados; el verificador autónomo recalcula las
+cinco secciones sin importar la biblioteca y detecta cualquier campo alterado
+aunque el sello se rehaga. Los `30` modos internos y los `5` mecanismos de
+Cauchy–Dehn son los testigos cuantitativos del cierre.
+
+---
+
+## 23. Hipótesis del puente
 
 - **H_UNI_1 (misma familia):** las seis lentes se calculan sobre la misma matriz
   de incidencia y el mismo vector de holonomía.
@@ -1572,7 +1676,7 @@ verificador como en el autónomo.
 
 ---
 
-## 23. Grados de libertad
+## 24. Grados de libertad
 
 El sistema tiene `k` variables `x_i` y `k` restricciones. Para `C_3` el sistema es
 cuadrado con `det A = 2`, sin grados de libertad racionales: la solución es única
@@ -1585,7 +1689,7 @@ reaparece como clase topológica esencial de `K` (`dof_algebraico + dof_topologi
 
 ---
 
-## 24. Uso
+## 25. Uso
 
 ```bash
 # Pruebas
@@ -1611,7 +1715,7 @@ Dos emisiones consecutivas son **byte a byte idénticas** (`cmp` RC 0).
 
 ---
 
-## 25. Estructura
+## 26. Estructura
 
 ```
 puente.py                          lanzador de la CLI
@@ -1644,10 +1748,11 @@ src/puente_unificado/
   moore_penrose_k_polinomio.py  pseudoinverso, polinomio-K y Morse reducido H_UNI_79-83
   morse_betti_determinante_dehn.py  Morse-Betti, pseudo-determinante y Dehn-Sommerville H_UNI_84-88
   rigidez_grados_libertad_platonica.py  rigidez, Laman y geometria platonica H_UNI_89-93
+  laplaciano_rigidez_cauchy_dualidad.py  Laplaciano, Cauchy-Dehn y dualidad polar H_UNI_94-97
   recibo.py           construcción y esquema del recibo
   verificador.py      verificación estructural y por recomputo
   cli.py              códigos de salida
-tests/                1519 pruebas exactas
+tests/                1565 pruebas exactas
 TEORIA_UNIFICADA.md   desarrollo matemático
 ```
 

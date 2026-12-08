@@ -2933,6 +2933,129 @@ def _estructura_morse_betti_dehn(bloque):
     return comprobaciones
 
 
+def _estructura_lrc(bloque):
+    """Comprueba ``laplaciano_rigidez_cauchy_dualidad`` (v0.22.0).
+
+    Recalcula el Laplaciano ``K = R^T R``, el nucleo de ``R``, los modos
+    internos explicitos, las supresiones de Cauchy-Dehn, el contraste
+    ``K33``, las matrices de Gram y la dualidad polar.  La igualdad del
+    diccionario completo detecta cualquier campo alterado aunque el sello
+    se haya rehecho.
+    """
+    if not isinstance(bloque, dict):
+        return [_comprobacion("lrc_presente", False, None)]
+    comprobaciones = [_comprobacion("lrc_presente", True)]
+    comprobaciones.append(_comprobacion(
+        "lrc_claves",
+        set(bloque) == {"laplaciano", "cauchy_dehn", "k33", "gram",
+                        "dualidad", "leyes", "todas", "limites",
+                        "lectura"},
+        sorted(bloque)))
+
+    from . import laplaciano_rigidez_cauchy_dualidad as lrc
+
+    try:
+        laplaciano = lrc.analisis_laplaciano()
+        cauchy = lrc.cauchy_dehn()
+        k33 = lrc.contraste_k33()
+        gram = lrc.gram_platonico()
+        dualidad = lrc.dualidad_polar()
+    except (KeyError, TypeError, ValueError, IndexError, ZeroDivisionError):
+        laplaciano = cauchy = k33 = gram = dualidad = None
+    comprobaciones.append(_comprobacion(
+        "lrc_laplaciano", laplaciano is not None
+        and bloque.get("laplaciano") == laplaciano))
+    comprobaciones.append(_comprobacion(
+        "lrc_kernel",
+        isinstance(laplaciano, dict)
+        and laplaciano.get("cubo", {}).get("rango_laplaciano")
+        == laplaciano.get("cubo", {}).get("rango_rigidez") == 12
+        and laplaciano.get("dodecaedro", {}).get("rango_laplaciano")
+        == laplaciano.get("dodecaedro", {}).get("rango_rigidez") == 30
+        and laplaciano.get("icosaedro", {}).get("nucleo") == 6
+        and laplaciano.get("cubo", {}).get("nucleo") == 12
+        and laplaciano.get("dodecaedro", {}).get("nucleo") == 30))
+    comprobaciones.append(_comprobacion(
+        "lrc_modos",
+        isinstance(laplaciano, dict)
+        and laplaciano.get("cubo", {}).get("grados_internos") == 6
+        and laplaciano.get("cubo", {}).get("modos_cuenta") == 6
+        and laplaciano.get("dodecaedro", {}).get("grados_internos") == 24
+        and laplaciano.get("dodecaedro", {}).get("modos_cuenta") == 24
+        and laplaciano.get("cubo_refuerzo", {}).get("nucleo") == 6
+        and laplaciano.get("dodecaedro_refuerzo", {})
+        .get("nucleo") == 6))
+    comprobaciones.append(_comprobacion(
+        "lrc_cauchy", cauchy is not None
+        and bloque.get("cauchy_dehn") == cauchy))
+    comprobaciones.append(_comprobacion(
+        "lrc_cauchy_mecanismo",
+        isinstance(cauchy, dict) and len(cauchy) == 5
+        and all(d.get("caida") == 1 and d.get("grados_internos") == 1
+                and len(d.get("mecanismo", [])) > 0
+                for d in cauchy.values())))
+    comprobaciones.append(_comprobacion(
+        "lrc_k33", k33 is not None and bloque.get("k33") == k33
+        and k33.get("generico", {}).get("grados_internos_3d") == 3
+        and k33.get("conica", {}).get("rango_2d") == 8
+        and k33.get("conica", {}).get("grados_internos_3d") == 4))
+    comprobaciones.append(_comprobacion(
+        "lrc_gram", gram is not None and bloque.get("gram") == gram
+        and len(gram) == 5
+        and all(d.get("rango_gram") == 3 for d in gram.values())))
+    comprobaciones.append(_comprobacion(
+        "lrc_dualidad", dualidad is not None
+        and bloque.get("dualidad") == dualidad
+        and len(dualidad) == 5
+        and dualidad.get("cubo", {}).get("vertices_dual") == 6
+        and dualidad.get("icosaedro", {}).get("vertices_dual") == 20))
+
+    leyes = bloque.get("leyes", {})
+    nombres = ("H_UNI_94", "H_UNI_95", "H_UNI_96", "H_UNI_97")
+    comprobaciones.append(_comprobacion(
+        "lrc_leyes", set(leyes) == set(nombres), sorted(leyes)))
+    for nombre in nombres:
+        ley = leyes.get(nombre, {})
+        comprobaciones.append(_comprobacion(
+            "%s: lrc_se_cumple" % nombre,
+            ley.get("se_cumple") is True and ley.get("nombre") == nombre))
+    ley_94 = leyes.get("H_UNI_94", {})
+    ley_95 = leyes.get("H_UNI_95", {})
+    ley_96 = leyes.get("H_UNI_96", {})
+    campos = ("vertices", "aristas", "rango_rigidez", "rango_laplaciano",
+              "trivial", "nucleo", "grados_internos", "isostatico")
+    resumen = {} if not isinstance(laplaciano, dict) else {
+        nombre: {campo: dato.get(campo) for campo in campos}
+        for nombre, dato in laplaciano.items()}
+    comprobaciones.append(_comprobacion(
+        "lrc_leyes_recomputo",
+        ley_94.get("detalle") == resumen
+        and ley_95.get("detalle") == cauchy
+        and ley_95.get("k33") == k33
+        and ley_96.get("gram") == gram
+        and ley_96.get("dualidad") == dualidad))
+    cierre = leyes.get("H_UNI_97", {})
+    comprobaciones.append(_comprobacion(
+        "lrc_cierre",
+        cierre.get("sin_float") is True
+        and cierre.get("sin_rutas_absolutas") is True
+        and cierre.get("leyes_ok") is True
+        and cierre.get("modos_totales") == 30
+        and cierre.get("mecanismos") == 5))
+    comprobaciones.append(_comprobacion(
+        "lrc_limites",
+        isinstance(bloque.get("limites"), dict)
+        and len(bloque.get("limites", {})) == 10,
+        sorted(bloque.get("limites", {}))))
+    comprobaciones.append(_comprobacion(
+        "lrc_lectura",
+        isinstance(bloque.get("lectura"), str)
+        and bool(bloque.get("lectura"))))
+    comprobaciones.append(_comprobacion(
+        "lrc_todas", bloque.get("todas") is True))
+    return comprobaciones
+
+
 def _estructura_rigidez_platonica(bloque):
     """Comprueba ``rigidez_grados_libertad_platonica`` (v0.21.0).
 
@@ -3175,6 +3298,8 @@ def verificar_estructura(recibo):
         recibo.get("morse_betti_determinante_dehn")))
     comprobaciones.extend(_estructura_rigidez_platonica(
         recibo.get("rigidez_grados_libertad_platonica")))
+    comprobaciones.extend(_estructura_lrc(
+        recibo.get("laplaciano_rigidez_cauchy_dualidad")))
 
     return {
         "ok": all(c["se_cumple"] for c in comprobaciones),
@@ -4438,6 +4563,73 @@ def self_test():
                    "H_UNI_93"):
         check(nombre, bloque_rgp["leyes"][nombre]["se_cumple"])
     check("rgp_todas", bloque_rgp["todas"])
+
+    # --- Laplaciano, Cauchy-Dehn y dualidad polar (v0.22.0) ------------
+    from . import laplaciano_rigidez_cauchy_dualidad as lrc
+
+    lap_lrc = lrc.analisis_laplaciano()
+    check("lrc_siete_casos", len(lap_lrc) == 7)
+    check("lrc_cubo_flexible",
+          lap_lrc["cubo"]["nucleo"] == 12
+          and lap_lrc["cubo"]["grados_internos"] == 6
+          and lap_lrc["cubo"]["modos_cuenta"] == 6)
+    check("lrc_dodecaedro_flexible",
+          lap_lrc["dodecaedro"]["nucleo"] == 30
+          and lap_lrc["dodecaedro"]["grados_internos"] == 24)
+    check("lrc_refuerzos_rigidos",
+          lap_lrc["cubo_refuerzo"]["nucleo"] == 6
+          and lap_lrc["dodecaedro_refuerzo"]["nucleo"] == 6)
+    check("lrc_kernel_rigidez",
+          all(d["rango_laplaciano"] == d["rango_rigidez"]
+              and d["trivial"] == 6 and d["trivial_anula"]
+              for d in lap_lrc.values()))
+    check("lrc_modos_dimension",
+          all(len(lap_lrc[nombre]["modos_internos"]) == cuenta
+              and all(len(m) == 3 * lap_lrc[nombre]["vertices"]
+                      and any(x != "0" for x in m)
+                      for m in lap_lrc[nombre]["modos_internos"])
+              for nombre, cuenta in (("cubo", 6), ("dodecaedro", 24))))
+    cauchy_lrc = lrc.cauchy_dehn()
+    check("lrc_cauchy_cinco",
+          len(cauchy_lrc) == 5
+          and all(d["caida"] == 1 and d["grados_internos"] == 1
+                  and d["rango_sin_arista"] == d["rango"] - 1
+                  for d in cauchy_lrc.values()))
+    check("lrc_cauchy_mecanismo",
+          all(d["mecanismo"] and any(x != "0" for x in d["mecanismo"])
+              for d in cauchy_lrc.values()))
+    k33_lrc = lrc.contraste_k33()
+    check("lrc_k33_generico",
+          k33_lrc["generico"]["rango_2d"] == 9
+          and k33_lrc["generico"]["grados_internos_3d"] == 3)
+    check("lrc_k33_conica",
+          k33_lrc["conica"]["rango_2d"] == 8
+          and k33_lrc["conica"]["rango_3d"] == 8
+          and k33_lrc["conica"]["grados_internos_3d"] == 4)
+    check("lrc_k33_planos",
+          k33_lrc["planos_paralelos"]["rango_3d"] == 9
+          and k33_lrc["planos_paralelos"]["grados_internos_3d"] == 3)
+    gram_lrc = lrc.gram_platonico()
+    check("lrc_gram_rango",
+          all(d["rango_gram"] == 3 and d["radio_constante"]
+              for d in gram_lrc.values()))
+    check("lrc_gram_cosenos",
+          gram_lrc["icosaedro"]["cosenos"] ==
+          ["-1", "-1/5*r5", "1", "1/5*r5"]
+          and gram_lrc["dodecaedro"]["radio2"] == "3")
+    dual_lrc = lrc.dualidad_polar()
+    check("lrc_dualidad_recuentos",
+          (dual_lrc["cubo"]["vertices_dual"],
+           dual_lrc["cubo"]["aristas_dual"],
+           dual_lrc["cubo"]["caras_dual"]) == (6, 12, 8)
+          and (dual_lrc["icosaedro"]["vertices_dual"],
+               dual_lrc["icosaedro"]["aristas_dual"],
+               dual_lrc["icosaedro"]["caras_dual"]) == (20, 30, 12))
+    bloque_lrc = lrc.construir_laplaciano_rigidez_cauchy_dualidad()
+    for nombre in ("H_UNI_94", "H_UNI_95", "H_UNI_96", "H_UNI_97"):
+        check(nombre, bloque_lrc["leyes"][nombre]["se_cumple"])
+    check("lrc_limites_diez", len(bloque_lrc["limites"]) == 10)
+    check("lrc_todas", bloque_lrc["todas"])
 
     return {
         "ok": all(c["se_cumple"] for c in comprobaciones),
