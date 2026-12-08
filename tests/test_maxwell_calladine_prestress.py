@@ -39,25 +39,35 @@ LEYES = ("H_UNI_98", "H_UNI_99", "H_UNI_100", "H_UNI_101", "H_UNI_102")
 MAXWELL = {
     "cubo": (8, 12, 6, 0),
     "cubo_refuerzo": (8, 18, 0, 0),
+    "cubo_refuerzo_sin_arista": (8, 17, 1, 0),
     "dodecaedro": (20, 30, 24, 0),
     "dodecaedro_refuerzo": (20, 54, 0, 0),
+    "dodecaedro_refuerzo_sin_arista": (20, 53, 1, 0),
     "icosaedro": (12, 30, 0, 0),
+    "icosaedro_sin_arista": (12, 29, 1, 0),
     "k33_2d": (6, 9, 0, 0),
     "k33_conica": (6, 9, 4, 1),
     "k33_generico": (6, 9, 3, 0),
     "k5": (5, 10, 0, 1),
     "k6": (6, 15, 0, 3),
     "octaedro": (6, 12, 0, 0),
+    "octaedro_sin_arista": (6, 11, 1, 0),
     "tetraedro": (4, 6, 0, 0),
+    "tetraedro_sin_arista": (4, 5, 1, 0),
 }
 FUENTES = {
     "cubo": "v0.22.0",
     "cubo_refuerzo": "v0.22.0",
+    "cubo_refuerzo_sin_arista": "v0.23.0",
     "dodecaedro": "v0.22.0",
     "dodecaedro_refuerzo": "v0.22.0",
+    "dodecaedro_refuerzo_sin_arista": "v0.23.0",
     "icosaedro": "v0.22.0",
+    "icosaedro_sin_arista": "v0.23.0",
     "octaedro": "v0.22.0",
+    "octaedro_sin_arista": "v0.23.0",
     "tetraedro": "v0.22.0",
+    "tetraedro_sin_arista": "v0.23.0",
     "k33_2d": "v0.23.0",
     "k33_conica": "v0.23.0",
     "k33_generico": "v0.23.0",
@@ -151,6 +161,23 @@ class PruebasMaxwell(Base):
                 self.assertEqual(self.bloque["maxwell"][nombre][campo],
                                  recomputado[campo], (nombre, campo))
 
+    def test_casos_suprimidos(self):
+        casos = mcp.casos_suprimidos()
+        self.assertEqual(len(casos), 5)
+        for nombre, caso in casos.items():
+            self.assertEqual(caso["dimension"], 3, nombre)
+            self.assertEqual(len(caso["aristas"]),
+                             3 * len(caso["puntos"]) - 7, nombre)
+            dato = self.bloque["maxwell"][nombre]
+            self.assertEqual(dato["grados_internos"], 1, nombre)
+            self.assertEqual(dato["autotensiones"], 0, nombre)
+            recomputado = mcp._analisis_caso(
+                caso["puntos"], caso["aristas"], caso["dimension"])
+            for campo in ("vertices", "aristas", "rango", "grados_internos",
+                          "autotensiones"):
+                self.assertEqual(dato[campo], recomputado[campo],
+                                 (nombre, campo))
+
     def test_k33_tres_realizaciones(self):
         self.assertEqual(self.bloque["maxwell"]["k33_2d"]["rango"], 9)
         self.assertEqual(mcp.casos_nuevos()["k33_2d"]["dimension"], 2)
@@ -219,6 +246,40 @@ class PruebasTensiones(Base):
                 self.assertTrue(base["equilibrio"], nombre)
                 self.assertTrue(base["omega_no_nula"], nombre)
                 self.assertTrue(base["cota_ok"], nombre)
+
+    def test_incidencia(self):
+        casos = mcp.casos_nuevos()
+        for nombre, dato in self.bloque["tensiones"].items():
+            puntos, aristas, _ = (casos[nombre]["puntos"],
+                                  casos[nombre]["aristas"], 3)
+            incidencia = mcp.matriz_incidencia(len(puntos), aristas)
+            self.assertEqual(len(incidencia), len(aristas), nombre)
+            self.assertEqual(len(incidencia[0]), len(puntos), nombre)
+            for base in dato["base"]:
+                self.assertTrue(base["incidencia_ok"], nombre)
+                omega = [mcp._F5(x) for x in base["omega"]]
+                matriz = mcp.matriz_tensiones(len(puntos), aristas, omega)
+                desde = mcp.tension_desde_incidencia(incidencia, omega)
+                self.assertEqual(mcp._texto_matriz(desde),
+                                 base["matriz"], nombre)
+                self.assertEqual(mcp._texto_matriz(matriz),
+                                 base["matriz"], nombre)
+
+    def test_menores_principales(self):
+        for nombre, dato in self.bloque["tensiones"].items():
+            for base in dato["base"]:
+                self.assertEqual(base["menores_total"],
+                                 2 ** len(base["matriz"]) - 1, nombre)
+                self.assertEqual(base["psd_menores"],
+                                 base["menores_negativos"] == 0, nombre)
+        conica = self.bloque["tensiones"]["k33_conica"]["base"][0]
+        self.assertEqual(conica["menores_total"], 63)
+        self.assertEqual(conica["menores_negativos"], 35)
+        self.assertFalse(conica["psd_menores"])
+        gale = self.bloque["gale"]
+        self.assertEqual((gale["menores_total"], gale["menores_negativos"]),
+                         (31, 0))
+        self.assertTrue(gale["psd_menores"])
 
     def test_cota_afin_no_es_n_menos_cuatro(self):
         conica = self.bloque["tensiones"]["k33_conica"]
@@ -321,6 +382,32 @@ class PruebasPrestress(Base):
         self.assertEqual(conica["autotensiones"], 1)
         self.assertEqual(conica["inercias"], [[2, 1, 3]])
         self.assertTrue(conica["indefinida"])
+        self.assertEqual(conica["menores_negativos"], [35])
+        self.assertEqual(conica["psd_menores"], [False])
+
+    def test_menores_prestress(self):
+        k6 = self.bloque["prestress"]["k6"]
+        self.assertEqual(k6["menores_total"], 63)
+        self.assertEqual(k6["menores_negativos"], 0)
+        self.assertTrue(k6["psd_menores"])
+        menores = mcp.menores_principales(
+            [[mcp._F5(x) for x in fila] for fila in k6["matriz"]])
+        self.assertEqual(len(menores), k6["menores_total"])
+        self.assertTrue(mcp.psd_por_menores(
+            [[mcp._F5(x) for x in fila] for fila in k6["matriz"]]))
+        conica = self.bloque["tensiones"]["k33_conica"]["base"][0]
+        self.assertFalse(mcp.psd_por_menores(
+            [[mcp._F5(x) for x in fila] for fila in conica["matriz"]]))
+
+    def test_contraste_h95(self):
+        contraste = self.bloque["prestress"]["contraste_h95"]
+        self.assertEqual(contraste["planos_paralelos"],
+                         {"rango": 9, "grados_internos": 3,
+                          "autotensiones": 0})
+        self.assertEqual(contraste["conica"],
+                         {"rango": 8, "grados_internos": 4,
+                          "autotensiones": 1})
+        self.assertTrue(contraste["ok"])
 
     def test_contraste(self):
         self.assertTrue(self.bloque["prestress"]["k6"]["semidefinida"])
@@ -355,13 +442,13 @@ class PruebasSintesis(Base):
         self.assertTrue(cierre["sin_float"])
         self.assertTrue(cierre["sin_rutas_absolutas"])
         self.assertTrue(cierre["leyes_ok"])
-        self.assertEqual(cierre["casos"], 12)
+        self.assertEqual(cierre["casos"], 17)
         self.assertEqual(cierre["autotensiones"], 5)
 
     def test_limites(self):
         self.assertEqual(
             self.bloque["limites"],
-            {"casos": 12, "autotensiones": 5,
+            {"casos": 17, "autotensiones": 5,
              "autotensiones_prestress": 2, "casos_indefinidos": 1,
              "leyes": 5, "vertices_max": 20, "aristas_max": 54})
 
@@ -418,10 +505,12 @@ class PruebasRecibo(Base):
         for campo, valor in gale.items():
             self.assertEqual(self.bloque["gale"][campo], valor, campo)
         prestress = autonomo._mcp_prestress()
-        self.assertEqual(set(prestress), {"k6", "conica"})
+        self.assertEqual(set(prestress), {"k6", "conica", "contraste_h95"})
         self.assertEqual(prestress["k6"], self.bloque["prestress"]["k6"])
         self.assertEqual(prestress["conica"],
                          self.bloque["prestress"]["conica"])
+        self.assertEqual(prestress["contraste_h95"],
+                         self.bloque["prestress"]["contraste_h95"])
 
 
 class PruebasMutacion(Base):

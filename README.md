@@ -1588,27 +1588,37 @@ subespacio trivial de dimensión `d(d+1)/2`,
 dof_int − s = d n − d(d+1)/2 − m,      s = m − rang R.
 ```
 
-La tabla de los doce casos es exacta:
+La tabla de los diecisiete casos es exacta:
 
 ```
-caso                  n    m    rango   internos   s
-tetraedro             4    6      6         0        0
-octaedro              6   12     12         0        0
-icosaedro            12   30     30         0        0
-cubo                  8   12     12         6        0
-cubo + 6 diag.        8   18     18         0        0
-dodecaedro           20   30     30        24        0
-dodecaedro + diag.   20   54     54         0        0
-K₃,₃ en 2D            6    9      9         0        0
-K₃,₃ genérico 3D      6    9      9         3        0
-K₃,₃ sobre cónica     6    9      8         4        1
-K₅                    5   10      9         0        1
-K₆                    6   15     12         0        3
+caso                       n    m    rango   internos   s
+tetraedro                  4    6      6         0        0
+octaedro                   6   12     12         0        0
+icosaedro                 12   30     30         0        0
+cubo                       8   12     12         6        0
+cubo + 6 diag.             8   18     18         0        0
+dodecaedro                20   30     30        24        0
+dodecaedro + diag.        20   54     54         0        0
+K₃,₃ en 2D                 6    9      9         0        0
+K₃,₃ genérico 3D           6    9      9         3        0
+K₃,₃ sobre cónica          6    9      8         4        1
+K₅                         5   10      9         0        1
+K₆                         6   15     12         0        3
+tetraedro − arista         4    5      5         1        0
+octaedro − arista          6   11     11         1        0
+icosaedro − arista        12   29     29         1        0
+cubo + diag. − arista      8   17     17         1        0
+dodecaedro + diag. − arista
+                          20   53     53         1        0
 ```
 
 Los siete casos platónicos tienen `s = 0`: su flexibilidad es cinemática pura
-(`6` modos en el cubo, `24` en el dodecaedro). Las autotensiones nacen en las
-realizaciones singulares: la cónica coplanar, `K₅` y `K₆` aportan `1 + 1 + 3`.
+(`6` modos en el cubo, `24` en el dodecaedro). Las cinco realizaciones
+isostáticas de `H_UNI_95` con una arista suprimida (`m = 3|V| − 7`, la misma
+supresión canónica de Cauchy–Dehn) tienen exactamente un grado interno y ninguna
+autotensión: quitar una arista a un isostático produce un mecanismo y no una
+tensión. Las autotensiones nacen en las realizaciones singulares: la cónica
+coplanar, `K₅` y `K₆` aportan `1 + 1 + 3`.
 
 **La matriz de tensiones (`H_UNI_99`).** Para una autotensión `ω` (equilibrio en
 cada vértice) se define
@@ -1624,7 +1634,16 @@ Toda `Ω(ω)` es simétrica y anula los movimientos triviales infinitesimales:
 ```
 
 de donde `rang Ω ≤ n − (dim_aff + 1)`, con `dim_aff` la dimensión afín de los
-puntos. La tabla certifica que la cota es la afín y no siempre `n − 4`:
+puntos. La identidad estructural es
+
+```
+Ω(ω) = Bᵀ diag(ω) B,      B ∈ M_{m×n},  B_{e} = e_i − e_j,
+```
+
+con `B` la matriz de incidencia de aristas y vértices; el certificado compara
+`Bᵀ diag(ω) B` con `Ω(ω)` entrada a entrada en las cinco autotensiones. No es
+`Rᵀ diag(ω) R`: ésa es una matriz `dn × dn` y no coincide con `Ω`, que es `n × n`.
+La tabla certifica que la cota es la afín y no siempre `n − 4`:
 
 ```
 caso          n   dim_aff   cota   rango Ω
@@ -1647,10 +1666,11 @@ genera la autotensión `ω_{ij} = −g_i g_j` y la matriz de tensiones
 Ω = g gᵀ ≥ 0,      rang Ω = 1 = n − d − 1,      inercia (1,0,4).
 ```
 
-La matriz explícita se verifica entrada a entrada y coincide con `g gᵀ`.
-Es un certificado **algebraico** de prestress en el sentido de Connelly: aquí
-solo se certifican las hipótesis de rango, simetría y semidefinición, no una
-conclusión física.
+La matriz explícita se verifica entrada a entrada y coincide con `g gᵀ`. Sus
+`31` menores principales son todos no negativos, de modo que `Ω ⪰ 0` se certifica
+también por menores exactos, sin apelar a la factorización. Es un certificado
+**algebraico** de prestress en el sentido de Connelly: aquí solo se certifican
+las hipótesis de rango, simetría y semidefinición, no una conclusión física.
 
 **Prestress y control negativo (`H_UNI_101`).** En `K₆` (octaedro más sus tres
 diagonales) la tensión uniforme `ω = 2` en las doce aristas del octaedro y
@@ -1661,19 +1681,30 @@ diagonales) la tensión uniforme `ω = 2` en las doce aristas del octaedro y
 rang Ω = 2 = n − 4,      inercia (2,0,4),      espectro {12,12,0,0,0,0},
 ```
 
-luego `Ω ≥ 0`: hay certificado de prestress. El control negativo es la cónica:
-su única autotensión tiene inercia `(2,1,3)`, es **indefinida**, y como el
-espacio es unidimensional ninguna tensión suya es semidefinida. El contraste
-`K₆` semidefinido frente a cónica indefinida es el testigo del bloque.
+luego `Ω ≥ 0`: hay certificado de prestress. Sus `63` menores principales son
+no negativos. El control negativo es la cónica: su única autotensión tiene
+inercia `(2,1,3)`, es **indefinida**, y como el espacio es unidimensional
+ninguna tensión suya es semidefinida; `35` de sus `63` menores principales son
+negativos. El contraste `K₆` semidefinido frente a cónica indefinida es el
+testigo del bloque.
+
+El mismo control se lee en el rango, enlazando con `H_UNI_95`: la realización
+`planos_paralelos` de `K₃,₃` tiene rango `9`, `3` grados internos y `s = 0`,
+mientras que la cónica tiene rango `8`, `4` grados internos y `s = 1`. La
+diferencia de un grado de libertad y una autotensión separa la configuración
+genérica de la coplanar.
 
 **Cierre (`H_UNI_102`).** El bloque `maxwell_calladine_prestress` es aditivo y
-determinista, sin `float`, red, reloj ni rutas absolutas. Contiene `12` casos de
-la cuenta de Maxwell, `5` autotensiones explícitas (una en la cónica, una en
-`K₅` y tres en `K₆`), un certificado de Gale, dos certificados de prestress
-semidefinido y un control negativo; `7` límites y `5` leyes
+determinista, sin `float`, red, reloj ni rutas absolutas. Contiene `17` casos de
+la cuenta de Maxwell (doce del bloque anterior y cinco isostáticos con una
+arista suprimida), `5` autotensiones explícitas (una en la cónica, una en `K₅` y
+tres en `K₆`), un certificado de Gale con menores principales, dos certificados
+de prestress semidefinido frente al control negativo indefinido de la cónica y
+el contraste de rango con `H_UNI_95`; `7` límites y `5` leyes
 `H_UNI_98`–`H_UNI_102`. El verificador autónomo recalcula las cuatro secciones
-con sus propios medios y compara el diccionario completo: cualquier entero,
-fracción o entrada de matriz alterada se detecta aunque el sello se rehaga.
+con sus propios medios —incluida la incidencia `B` y los menores principales— y
+compara el diccionario completo: cualquier entero, fracción o entrada de matriz
+alterada se detecta aunque el sello se rehaga.
 
 ---
 

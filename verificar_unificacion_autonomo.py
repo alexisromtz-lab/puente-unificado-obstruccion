@@ -3758,7 +3758,7 @@ def _mcp_casos():
     octaedro = [(1, 0, 0), (-1, 0, 0), (0, 1, 0),
                 (0, -1, 0), (0, 0, 1), (0, 0, -1)]
     k6 = [(i, j) for i in range(6) for j in range(i + 1, 6)]
-    return {
+    casos = {
         "k33_2d": (_mcp_puntos(6, 2), k33, 2),
         "k33_generico": (_mcp_puntos(6, 3), k33, 3),
         "k33_conica": ([_mcp_punto(p) for p in conica], k33, 3),
@@ -3767,6 +3767,24 @@ def _mcp_casos():
                [(i, j) for i in range(5) for j in range(i + 1, 5)], 3),
         "k6": ([_mcp_punto(p) for p in octaedro], k6, 3),
     }
+    coordenadas = _lrc_coordenadas()
+    aristas = _lrc_aristas()
+    refuerzos = _lrc_refuerzos()
+    suprimidos = [
+        ("tetraedro_sin_arista", coordenadas["tetraedro"],
+         aristas["tetraedro"]),
+        ("octaedro_sin_arista", coordenadas["octaedro"],
+         aristas["octaedro"]),
+        ("icosaedro_sin_arista", coordenadas["icosaedro"],
+         aristas["icosaedro"]),
+        ("cubo_refuerzo_sin_arista", coordenadas["cubo"],
+         refuerzos["cubo_refuerzo"]),
+        ("dodecaedro_refuerzo_sin_arista", coordenadas["dodecaedro"],
+         refuerzos["dodecaedro_refuerzo"]),
+    ]
+    for nombre, puntos, lista in suprimidos:
+        casos[nombre] = (list(puntos), sorted(lista)[1:], 3)
+    return casos
 
 
 def _mcp_rigidez(puntos, aristas, dimension):
@@ -3933,6 +3951,76 @@ def _mcp_texto_vector(vector):
     return [_rpd_texto(x) for x in vector]
 
 
+def _mcp_incidencia(vertices, aristas):
+    matriz = [[_CERO5] * vertices for _ in range(len(aristas))]
+    for e, (i, j) in enumerate(aristas):
+        matriz[e][i] = _UNO5
+        matriz[e][j] = -_UNO5
+    return matriz
+
+
+def _mcp_tension_desde_incidencia(incidencia, omega):
+    n = len(incidencia[0])
+    salida = [[_CERO5] * n for _ in range(n)]
+    for fila, peso in zip(incidencia, omega):
+        if peso == _CERO5:
+            continue
+        for i in range(n):
+            if fila[i] == _CERO5:
+                continue
+            for j in range(n):
+                if fila[j] != _CERO5:
+                    salida[i][j] = (salida[i][j]
+                                    + peso * fila[i] * fila[j])
+    return salida
+
+
+def _mcp_determinante(matriz):
+    a = [list(fila) for fila in matriz]
+    n = len(a)
+    determinante = _UNO5
+    for columna in range(n):
+        pivote = None
+        for i in range(columna, n):
+            if a[i][columna] != _CERO5:
+                pivote = i
+                break
+        if pivote is None:
+            return _CERO5
+        if pivote != columna:
+            a[columna], a[pivote] = a[pivote], a[columna]
+            determinante = -determinante
+        determinante = determinante * a[columna][columna]
+        for i in range(columna + 1, n):
+            if a[i][columna] == _CERO5:
+                continue
+            factor = a[i][columna] / a[columna][columna]
+            for j in range(columna, n):
+                if a[columna][j] != _CERO5:
+                    a[i][j] = a[i][j] - factor * a[columna][j]
+    return determinante
+
+
+def _mcp_combinaciones(universo, tam):
+    universo = list(universo)
+    if tam == 0:
+        yield ()
+        return
+    for i, valor in enumerate(universo):
+        for resto in _mcp_combinaciones(universo[i + 1:], tam - 1):
+            yield (valor,) + resto
+
+
+def _mcp_menores_principales(matriz):
+    n = len(matriz)
+    salida = []
+    for tam in range(1, n + 1):
+        for combinacion in _mcp_combinaciones(range(n), tam):
+            salida.append(_mcp_determinante(
+                [[matriz[i][j] for j in combinacion] for i in combinacion]))
+    return salida
+
+
 def _mcp_analisis():
     laplaciano = _lrc_laplaciano()
     salida = {}
@@ -3991,8 +4079,16 @@ def _mcp_tensiones():
             rango_m = int(_lrc_rango_filas(matriz, n))
             rangos.append(rango_m)
             cota_ok = rango_m <= cota
+            incidencia = _mcp_incidencia(n, aristas)
+            desde_incidencia = _mcp_tension_desde_incidencia(incidencia,
+                                                             omega)
+            incidencia_ok = all(
+                desde_incidencia[i][j] == matriz[i][j]
+                for i in range(n) for j in range(n))
+            menores = _mcp_menores_principales(matriz)
+            negativos = sum(1 for x in menores if x < _CERO5)
             ok = (ok and simetria and anula_unos and anula_puntos
-                  and equilibrio and cota_ok)
+                  and equilibrio and cota_ok and incidencia_ok)
             matrices.append({
                 "omega": _mcp_texto_vector(omega),
                 "omega_no_nula": any(x != _CERO5 for x in omega),
@@ -4003,6 +4099,10 @@ def _mcp_tensiones():
                 "anula_puntos": anula_puntos,
                 "equilibrio": equilibrio,
                 "cota_ok": cota_ok,
+                "incidencia_ok": incidencia_ok,
+                "menores_total": len(menores),
+                "menores_negativos": negativos,
+                "psd_menores": bool(negativos == 0),
             })
         salida[nombre] = {
             "vertices": n,
@@ -4028,6 +4128,8 @@ def _mcp_gale():
     omega = [-g[i] * g[j] for i, j in aristas]
     matriz = _mcp_matriz_tensiones(5, aristas, omega)
     gramo = [[g[i] * g[j] for j in range(5)] for i in range(5)]
+    menores = _mcp_menores_principales(matriz)
+    negativos = sum(1 for x in menores if x < _CERO5)
     return {
         "gale": _mcp_texto_vector(g),
         "suma": _rpd_texto(suma),
@@ -4036,6 +4138,9 @@ def _mcp_gale():
         "matriz": _mcp_texto_matriz(matriz),
         "rango": int(_lrc_rango_filas(matriz, 5)),
         "inercia": list(_mcp_inercia(matriz)),
+        "menores_total": len(menores),
+        "menores_negativos": negativos,
+        "psd_menores": bool(negativos == 0),
         "gale_ok": bool(suma == _CERO5 and all(x == _CERO5 for x in momento)),
         "equilibrio": bool(_mcp_equilibrio(puntos, aristas, omega, 3)),
         "coincide_gramo": bool(all(matriz[i][j] == gramo[i][j]
@@ -4055,10 +4160,37 @@ def _mcp_prestress():
                       for i in range(6) for j in range(6))
     rango = int(_lrc_rango_filas(matriz, 6))
     inercia = _mcp_inercia(matriz)
+    menores_k6 = _mcp_menores_principales(matriz)
+    negativos_k6 = sum(1 for x in menores_k6 if x < _CERO5)
     cpuntos, caristas, _ = _mcp_casos()["k33_conica"]
     base = _mcp_autotensiones(cpuntos, caristas, 3)
     inercias = [list(_mcp_inercia(_mcp_matriz_tensiones(6, caristas, w)))
                 for w in base]
+    negativos_conica = [
+        sum(1 for x in _mcp_menores_principales(
+            _mcp_matriz_tensiones(6, caristas, w)) if x < _CERO5)
+        for w in base]
+    k33 = _lrc_k33()
+    mconica = len(caristas)
+    contraste = {
+        "planos_paralelos": {
+            "rango": k33["planos_paralelos"]["rango_3d"],
+            "grados_internos": k33["planos_paralelos"]
+            ["grados_internos_3d"],
+            "autotensiones": mconica
+            - k33["planos_paralelos"]["rango_3d"],
+        },
+        "conica": {
+            "rango": k33["conica"]["rango_3d"],
+            "grados_internos": k33["conica"]["grados_internos_3d"],
+            "autotensiones": k33["conica"]["autostress_3d"],
+        },
+    }
+    contraste["ok"] = bool(
+        contraste["planos_paralelos"]
+        == {"rango": 9, "grados_internos": 3, "autotensiones": 0}
+        and contraste["conica"]
+        == {"rango": 8, "grados_internos": 4, "autotensiones": 1})
     return {
         "k6": {
             "omega": _mcp_texto_vector(omega),
@@ -4071,12 +4203,18 @@ def _mcp_prestress():
             "semidefinida": bool(_mcp_semidefinida(matriz)),
             "espectro": "{12,12,0,0,0,0}",
             "cota_ok": bool(rango <= 2),
+            "menores_total": len(menores_k6),
+            "menores_negativos": negativos_k6,
+            "psd_menores": bool(negativos_k6 == 0),
         },
         "conica": {
             "autotensiones": len(base),
             "inercias": inercias,
             "indefinida": bool(inercias and all(i[1] > 0 for i in inercias)),
+            "menores_negativos": negativos_conica,
+            "psd_menores": [n == 0 for n in negativos_conica],
         },
+        "contraste_h95": contraste,
     }
 
 def verificar(recibo):
@@ -6302,7 +6440,7 @@ def verificar(recibo):
     mcp_maxwell_auto = _mcp_analisis()
     check("mcp_maxwell", mcp_maxwell == mcp_maxwell_auto,
           sorted(mcp_maxwell))
-    check("mcp_doce_casos", len(mcp_maxwell) == 12, len(mcp_maxwell))
+    check("mcp_diecisiete_casos", len(mcp_maxwell) == 17, len(mcp_maxwell))
     mcp_dimensiones = {"k33_2d": 2}
     check("mcp_maxwell_identidad", all(
         d.get("grados_internos", 0) - d.get("autotensiones", 0)
@@ -6317,10 +6455,25 @@ def verificar(recibo):
           and mcp_maxwell.get("k33_conica", {}).get("autotensiones") == 1
           and mcp_maxwell.get("k5", {}).get("autotensiones") == 1
           and mcp_maxwell.get("k6", {}).get("autotensiones") == 3)
+    check("mcp_suprimidos", all(
+        mcp_maxwell.get(nombre, {}).get("grados_internos") == 1
+        and mcp_maxwell.get(nombre, {}).get("autotensiones") == 0
+        and mcp_maxwell.get(nombre, {}).get("aristas")
+        == 3 * mcp_maxwell.get(nombre, {}).get("vertices", 0) - 7
+        for nombre in ("tetraedro_sin_arista", "octaedro_sin_arista",
+                       "icosaedro_sin_arista",
+                       "cubo_refuerzo_sin_arista",
+                       "dodecaedro_refuerzo_sin_arista")))
     mcp_tensiones = mcp.get("tensiones", {})
     mcp_tensiones_auto = _mcp_tensiones()
     check("mcp_tensiones", mcp_tensiones == mcp_tensiones_auto,
           sorted(mcp_tensiones))
+    check("mcp_incidencia", all(
+        base.get("incidencia_ok") is True
+        and base.get("menores_total", 0) > 0
+        and base.get("psd_menores") == (base.get("menores_negativos") == 0)
+        for dato in mcp_tensiones.values()
+        for base in dato.get("base", [])))
     check("mcp_cota_afin",
           mcp_tensiones.get("k33_conica", {}).get("cota_rango") == 3
           and mcp_tensiones.get("k33_conica", {}).get("rangos") == [3]
@@ -6337,21 +6490,39 @@ def verificar(recibo):
           mcp_gale.get("gale") == ["2", "-1", "-1", "-1", "1"]
           and mcp_gale.get("rango") == 1
           and mcp_gale.get("inercia") == [1, 0, 4]
+          and mcp_gale.get("menores_total") == 31
+          and mcp_gale.get("menores_negativos") == 0
+          and mcp_gale.get("psd_menores") is True
           and mcp_gale.get("semidefinida") is True)
     mcp_prestress = mcp.get("prestress", {})
     mcp_prestress_auto = _mcp_prestress()
     check("mcp_prestress",
           mcp_prestress.get("k6") == mcp_prestress_auto["k6"]
           and mcp_prestress.get("conica")
-          == mcp_prestress_auto["conica"])
+          == mcp_prestress_auto["conica"]
+          and mcp_prestress.get("contraste_h95")
+          == mcp_prestress_auto["contraste_h95"])
     check("mcp_prestress_k6",
           mcp_prestress.get("k6", {}).get("traza") == "24"
           and mcp_prestress.get("k6", {}).get("rango") == 2
           and mcp_prestress.get("k6", {}).get("inercia") == [2, 0, 4]
+          and mcp_prestress.get("k6", {}).get("menores_total") == 63
+          and mcp_prestress.get("k6", {}).get("menores_negativos") == 0
+          and mcp_prestress.get("k6", {}).get("psd_menores") is True
           and mcp_prestress.get("k6", {}).get("semidefinida") is True)
     check("mcp_conica_indefinida",
           mcp_prestress.get("conica", {}).get("inercias") == [[2, 1, 3]]
-          and mcp_prestress.get("conica", {}).get("indefinida") is True)
+          and mcp_prestress.get("conica", {}).get("indefinida") is True
+          and mcp_prestress.get("conica", {}).get("menores_negativos")
+          == [35]
+          and mcp_prestress.get("conica", {}).get("psd_menores") == [False])
+    check("mcp_contraste_h95",
+          mcp_prestress.get("contraste_h95") == {
+              "planos_paralelos": {"rango": 9, "grados_internos": 3,
+                                   "autotensiones": 0},
+              "conica": {"rango": 8, "grados_internos": 4,
+                         "autotensiones": 1},
+              "ok": True})
     mcp_leyes = mcp.get("leyes", {})
     mcp_nombres = ("H_UNI_98", "H_UNI_99", "H_UNI_100", "H_UNI_101",
                    "H_UNI_102")
@@ -6374,7 +6545,7 @@ def verificar(recibo):
           cierre_mcp.get("sin_float") is True
           and cierre_mcp.get("sin_rutas_absolutas") is True
           and cierre_mcp.get("leyes_ok") is True
-          and cierre_mcp.get("casos") == 12
+          and cierre_mcp.get("casos") == 17
           and cierre_mcp.get("autotensiones") == 5)
     check("mcp_limites", isinstance(mcp.get("limites"), dict)
           and len(mcp.get("limites", {})) == 7)

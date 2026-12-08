@@ -3278,30 +3278,39 @@ y restando ambas expresiones se obtiene la **identidad de Maxwell–Calladine**
 dof_int − s = d n − d(d+1)/2 − m.
 ```
 
-Los doce casos la cumplen exactamente:
+Los diecisiete casos la cumplen exactamente:
 
 ```
-caso                  n    m    rango   internos   s
-tetraedro             4    6      6         0        0
-octaedro              6   12     12         0        0
-icosaedro            12   30     30         0        0
-cubo                  8   12     12         6        0
-cubo + 6 diag.        8   18     18         0        0
-dodecaedro           20   30     30        24        0
-dodecaedro + diag.   20   54     54         0        0
-K₃,₃ en 2D            6    9      9         0        0
-K₃,₃ genérico 3D      6    9      9         3        0
-K₃,₃ sobre cónica     6    9      8         4        1
-K₅                    5   10      9         0        1
-K₆                    6   15     12         0        3
+caso                       n    m    rango   internos   s
+tetraedro                  4    6      6         0        0
+octaedro                   6   12     12         0        0
+icosaedro                 12   30     30         0        0
+cubo                       8   12     12         6        0
+cubo + 6 diag.             8   18     18         0        0
+dodecaedro                20   30     30        24        0
+dodecaedro + diag.        20   54     54         0        0
+K₃,₃ en 2D                 6    9      9         0        0
+K₃,₃ genérico 3D           6    9      9         3        0
+K₃,₃ sobre cónica          6    9      8         4        1
+K₅                         5   10      9         0        1
+K₆                         6   15     12         0        3
+tetraedro − arista         4    5      5         1        0
+octaedro − arista          6   11     11         1        0
+icosaedro − arista        12   29     29         1        0
+cubo + diag. − arista      8   17     17         1        0
+dodecaedro + diag. − arista
+                          20   53     53         1        0
 ```
 
 Los siete casos platónicos tienen `s = 0`: su flexibilidad es cinemática pura
-(`6` modos internos en el cubo, `24` en el dodecaedro). Las autotensiones
-aparecen solo en las realizaciones singulares. El caso `K₃,₃` sobre la cónica
-`(t, t², 0)`, `t = 0,…,5`, es el testigo decisivo: es coplanar (`dim_aff = 2`),
-tiene `dof_int = 4` y una autotensión, y muestra que la dimensión afín, no el
-número de vértices, gobierna las cotas siguientes.
+(`6` modos internos en el cubo, `24` en el dodecaedro). Las cinco realizaciones
+isostáticas de `H_UNI_95` con una arista suprimida (`m = 3|V| − 7`) tienen un
+grado interno y ninguna autotensión: quitar la arista canónica de un isostático
+introduce un mecanismo sin crear tensión. Las autotensiones aparecen solo en las
+realizaciones singulares. El caso `K₃,₃` sobre la cónica `(t, t², 0)`, `t =
+0,…,5`, es el testigo decisivo: es coplanar (`dim_aff = 2`), tiene `dof_int = 4`
+y una autotensión, y muestra que la dimensión afín, no el número de vértices,
+gobierna las cotas siguientes.
 
 ### 28.2 La matriz de tensiones y la cota afín (`H_UNI_99`)
 
@@ -3331,6 +3340,17 @@ Su matriz de tensiones es la matriz simétrica `n×n`
 
 que es exactamente la coordenada `k` del equilibrio en el vértice `i`; es nula
 por ser `ω` autotensión. ∎
+
+La forma bilineal de la incidencia da la identidad estructural
+
+```
+Ω(ω) = Bᵀ diag(ω) B,      B ∈ M_{m×n},      B_e = e_i − e_j,
+```
+
+donde `B` es la matriz de incidencia aristas–vértices. El certificado compara
+`Bᵀ diag(ω) B` con `Ω(ω)` entrada a entrada en las cinco autotensiones. La
+identidad no es `Rᵀ diag(ω) R`: esa matriz es `dn × dn`, mientras que `Ω` es
+`n × n`; ambas viven en espacios distintos y no deben confundirse.
 
 Como `1, p_1, …, p_d` son linealmente independientes cuando `dim_aff = d`, el
 rango de `Ω` está acotado por
@@ -3374,9 +3394,11 @@ producto externo
 Ω = g gᵀ ≥ 0,      rang Ω = 1 = n − d − 1,      inercia (1,0,4),
 ```
 
-y sus entradas explícitas se comprueban una a una. Es un certificado
-**algebraico** de prestress: se certifican simetría, equilibrio, rango y
-semidefinición, no una conclusión física sobre estabilidad.
+y sus entradas explícitas se comprueban una a una. Sus `31` menores principales
+son no negativos, luego `Ω ⪰ 0` se certifica también sin apelar a la
+factorización. Es un certificado **algebraico** de prestress: se certifican
+simetría, equilibrio, rango y semidefinición por menores, no una conclusión
+física sobre estabilidad.
 
 ### 28.4 Prestress en `K₆` y control negativo (`H_UNI_101`)
 
@@ -3401,23 +3423,32 @@ De ahí se verifica exactamente
 inercia (2,0,4),      espectro {12,12,0,0,0,0},
 ```
 
-luego `Ω ≥ 0`: hay certificado de prestress. El control negativo es la cónica.
-Su única autotensión tiene inercia `(2,1,3)`: es indefinida, y como el espacio de
-autotensiones es unidimensional, **ninguna** tensión de ese espacio es
-semidefinida. El contraste `K₆` semidefinido frente a cónica indefinida es el
-testigo cuantitativo del bloque.
+luego `Ω ≥ 0`: hay certificado de prestress. Sus `63` menores principales son
+no negativos. El control negativo es la cónica. Su única autotensión tiene
+inercia `(2,1,3)`: es indefinida, y como el espacio de autotensiones es
+unidimensional, **ninguna** tensión de ese espacio es semidefinida; `35` de sus
+`63` menores principales son negativos. El contraste `K₆` semidefinido frente a
+cónica indefinida es el testigo cuantitativo del bloque.
+
+El mismo contraste se lee en el rango, enlazando con la configuración
+`planos_paralelos` de `H_UNI_95`: rango `9`, `3` grados internos y `s = 0` frente
+a la cónica, rango `8`, `4` grados internos y `s = 1`. La diferencia de un grado
+de libertad y una autotensión separa la realización genérica de la coplanar.
 
 ### 28.5 Cierre (`H_UNI_102`)
 
 El bloque `maxwell_calladine_prestress` es aditivo y determinista, sin `float`,
-red, reloj ni rutas absolutas. Contiene `12` casos de la cuenta de Maxwell, `5`
+red, reloj ni rutas absolutas. Contiene `17` casos de la cuenta de Maxwell (doce
+del bloque anterior y cinco isostáticos con una arista suprimida), `5`
 autotensiones explícitas (una en la cónica, una en `K₅` y tres en `K₆`), un
-certificado de Gale, dos certificados de prestress semidefinido y un control
-negativo, con `7` límites y `5` leyes `H_UNI_98`–`H_UNI_102`. El verificador
-autónomo recalcula las cuatro secciones con sus propios medios y compara el
-diccionario completo: cualquier entero, fracción o entrada de matriz alterada se
-detecta aunque el sello se rehaga. La compatibilidad con `v0.1.0`–`v0.22.0` se
-comprueba sección por sección contra el commit de `v0.22.0`.
+certificado de Gale con menores principales, dos certificados de prestress
+semidefinido y un control negativo, el contraste de rango con `H_UNI_95`, `7`
+límites y `5` leyes `H_UNI_98`–`H_UNI_102`. El verificador autónomo recalcula las
+cuatro secciones con sus propios medios —incluidas la incidencia `B` y los
+menores principales— y compara el diccionario completo: cualquier entero,
+fracción o entrada de matriz alterada se detecta aunque el sello se rehaga. La
+compatibilidad con `v0.1.0`–`v0.22.0` se comprueba sección por sección contra el
+commit de `v0.22.0`.
 
 ---
 

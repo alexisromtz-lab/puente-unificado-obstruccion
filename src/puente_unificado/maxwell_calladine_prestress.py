@@ -5,19 +5,29 @@ unificado.  El bloque anterior midio el rango de ``R(p)``; este cierra su
 **lado dual** sin un solo ``float``:
 
 * la identidad de Maxwell-Calladine ``dof_int - s = d n - d(d+1)/2 - m``
-  para los siete casos platonicos de ``H_UNI_94`` y para cinco
-  realizaciones nuevas: ``K33`` en 2D, ``K33`` generico en 3D, ``K33``
-  sobre una conica plana, ``K5`` y ``K6`` (``H_UNI_98``);
+  en diecisiete realizaciones: los siete casos platonicos de ``H_UNI_94``,
+  cinco realizaciones nuevas (``K33`` en 2D, ``K33`` generico en 3D,
+  ``K33`` sobre una conica plana, ``K5`` y ``K6``) y las cinco
+  realizaciones isostaticas de ``H_UNI_95`` con una arista suprimida
+  (``m = 3|V| - 7``, un grado interno y ninguna autotension)
+  (``H_UNI_98``);
 * la matriz de tensiones ``Omega(omega)`` de cada autotension, con
   ``Omega = Omega^T``, ``Omega 1 = 0``, ``Omega p_k = 0`` y la cota de
-  rango afin ``rango Omega <= n - (dim_aff + 1)`` (``H_UNI_99``);
+  rango afin ``rango Omega <= n - (dim_aff + 1)`` (``H_UNI_99``); la
+  identidad estructural es ``Omega = B^T diag(omega) B`` con ``B`` la
+  matriz de incidencia ``m x n``, no ``R^T diag(omega) R``, que es un
+  objeto ``dn x dn``;
 * la dualidad de Gale en ``n = d + 2``: el vector ``g`` de ``K5`` con
   ``sum g_i = 0`` y ``sum g_i p_i = 0`` produce ``omega_ij = -g_i g_j``
   y ``Omega = g g^T >= 0`` de rango ``1 = n - d - 1`` (``H_UNI_100``);
 * el certificado de prestress de ``K6``: la tension uniforme da
-  ``Omega^2 = 12 Omega``, ``tr Omega = 24``, rango ``2 = n - 4`` y
-  ``Omega >= 0``; el control negativo de la conica da inercia
-  ``(2, 1, 3)``, sin tension semidefinida posible (``H_UNI_101``);
+  ``Omega^2 = 12 Omega``, ``tr Omega = 24``, rango ``2 = n - 4``, cero
+  menores principales negativos y ``Omega >= 0``; el control negativo de
+  la conica da inercia ``(2, 1, 3)`` y ``35`` menores negativos, sin
+  tension semidefinida posible; el contraste dimensional con
+  ``H_UNI_95`` (``planos_paralelos`` rango ``9`` y ``s = 0`` frente a la
+  conica rango ``8`` y ``s = 1``) se certifica en el mismo bloque
+  (``H_UNI_101``);
 * el cierre aditivo con los limites y el recuento de autotensiones
   (``H_UNI_102``).
 
@@ -33,6 +43,7 @@ from .laplaciano_rigidez_cauchy_dualidad import (
     _rango5,
     _texto5,
     aristas_solidos,
+    contraste_k33,
     coordenadas_solidos,
     nucleo5,
     refuerzos_solidos,
@@ -87,6 +98,38 @@ def casos_nuevos():
             "aristas": k6,
             "dimension": 3,
         },
+    }
+
+
+def casos_suprimidos():
+    """Las cinco realizaciones isostaticas con una arista suprimida.
+
+    Son los cinco casos de ``H_UNI_95`` (``m = 3 |V| - 6``) sin su primera
+    arista en el orden canonico que fija ``cauchy_dehn``: quedan
+    ``m = 3 |V| - 7``, un grado interno y ninguna autotension.
+    """
+    coordenadas = coordenadas_solidos()
+    aristas = aristas_solidos()
+    refuerzos = refuerzos_solidos()
+    casos = [
+        ("tetraedro_sin_arista", coordenadas["tetraedro"],
+         aristas["tetraedro"]),
+        ("octaedro_sin_arista", coordenadas["octaedro"],
+         aristas["octaedro"]),
+        ("icosaedro_sin_arista", coordenadas["icosaedro"],
+         aristas["icosaedro"]),
+        ("cubo_refuerzo_sin_arista", coordenadas["cubo"],
+         refuerzos["cubo_refuerzo"]),
+        ("dodecaedro_refuerzo_sin_arista", coordenadas["dodecaedro"],
+         refuerzos["dodecaedro_refuerzo"]),
+    ]
+    return {
+        nombre: {
+            "puntos": list(puntos),
+            "aristas": sorted(lista)[1:],
+            "dimension": 3,
+        }
+        for nombre, puntos, lista in casos
     }
 
 
@@ -298,6 +341,93 @@ def _texto_vector(vector):
 
 
 # ---------------------------------------------------------------------------
+# Incidencia, tension desde B y menores principales exactos
+# ---------------------------------------------------------------------------
+
+def matriz_incidencia(vertices, aristas):
+    """``B`` de ``m x n`` con ``B[e][i] = 1`` y ``B[e][j] = -1``."""
+    matriz = [[_CERO] * vertices for _ in range(len(aristas))]
+    for e, (i, j) in enumerate(aristas):
+        matriz[e][i] = _UNO
+        matriz[e][j] = -_UNO
+    return matriz
+
+
+def tension_desde_incidencia(incidencia, omega):
+    """``B^T diag(omega) B``: la forma bilineal de la incidencia."""
+    n = len(incidencia[0])
+    salida = [[_CERO] * n for _ in range(n)]
+    for fila, peso in zip(incidencia, omega):
+        if peso == _CERO:
+            continue
+        for i in range(n):
+            if fila[i] == _CERO:
+                continue
+            for j in range(n):
+                if fila[j] != _CERO:
+                    salida[i][j] = salida[i][j] + peso * fila[i] * fila[j]
+    return salida
+
+
+def _determinante(matriz):
+    """Determinante exacto por eliminacion de Gauss con pivoteo."""
+    a = [[x if isinstance(x, _F5) else _F5(x) for x in fila]
+         for fila in matriz]
+    n = len(a)
+    determinante = _UNO
+    for columna in range(n):
+        pivote = None
+        for i in range(columna, n):
+            if a[i][columna] != _CERO:
+                pivote = i
+                break
+        if pivote is None:
+            return _CERO
+        if pivote != columna:
+            a[columna], a[pivote] = a[pivote], a[columna]
+            determinante = -determinante
+        determinante = determinante * a[columna][columna]
+        for i in range(columna + 1, n):
+            if a[i][columna] == _CERO:
+                continue
+            factor = a[i][columna] / a[columna][columna]
+            for j in range(columna, n):
+                if a[columna][j] != _CERO:
+                    a[i][j] = a[i][j] - factor * a[columna][j]
+    return determinante
+
+
+def _combinaciones(universo, tam):
+    universo = list(universo)
+    if tam == 0:
+        yield ()
+        return
+    for i, valor in enumerate(universo):
+        for resto in _combinaciones(universo[i + 1:], tam - 1):
+            yield (valor,) + resto
+
+
+def menores_principales(matriz):
+    """Determinantes de todos los menores principales no vacios.
+
+    El orden es canonico (tamanos crecientes y combinaciones
+    lexicograficas), de modo que la lista es determinista.
+    """
+    n = len(matriz)
+    salida = []
+    for tam in range(1, n + 1):
+        for combinacion in _combinaciones(range(n), tam):
+            salida.append(_determinante(
+                [[matriz[i][j] for j in combinacion] for i in combinacion]))
+    return salida
+
+
+def psd_por_menores(matriz):
+    """``A >= 0`` exacto: todos los menores principales son no negativos."""
+    return all(x >= _CERO for x in menores_principales(matriz))
+
+
+# ---------------------------------------------------------------------------
 # H_UNI_98: identidad de Maxwell-Calladine
 # ---------------------------------------------------------------------------
 
@@ -333,7 +463,7 @@ def _analisis_caso(puntos, aristas, dimension):
 
 
 def analisis_maxwell(laplaciano):
-    """Identidad de Maxwell-Calladine en los doce casos certificados."""
+    """Identidad de Maxwell-Calladine en los diecisiete casos certificados."""
     tabla = {}
     for nombre in sorted(laplaciano):
         dato = laplaciano[nombre]
@@ -361,6 +491,11 @@ def analisis_maxwell(laplaciano):
                               caso["dimension"])
         dato["fuente"] = "v0.23.0"
         tabla[nombre] = dato
+    for nombre, caso in sorted(casos_suprimidos().items()):
+        dato = _analisis_caso(caso["puntos"], caso["aristas"],
+                              caso["dimension"])
+        dato["fuente"] = "v0.23.0"
+        tabla[nombre] = dato
     return tabla
 
 
@@ -370,16 +505,21 @@ def ley_maxwell(laplaciano):
     esperados = {
         "cubo": (8, 12, 6, 0),
         "cubo_refuerzo": (8, 18, 0, 0),
+        "cubo_refuerzo_sin_arista": (8, 17, 1, 0),
         "dodecaedro": (20, 30, 24, 0),
         "dodecaedro_refuerzo": (20, 54, 0, 0),
+        "dodecaedro_refuerzo_sin_arista": (20, 53, 1, 0),
         "icosaedro": (12, 30, 0, 0),
+        "icosaedro_sin_arista": (12, 29, 1, 0),
         "k33_2d": (6, 9, 0, 0),
         "k33_generico": (6, 9, 3, 0),
         "k33_conica": (6, 9, 4, 1),
         "k5": (5, 10, 0, 1),
         "k6": (6, 15, 0, 3),
         "octaedro": (6, 12, 0, 0),
+        "octaedro_sin_arista": (6, 11, 1, 0),
         "tetraedro": (4, 6, 0, 0),
+        "tetraedro_sin_arista": (4, 5, 1, 0),
     }
     detalle = {}
     for nombre in sorted(tabla):
@@ -400,7 +540,7 @@ def ley_maxwell(laplaciano):
         "autotensiones_totales": sum(d["autotensiones"]
                                      for d in tabla.values()),
         "se_cumple": bool(
-            len(tabla) == 12
+            len(tabla) == 17
             and all(d["maxwell"] and d["trivial_anula"]
                     and d["trivial_independiente"] for d in tabla.values())
             and all(tabla[n]["vertices"] == e[0]
@@ -415,7 +555,9 @@ def ley_maxwell(laplaciano):
             "pura: cubo 6 y dodecaedro 24), K33 es isostatico en 2D, K33 "
             "generico en 3D tiene 3 grados internos y s = 0, K33 sobre la "
             "conica tiene 4 grados internos y s = 1, K5 tiene s = 1 y K6 "
-            "tiene s = 3."
+            "tiene s = 3; las cinco realizaciones isostaticas de H_UNI_95 "
+            "con una arista suprimida (m = 3|V| - 7) tienen exactamente un "
+            "grado interno y ninguna autotension."
         ),
     }
 
@@ -431,6 +573,7 @@ def _analisis_tensiones(nombre, puntos, aristas):
     base = autotensiones(puntos, aristas, 3)
     afin = dimension_afin(puntos)
     cota = n - (afin + 1)
+    incidencia = matriz_incidencia(n, aristas)
     matrices = []
     ok = True
     rangos = []
@@ -452,7 +595,13 @@ def _analisis_tensiones(nombre, puntos, aristas):
         rango = int(_rango5(matriz, n))
         rangos.append(rango)
         equilibrio = equilibrio_autotension(puntos, aristas, omega, 3)
-        ok = ok and simetria and anula_unos and anula_puntos and equilibrio
+        desde_incidencia = tension_desde_incidencia(incidencia, omega)
+        incidencia_ok = all(desde_incidencia[i][j] == matriz[i][j]
+                            for i in range(n) for j in range(n))
+        menores = menores_principales(matriz)
+        negativos = sum(1 for x in menores if x < _CERO)
+        ok = (ok and simetria and anula_unos and anula_puntos
+              and equilibrio and incidencia_ok)
         matrices.append({
             "omega": _texto_vector(omega),
             "omega_no_nula": bool(any(x != _CERO for x in omega)),
@@ -463,6 +612,10 @@ def _analisis_tensiones(nombre, puntos, aristas):
             "anula_puntos": bool(anula_puntos),
             "equilibrio": bool(equilibrio),
             "cota_ok": bool(rango <= cota),
+            "incidencia_ok": bool(incidencia_ok),
+            "menores_total": len(menores),
+            "menores_negativos": negativos,
+            "psd_menores": bool(negativos == 0),
         })
     return {
         "vertices": n,
@@ -496,10 +649,13 @@ def ley_matriz_tensiones():
         "enunciado": (
             "Para cada autotension omega de K33 sobre la conica, K5 y K6, "
             "Omega(omega) es simetrica, anula el vector de unos y cada "
-            "coordenada afin, Omega 1 = Omega p_k = 0, y su rango respeta "
-            "la cota afin rango Omega <= n - (dim_aff + 1): rango 3 = 6-3 "
-            "en la conica coplanar, rango 1 = 5-4 en K5 y rango 2 = 6-4 en "
-            "K6; la cota n-4 seria falsa para la conica."
+            "coordenada afin, Omega 1 = Omega p_k = 0, coincide entrada a "
+            "entrada con B^T diag(omega) B (B la incidencia m x n) y su "
+            "rango respeta la cota afin rango Omega <= n - (dim_aff + 1): "
+            "rango 3 = 6-3 en la conica coplanar, rango 1 = 5-4 en K5 y "
+            "rango 2 = 6-4 en K6; la cota n-4 seria falsa para la conica. "
+            "R^T diag(omega) R es otra matriz, de tamano dn x dn, y no "
+            "coincide con Omega."
         ),
     }
 
@@ -528,6 +684,8 @@ def ley_gale():
                    for i in range(5) for j in range(5))
     rango = int(_rango5(matriz, 5))
     iner = inercia(matriz)
+    menores = menores_principales(matriz)
+    negativos = sum(1 for x in menores if x < _CERO)
     return {
         "nombre": "H_UNI_100",
         "gale": _texto_vector(g),
@@ -537,12 +695,16 @@ def ley_gale():
         "matriz": _texto_matriz(matriz),
         "rango": rango,
         "inercia": list(iner),
+        "menores_total": len(menores),
+        "menores_negativos": negativos,
+        "psd_menores": bool(negativos == 0),
         "gale_ok": bool(gale_ok),
         "equilibrio": bool(equilibrio),
         "coincide_gramo": bool(coincide),
         "semidefinida": bool(es_semidefinida_positiva(matriz)),
         "se_cumple": bool(gale_ok and equilibrio and coincide
-                          and rango == 1 and iner == (1, 0, 4)),
+                          and rango == 1 and iner == (1, 0, 4)
+                          and negativos == 0),
         "enunciado": (
             "En K5, n = d + 2 = 5, el vector de Gale g = (2,-1,-1,-1,1) "
             "cumple sum g_i = 0 y sum g_i p_i = 0; la autotension unica es "
@@ -580,12 +742,38 @@ def ley_prestress():
     traza = _traza(matriz)
     rango = int(_rango5(matriz, 6))
     iner = inercia(matriz)
+    menores_k6 = menores_principales(matriz)
+    negativos_k6 = sum(1 for x in menores_k6 if x < _CERO)
     conica = casos_nuevos()["k33_conica"]
     base_conica = autotensiones(conica["puntos"], conica["aristas"], 3)
     indefinidas = []
+    negativos_conica = []
     for w in base_conica:
         m = matriz_tensiones(6, conica["aristas"], w)
         indefinidas.append(list(inercia(m)))
+        negativos_conica.append(
+            sum(1 for x in menores_principales(m) if x < _CERO))
+    k33 = contraste_k33()
+    mconica = len(conica["aristas"])
+    contraste = {
+        "planos_paralelos": {
+            "rango": k33["planos_paralelos"]["rango_3d"],
+            "grados_internos": k33["planos_paralelos"]
+            ["grados_internos_3d"],
+            "autotensiones": mconica
+            - k33["planos_paralelos"]["rango_3d"],
+        },
+        "conica": {
+            "rango": k33["conica"]["rango_3d"],
+            "grados_internos": k33["conica"]["grados_internos_3d"],
+            "autotensiones": k33["conica"]["autostress_3d"],
+        },
+    }
+    contraste["ok"] = bool(
+        contraste["planos_paralelos"]
+        == {"rango": 9, "grados_internos": 3, "autotensiones": 0}
+        and contraste["conica"]
+        == {"rango": 8, "grados_internos": 4, "autotensiones": 1})
     return {
         "nombre": "H_UNI_101",
         "k6": {
@@ -599,28 +787,40 @@ def ley_prestress():
             "semidefinida": bool(es_semidefinida_positiva(matriz)),
             "espectro": "{12,12,0,0,0,0}",
             "cota_ok": bool(rango <= 2),
+            "menores_total": len(menores_k6),
+            "menores_negativos": negativos_k6,
+            "psd_menores": bool(negativos_k6 == 0),
         },
         "conica": {
             "autotensiones": len(base_conica),
             "inercias": indefinidas,
             "indefinida": bool(indefinidas
                                and all(i[1] > 0 for i in indefinidas)),
+            "menores_negativos": negativos_conica,
+            "psd_menores": [n == 0 for n in negativos_conica],
         },
+        "contraste_h95": contraste,
         "se_cumple": bool(
             equilibrio and annihilator and traza == _F5(24)
             and rango == 2 and iner == (2, 0, 4)
+            and negativos_k6 == 0
             and len(base_conica) == 1
-            and all(i[0] > 0 and i[1] > 0 for i in indefinidas)),
+            and all(i[0] > 0 and i[1] > 0 for i in indefinidas)
+            and all(n > 0 for n in negativos_conica)
+            and contraste["ok"]),
         "enunciado": (
             "En K6 (octaedro con sus tres diagonales) la tension uniforme "
             "omega = 2 en las doce aristas del octaedro y -4 en las tres "
             "diagonales es una autotension; su matriz de tensiones cumple "
             "Omega^2 = 12 Omega, traza 24, rango 2 = n-4 e inercia (2,0,4), "
-            "luego Omega >= 0 con espectro {12,12,0,0,0,0} y certifica "
-            "prestress.  En la conica, la unica autotension tiene inercia "
-            "(2,1,3): es indefinida y ninguna tension de su espacio "
-            "unidimensional es semidefinida, de modo que alli no hay "
-            "certificado de prestress."
+            "cero menores principales negativos, luego Omega >= 0 con "
+            "espectro {12,12,0,0,0,0} y certifica prestress.  En la conica, "
+            "la unica autotension tiene inercia (2,1,3) y 35 menores "
+            "principales negativos: es indefinida y ninguna tension de su "
+            "espacio unidimensional es semidefinida, de modo que alli no "
+            "hay certificado de prestress.  El contraste dimensional con "
+            "H_UNI_95 separa planos_paralelos (rango 9, 3 grados internos, "
+            "s = 0) de la conica (rango 8, 4 grados internos, s = 1)."
         ),
     }
 
@@ -650,11 +850,13 @@ def ley_cierre(leyes, tensiones):
         "enunciado": (
             "El bloque maxwell_calladine_prestress es aditivo y "
             "determinista, sin float, red, reloj ni rutas absolutas; las "
-            "cuatro leyes H_UNI_98-H_UNI_101 se cumplen en doce casos de la "
-            "cuenta de Maxwell, cinco autotensiones explicitas (una en la "
-            "conica, una en K5 y tres en K6), un certificado de Gale y dos "
-            "certificados de prestress semidefinido frente al control "
-            "negativo indefinido de la conica."
+            "cuatro leyes H_UNI_98-H_UNI_101 se cumplen en diecisiete casos "
+            "de la cuenta de Maxwell (doce del bloque anterior y cinco "
+            "realizaciones isostaticas con una arista suprimida), cinco "
+            "autotensiones explicitas (una en la conica, una en K5 y tres "
+            "en K6), un certificado de Gale, dos certificados de prestress "
+            "semidefinido frente al control negativo indefinido de la "
+            "conica y el contraste de rango con H_UNI_95."
         ),
     }
 
@@ -692,11 +894,16 @@ def construir_maxwell_calladine_prestress(laplaciano):
 
 __all__ = [
     "casos_nuevos",
+    "casos_suprimidos",
     "matriz_rigidez_dim",
     "subespacio_trivial_dim",
     "autotensiones",
     "equilibrio_autotension",
     "matriz_tensiones",
+    "matriz_incidencia",
+    "tension_desde_incidencia",
+    "menores_principales",
+    "psd_por_menores",
     "dimension_afin",
     "inercia",
     "es_semidefinida_positiva",
