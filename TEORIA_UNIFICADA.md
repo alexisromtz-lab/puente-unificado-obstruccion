@@ -2899,6 +2899,181 @@ El bloque `morse_betti_determinante_dehn` es aditivo y determinista: no usa
 
 ---
 
+## 26. Rigidez, Laman y la geometría del icosaedro (`v0.21.0`)
+
+La homología mide agujeros; la rigidez mide cuántos movimientos internos
+admiten las realizaciones de un grafo. `v0.21.0` certifica esa segunda lectura
+con álgebra lineal exacta sobre `Q` y con la extensión cuadrática `Q(√5)`.
+
+### 26.1 Matriz de rigidez y grados de libertad
+
+Sea `G = (V, E)` un grafo con `n = |V|` vértices y sea `p: V → Q^d` una
+configuración. La matriz de rigidez `R_d(G, p)` tiene una fila por arista
+`{i, j}` y por coordenada, con entradas
+
+```
+R[{i,j}, i·d + t] = p_i(t) − p_j(t),    R[{i,j}, j·d + t] = p_j(t) − p_i(t),
+```
+
+y ceros en las demás. Su núcleo son los **movimientos infinitesimales**: los
+`u ∈ Q^{dn}` con `(p_i − p_j)·(u_i − u_j) = 0` para toda arista. Las
+traslaciones (`d` parámetros) y, en `d = 2`, la rotación (un parámetro) están
+siempre en el núcleo, de modo que
+
+```
+grados de libertad internos = d·n − rango R_d(G, p) − C(d, 2).
+```
+
+La configuración usada es la curva de momentos `P_n`: `p_i = (2^{i+1},
+3^{i+1})` en el plano y `p_i = (2^{i+1}, 3^{i+1}, 5^{i+1})` en el espacio.
+
+**Lema (el rango en `P_n` es el rango genérico).** El rango de `R_d(G, p)` es
+el máximo de los rangos de sus menores, cada uno un polinomio de coeficientes
+enteros en las coordenadas de `p`. Si todos los puntos de `Q^{dn}` dieran rango
+menor que `r`, todos los menores de tamaño `r` se anularían sobre `Q^{dn}` y,
+por densidad de `Q^{dn}` en `C^{dn}`, serían idénticamente nulos. Luego el rango
+máximo sobre `Q` es el genérico sobre `C`; y como `P_n` es genérica para las
+condiciones de Laman (lo certifica el barrido), el rango calculado en `P_n` es
+el genérico.
+
+El rango se obtiene por eliminación de Gauss con `Fraction`: pivotes exactos,
+sin tolerancias ni redondeos. Todas las operaciones son `+`, `−`, `×`, `/`
+sobre racionales, de modo que el resultado es reproducible bit a bit.
+
+### 26.2 El teorema de Laman como certificado finito (`H_UNI_89`)
+
+**Teorema (Laman, 1970).** Un grafo `G` con `n ≥ 2` vértices es mínimamente
+rígido en el plano si y solo si
+
+```
+|E| = 2n − 3      y      |E'| ≤ 2n' − 3  para todo subgrafo con n' ≥ 2.
+```
+
+La condición se comprueba en el módulo recorriendo todos los subconjuntos de
+vértices; el barrido exhaustivo sobre los `1098` grafos con `n ≤ 5` verifica
+las equivalencias
+
+```
+independencia de filas de R₂(G, P_n)  ⇔  independencia de Laman,
+rango máximo con |E| = 2n − 3          ⇔  G de Laman,
+minimalidad (toda arista es esencial)  ⇔  G de Laman,
+2n − 3 − rango R₂(G, P_n) ≥ 0.
+```
+
+El recuento: `128` grafos alcanzan `|E| = 2n − 3`, de ellos `108` son de Laman
+y `20` no; los `20` restantes tienen un subgrafo sobrecargado y su rango cae
+por debajo de `2n − 3`. El mínimo de grados de libertad internos es `0`, que es
+la cota inferior correcta: la rigidez nunca produce libertad negativa.
+
+### 26.3 Maxwell en tres dimensiones (`H_UNI_90`)
+
+En `d = 3` la cota de Maxwell es `rango R₃(G, p) ≤ 3n − 6`, y `G` es
+**isostático** si `|E| = 3n − 6` y el rango es máximo. Para los completos,
+
+```
+rango R₃(K_n, P_n) = 3n − 6 = 3, 6, 9   (n = 3, 4, 5).
+```
+
+De los sólidos platónicos son isostáticos el tetraedro (`6 = 3·4 − 6`), el
+octaedro (`12 = 3·6 − 6`) y el icosaedro (`30 = 3·12 − 6`). El cubo
+(`12 < 18`) y el dodecaedro (`30 < 54`) no son rígidos: admiten `6` y `24`
+grados de libertad. La `16`-celda tiene `24` aristas frente a `18` restricciones
+independientes, luego es rígida pero con `6` auto-esfuerzos. La `5`-celda es rígida
+con `1` auto-esfuerzo. La clasificación no usa coordenadas especiales: la
+cuenta de Maxwell y el rango exacto deciden.
+
+### 26.4 El cuerpo `Q(√5)` y las coordenadas platónicas (`H_UNI_91`)
+
+Los elementos se representan como `a + b√5` con `a, b ∈ Q`. La suma y el
+producto son las fórmulas de la extensión cuadrática,
+
+```
+(a + b√5)(c + d√5) = (ac + 5bd) + (ad + bc)√5,
+(a + b√5)^{-1}     = (a − b√5)/(a² − 5b²)      (a² ≠ 5b²),
+```
+
+y el orden es exacto: si `u = a + b√5` y `v = c + d√5`, la diferencia
+`u − v = α + β√5` tiene el signo de `α` cuando `α, β` tienen el mismo signo;
+en caso contrario el signo se decide comparando `α²` con `5β²`. No hay
+aproximaciones en ninguna comparación.
+
+Con `φ = (1 + √5)/2` y las coordenadas canónicas
+
+```
+icosaedro:   (0, ±1, ±φ)                    y permutaciones cíclicas,
+dodecaedro:  (0, ±1/φ, ±φ)  y  (±1, ±1, ±1),
+```
+
+se verifican exactamente `12` y `20` vértices, `30` aristas cada uno, y
+
+```
+arista²(ico) = 4,          R²(ico) = 5/2 + (1/2)√5,
+arista²(dod) = 6 − 2√5,    R²(dod) = 3.
+```
+
+Por ejemplo, la arista `(0, 1, φ)–(0, −1, φ)` del icosaedro mide `4`; la
+arista `(1, 1, 1)–(0, 1/φ, φ)` del dodecaedro mide
+
+```
+1 + (1 − 1/φ)² + (1 − φ)² = 1 + 1/φ⁴ + 1/φ²
+                          = 1 + (5 − 3φ) + (2 − φ)
+                          = 8 − 4φ = 6 − 2√5,
+```
+
+usando `1 − 1/φ = 1/φ²`, `1/φ² = 2 − φ` y `φ² = φ + 1`. Las `20` caras del
+icosaedro son triángulos equiláteros; las `12` del dodecaedro son pentágonos
+planos y regulares. La dualidad intercambia `12` vértices con `20` caras y
+conserva las `30` aristas. El número áureo aparece en cuatro identidades:
+
+```
+arista²(ico)/arista²(dod) = 4/(6 − 2√5) = φ²,
+diagonal²/lado² en el pentágono regular = φ²  (luego diagonal/lado = φ),
+R²(ico) − R²(dod) = (5/2 + √5/2) − 3 = (√5 − 1)/2 = 1/φ,
+φⁿ = Fₙφ + Fₙ₋₁                             (n = 0, …, 12).
+```
+
+La primera sale de multiplicar por el conjugado: `4(6 + 2√5)/16 = (3 +
+√5)/2 = φ²`. La segunda es la semejanza del triángulo áureo: en un pentágono
+regular de lado `s` y diagonal `d`, la razón `d/s` satisface `d/s = 1 +
+s/d`, es decir `(d/s)² = (d/s) + 1 = φ²`. La tercera es `φ − 1 = 1/φ`. La
+cuarta se prueba por inducción con `φ² = φ + 1`.
+
+### 26.5 Fronteras, `h`-vector y esferas (`H_UNI_92`)
+
+Para un complejo simplicial de dimensión `D − 1` con `f`-vector
+`f = (f₀, …, f_{D−1})`, el `h`-vector es
+
+```
+h_i = Σ_{j=0}^{i} (−1)^{i−j} C(D − j, i − j) f_{j−1},   f_{−1} = 1.
+```
+
+Si el complejo es una esfera de homología, la dualidad de Dehn–Sommerville da
+`h_i = h_{D−i}`. En los testigos:
+
+```
+tetraedro   f = [4, 6, 4]           h = [1, 1, 1, 1]        χ = 2
+octaedro    f = [6, 12, 8]          h = [1, 3, 3, 1]        χ = 2
+icosaedro   f = [12, 30, 20]        h = [1, 9, 9, 1]        χ = 2
+5-celda     f = [5, 10, 10, 5]      h = [1, 1, 1, 1, 1]     χ = 0
+16-celda    f = [8, 24, 32, 16]     h = [1, 4, 6, 4, 1]     χ = 0
+```
+
+Todos los `h` son palindrómicos, y la característica de Euler satisface
+`χ(S^{D−1}) = 1 + (−1)^{D−1}`: `2` para `D = 3` y `0` para `D = 4`. El
+dodecaedro no es simplicial, pero su frontera cumple `V − E + F = 20 − 30 + 12
+= 2`.
+
+### 26.6 Cierre (`H_UNI_93`)
+
+El bloque `rigidez_grados_libertad_platonica` es aditivo y determinista: no usa
+`float`, red, reloj ni rutas absolutas, y sus `10` límites y `5` leyes
+`H_UNI_89`–`H_UNI_93` quedan sellados en el recibo. El verificador autónomo
+recalcula el barrido, la tabla, la geometría y las fronteras sin importar la
+biblioteca, y la compatibilidad con `v0.1.0`–`v0.20.0` compara sección por
+sección contra el commit `v0.20.0`.
+
+---
+
 ## 27. Determinismo y verificabilidad
 
 

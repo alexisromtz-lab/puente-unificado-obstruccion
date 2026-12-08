@@ -1,6 +1,6 @@
 # Puente Unificado de Obstrucciones de Frontera
 
-**v0.20.0** — una misma obstrucción de frontera, vista por seis lentes exactas,
+**v0.21.0** — una misma obstrucción de frontera, vista por seis lentes exactas,
 con sus correcciones de orden superior (copa, Massey y Möbius ternario), su
 geometría (el complejo de consistencia y la torre de la obstrucción), su
 **progresión** (la persistencia exacta de la filtración por tamaño de coalición),
@@ -43,8 +43,12 @@ fraccionario de regularidad y la síntesis de torsión de Smith, característica
 Morse discreto, y su **álgebra de operadores y compresión exacta**: los
 proyectores ortogonales con el pseudoinverso de Moore–Penrose y el relleno de
 energía mínima, la invariancia característica del polinomio-K de Hilbert entre
-`Q`, `F₂` y `F₃`, y el complejo de Morse reducido que conserva la torsión de
-Smith.
+`Q`, `F₂` y `F₃`, el complejo de Morse reducido que conserva la torsión de
+Smith, los polinomios de Morse–Betti con el pseudo-determinante entero y el
+`h`-vector de Dehn–Sommerville, y su **rigidez exacta**: el rango de la matriz
+de rigidez sobre `Q`, la equivalencia con la condición de Laman, los grados de
+libertad internos, la cuenta de Maxwell `3n − 6`, las coordenadas platónicas en
+`Q(√5)` con el número áureo y las fronteras trianguladas.
 
 Este repositorio es una *piedra de Rosetta ejecutable*: no afirma que seis teorías
 "se parezcan", sino que **calcula** un único sistema acoplado canónico y demuestra,
@@ -55,7 +59,7 @@ proyecciones del mismo hecho algebraico.
 - Cero `float`, cero red, cero reloj, cero dependencias externas.
 - Un recibo determinista `RECIBO_UNIFICADO_CORPUS.json` con sello SHA-256
   autorreferente y verificador autónomo independiente.
-- 1461 pruebas, `--self-test` con 725 comprobaciones, verificador autónomo con 964.
+- 1519 pruebas, `--self-test` con 746 comprobaciones, verificador autónomo con 992.
 
 ---
 
@@ -1321,6 +1325,149 @@ en los diez testigos y en los `188` complejos propios con `n ≤ 4`
 
 ---
 
+## 21. Rigidez exacta, grados de libertad y geometría platónica (`v0.21.0`)
+
+`v0.20.0` midió la homología del complejo. `v0.21.0` mide la **rigidez** de su
+`1`-esqueleto: cuántos movimientos internos admite una configuración genérica y
+qué sólidos platónicos son exactamente isostáticos. La matriz de rigidez se
+escribe sobre `Q` (y sobre `Q(√5)` para las coordenadas platónicas), y todos los
+rangos se calculan por eliminación exacta, nunca numérica.
+
+**Rigidez genérica y Laman (`H_UNI_89`).** Para `G = (V, E)` con `n = |V|` y una
+configuración genérica `p: V → Q²`, la matriz de rigidez `R(G, p)` es de tamaño
+`2|E| × 2n` y
+
+```
+rang R(G, p) = 2n − 3  ⇔  G es de Laman,
+G de Laman        ⇔  |E| = 2n − 3 y |E'| ≤ 2n' − 3 en todo subgrafo,
+grados de libertad internos = 2n − 3 − rang R(G, p) ≥ 0.
+```
+
+El barrido exhaustivo sobre los `1098` grafos con `n ≤ 5` confirma las tres
+equivalencias: `128` grafos tienen `|E| = 2n − 3`, de los cuales `108` son de
+Laman y `20` no; en los `128` la independencia de filas coincide con la
+independencia de Laman, y la minimalidad (quitar cualquier arista rompe la
+rigidez) coincide con ser de Laman. El mínimo de grados de libertad internos es
+`0`, como exige la cota.
+
+Siete realizaciones separan la rigidez **genérica** de la **singular**: en una
+configuración genérica el rango es el máximo, pero una configuración especial
+puede bajarlo. `K₃,₃` dibujado sobre la parábola `(t, t²)` y el prisma triangular
+en perspectiva (los tres vértices superiores escalados por `2, 3, 5` desde el
+origen, configuración de Desargues) tienen ambos rango `8 < 9 = 2n − 3`, es
+decir, un grado de libertad y un autotensión:
+
+```
+testigo            n   m   realización   rango   cota   lib   autotensión
+K₃                 3   3   genérica          3      3     0        0
+K₄                 4   6   genérica          5      5     0        1
+C₄                 4   4   genérica          4      5     1        0
+K₃,₃               6   9   genérica          9      9     0        0
+K₃,₃               6   9   cónica            8      9     1        1
+prisma             6   9   genérica          9      9     0        0
+prisma             6   9   Desargues         8      9     1        1
+```
+
+**Maxwell en 3D y sólidos platónicos (`H_UNI_90`).** En el espacio,
+
+```
+rang R₃(G, p) ≤ 3n − 6,      isostático  ⇔  |E| = 3n − 6  y  rang = 3n − 6.
+```
+
+Para los completos, `rang(K_n) = 3n − 6` en `n = 3, 4, 5`. De los siete
+testigos platónicos solo el **tetraedro**, el **octaedro** y el **icosaedro**
+son isostáticos; el cubo y el dodecaedro no son rígidos, y la `16`-celda es
+rígida pero redundante (`24` aristas frente a `18` restricciones independientes,
+exceso `6`). La tabla es exacta:
+
+```
+testigo      n   m   2D: rango/cota   lib   3D: rango/cota   lib   redundantes
+tetraedro    4   6     5 / 5           0      6 / 6           0        0
+octaedro     6  12     9 / 9           0     12 / 12          0        0
+cubo         8  12    12 / 13          1     12 / 18          6        0
+icosaedro   12  30    21 / 21          0     30 / 30          0        0
+dodecaedro  20  30    30 / 37          7     30 / 54         24        0
+5-celda      5  10     7 / 7           0      9 / 9           0        1
+16-celda     8  24    13 / 13          0     18 / 18          0        6
+```
+
+La rigidez se recupera añadiendo **diagonales de cara**: el cubo con sus `6`
+diagonales pasa de `12` a `18` aristas y de rango `12` a `18` (isostático), y el
+dodecaedro con sus `24` diagonales pasa de `30` a `54` aristas y de rango `30` a
+`54` (también isostático, sin autotensión).
+
+**Geometría en `Q(√5)` (`H_UNI_91`).** El cuerpo `Q(√5)` se implementa como
+pares `a + b√5` con `a, b ∈ Q`; la suma, el producto, el inverso y el orden
+(`a + b√5 < c + d√5` por comparación exacta de cuadrados) son exactos. Con
+`φ = (1 + √5)/2` y las coordenadas canónicas,
+
+```
+icosaedro   (0, ±1, ±φ)           12 vértices, 30 aristas, 20 caras
+            longitud² de arista = 4,        R² = 5/2 + (1/2)√5
+dodecaedro  (0, ±1/φ, ±φ), (±1, ±1, ±1)   20 vértices, 30 aristas, 12 caras
+            longitud² de arista = 6 − 2√5,  R² = 3
+```
+
+Las `20` caras del icosaedro son triángulos equiláteros y las `12` del
+dodecaedro son pentágonos planos y regulares. La dualidad intercambia
+`12 ↔ 20` vértices y caras conservando las `30` aristas, y el número áureo
+aparece en identidades exactas:
+
+```
+longitud²(ico) / longitud²(dod) = φ²,
+diagonal² / lado²  en el pentágono = φ²   (luego diagonal / lado = φ),
+R²(ico) − R²(dod) = 1/φ,
+N(φ) = φ · φ̄ = −1,      Tr(φ) = φ + φ̄ = 1,
+φ + φ̄ = 1,             φ − φ̄ = √5,
+φⁿ = Fₙ φ + Fₙ₋₁       (n = 0, …, 12).
+```
+
+El conjugado de Galois `φ̄ = (1 − √5)/2` es exacto dentro de `Q(√5)`: `φ + φ̄ = 1`,
+`φ · φ̄ = −1` y `φ̄ = −1/φ`, de modo que `N(φ) = −1` y `Tr(φ) = 1`. Sobre las
+mismas coordenadas, el rango de rigidez `3D` vale `30 = 3·12 − 6` en el
+icosaedro (isostático) y `30 < 54` en el dodecaedro (con `24` grados de libertad),
+lo que confirma la tabla de Maxwell sin salir de `Q(√5)`.
+
+**Fronteras y `h`-vector (`H_UNI_92`).** Las fronteras simpliciales de los
+testigos son esferas de homología y sus `h`-vectores son palindrómicos:
+
+```
+tetraedro   f = [4, 6, 4]           h = [1, 1, 1, 1]        χ = 2
+octaedro    f = [6, 12, 8]          h = [1, 3, 3, 1]        χ = 2
+icosaedro   f = [12, 30, 20]        h = [1, 9, 9, 1]        χ = 2
+5-celda     f = [5, 10, 10, 5]      h = [1, 1, 1, 1, 1]     χ = 0
+16-celda    f = [8, 24, 32, 16]     h = [1, 4, 6, 4, 1]     χ = 0
+```
+
+En todos, `χ(S^{D−1}) = 1 + (−1)^{D−1}`: `2` para `D = 3` y `0` para `D = 4`.
+El dodecaedro no es simplicial, pero su frontera cumple `V − E + F = 20 − 30 +
+12 = 2`.
+
+Para las **cinco triangulaciones mínimas** (las dos esferas trianguladas y los
+tres sólidos completados con una diagonal por cara) el `h`-vector de una
+`2`-esfera cumple `h = (1, f₀ − 3, f₀ − 3, 1)`, y de ahí se deduce el enlace
+exacto entre Maxwell y Euler:
+
+```
+                 f = [f₀, f₁, f₂]      h                    f₁ = 3f₀ − 6 = 3(h₁ + 1)
+tetraedro        [4, 6, 4]             [1, 1, 1, 1]         6
+octaedro         [6, 12, 8]            [1, 3, 3, 1]         12
+icosaedro        [12, 30, 20]          [1, 9, 9, 1]         30
+cubo (6 diag.)   [8, 18, 12]           [1, 5, 5, 1]         18
+dodeca (24 diag.)[20, 54, 36]          [1, 17, 17, 1]       54
+```
+
+Además `Σ hᵢ = f₂` y `f₂ = f₁ − f₀ + 2` (Euler), y `h` es siempre palindrómico.
+La identidad `f₁ = h₁ + h₂ + h₃ + 2` **no** es válida en general: para el
+octaedro daría `9 ≠ 12`.
+
+**Cierre (`H_UNI_93`).** El bloque es aditivo, determinista y sin `float`, red,
+reloj ni rutas absolutas; las cinco leyes se comprueban en el barrido 2D (`1098`
+grafos), en los siete testigos y sus siete realizaciones 2D, en las coordenadas
+de `Q(√5)` y en las cinco fronteras platónicas, con `0` fallos.
+
+---
+
 ## 22. Hipótesis del puente
 
 - **H_UNI_1 (misma familia):** las seis lentes se calculan sobre la misma matriz
@@ -1496,10 +1643,11 @@ src/puente_unificado/
   ortogonal_dual_curvatura.py  Hodge ortogonal, dualidad de Hochster y Forman H_UNI_73-78
   moore_penrose_k_polinomio.py  pseudoinverso, polinomio-K y Morse reducido H_UNI_79-83
   morse_betti_determinante_dehn.py  Morse-Betti, pseudo-determinante y Dehn-Sommerville H_UNI_84-88
+  rigidez_grados_libertad_platonica.py  rigidez, Laman y geometria platonica H_UNI_89-93
   recibo.py           construcción y esquema del recibo
   verificador.py      verificación estructural y por recomputo
   cli.py              códigos de salida
-tests/                1461 pruebas exactas
+tests/                1519 pruebas exactas
 TEORIA_UNIFICADA.md   desarrollo matemático
 ```
 

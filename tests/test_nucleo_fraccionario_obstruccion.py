@@ -261,7 +261,7 @@ class PruebasBloque(Base):
 
     def test_recibo_contiene_bloque(self):
         self.assertIn(CLAVE, self.recibo)
-        self.assertEqual(self.recibo["version"], "0.20.0")
+        self.assertEqual(self.recibo["version"], "0.21.0")
         self.assertTrue(self.recibo[CLAVE]["todas"])
 
 
@@ -311,7 +311,7 @@ class PruebasMutacion(Base):
             self.assertEqual(proceso.returncode, 1, proceso.stdout)
 
     def test_version(self):
-        self.assertEqual(__version__, "0.20.0")
+        self.assertEqual(__version__, "0.21.0")
 
 
 if __name__ == "__main__":

@@ -105,6 +105,12 @@ Comprueba, sin importar el paquete:
     Stanley-Reisner con el defecto exacto ``h_D = (-1)^D chi(Delta)`` y la
     simetria de las esferas de homologia, con las leyes
     ``H_UNI_84``-``H_UNI_88``.
+25. El bloque ``rigidez_grados_libertad_platonica`` (v0.21.0): rango exacto
+    de la matriz de rigidez sobre ``Q``, equivalencia con Laman, grados de
+    libertad internos, cuenta de Maxwell ``3n - 6``, coordenadas platonicas
+    en ``Q(sqrt 5)`` con la dualidad y las identidades del numero aureo, y
+    ``h``-vector de las fronteras con el enlace Maxwell-Euler, con las
+    leyes ``H_UNI_89``-``H_UNI_93``.
 
 No re-deriva las matematicas: eso lo hace ``puente.py --verificar``.  Este
 script prueba integridad, forma y coherencia interna con un unico archivo.
@@ -117,7 +123,7 @@ import sys
 from fractions import Fraction
 
 ESQUEMA = "RECIBO_UNIFICADO_CORPUS"
-VERSION = "0.20.0"
+VERSION = "0.21.0"
 INSTANCIAS = ["arbol_abierto", "ciclo_3_frustrado", "ciclo_4_consistente"]
 LENTES = [
     "algebra_fp",
@@ -2337,6 +2343,878 @@ def _mbd_auditoria(n_max=4):
     }
 
 
+# ---------------------------------------------------------------------------
+# Rigidez exacta, grados de libertad y geometria platonica (v0.21.0)
+# ---------------------------------------------------------------------------
+
+class _R5(object):
+    """Elemento ``a + b sqrt(5)`` de ``Q(sqrt 5)``, exacto y sin ``float``."""
+
+    __slots__ = ("a", "b")
+
+    def __init__(self, a, b=0):
+        self.a = Fraction(a)
+        self.b = Fraction(b)
+
+    def __add__(self, otro):
+        otro = otro if isinstance(otro, _R5) else _R5(otro)
+        return _R5(self.a + otro.a, self.b + otro.b)
+
+    __radd__ = __add__
+
+    def __neg__(self):
+        return _R5(-self.a, -self.b)
+
+    def __sub__(self, otro):
+        otro = otro if isinstance(otro, _R5) else _R5(otro)
+        return _R5(self.a - otro.a, self.b - otro.b)
+
+    def __rsub__(self, otro):
+        otro = otro if isinstance(otro, _R5) else _R5(otro)
+        return _R5(otro.a - self.a, otro.b - self.b)
+
+    def __mul__(self, otro):
+        otro = otro if isinstance(otro, _R5) else _R5(otro)
+        return _R5(self.a * otro.a + 5 * self.b * otro.b,
+                   self.a * otro.b + self.b * otro.a)
+
+    __rmul__ = __mul__
+
+    def inverso(self):
+        norma = self.a * self.a - 5 * self.b * self.b
+        if norma == 0:
+            raise ZeroDivisionError("cero no invertible en Q(sqrt 5)")
+        return _R5(self.a / norma, -self.b / norma)
+
+    def __truediv__(self, otro):
+        return self * (otro if isinstance(otro, _R5) else _R5(otro)).inverso()
+
+    def __eq__(self, otro):
+        otro = otro if isinstance(otro, _R5) else _R5(otro)
+        return self.a == otro.a and self.b == otro.b
+
+    def __ne__(self, otro):
+        return not self.__eq__(otro)
+
+    def __hash__(self):
+        return hash((self.a, self.b))
+
+    def __lt__(self, otro):
+        return _rpd_signo(self - otro) < 0
+
+
+def _rpd_signo(x):
+    """Signo exacto de ``a + b sqrt(5)`` sin aproximaciones."""
+    a, b = x.a, x.b
+    if b == 0:
+        return (a > 0) - (a < 0)
+    if a == 0:
+        return (b > 0) - (b < 0)
+    if a > 0 and b > 0:
+        return 1
+    if a < 0 and b < 0:
+        return -1
+    cuadrado = a * a - 5 * b * b
+    if a > 0:
+        return (cuadrado > 0) - (cuadrado < 0)
+    return (cuadrado < 0) - (cuadrado > 0)
+
+
+def _rpd_texto(x):
+    """Forma canonica ``a+b*r5`` de un elemento de ``Q(sqrt 5)``."""
+    a, b = x.a, x.b
+    if b == 0:
+        return str(a)
+    if a == 0:
+        if b == 1:
+            return "r5"
+        if b == -1:
+            return "-r5"
+        return "%s*r5" % (b,)
+    if b == 1:
+        return "%s+r5" % (a,)
+    if b == -1:
+        return "%s-r5" % (a,)
+    if b > 0:
+        return "%s+%s*r5" % (a, b)
+    return "%s%s*r5" % (a, b)
+
+
+_RPD_PHI = _R5(Fraction(1, 2), Fraction(1, 2))
+_RPD_PHI_INV = _RPD_PHI - _R5(1)
+
+
+def _rpd_rango_rigidez(n, aristas, dimension):
+    """Rango exacto de la matriz de rigidez de la curva de momentos."""
+    bases = (2, 3, 5, 7)
+    puntos = [[bases[d] ** (i + 1) for d in range(dimension)]
+              for i in range(n)]
+    return _rpd_rango_puntos(puntos, aristas, dimension)
+
+
+def _rpd_rango_puntos(puntos, aristas, dimension):
+    """Rango exacto de la matriz de rigidez de una lista de puntos."""
+    n = len(puntos)
+    filas = []
+    for i, j in aristas:
+        fila = [0] * (dimension * n)
+        for d in range(dimension):
+            fila[dimension * i + d] = puntos[i][d] - puntos[j][d]
+            fila[dimension * j + d] = puntos[j][d] - puntos[i][d]
+        filas.append(fila)
+    return _ine_rango(filas, 0) if filas else 0
+
+
+def _rpd_rango5(puntos, aristas, dimension):
+    """Rango exacto sobre ``Q(sqrt 5)`` por Gauss con pivoteo parcial."""
+    n = len(puntos)
+    filas = []
+    for i, j in aristas:
+        fila = [_R5(0)] * (dimension * n)
+        for d in range(dimension):
+            delta = puntos[i][d] - puntos[j][d]
+            if not isinstance(delta, _R5):
+                delta = _R5(delta)
+            fila[dimension * i + d] = delta
+            fila[dimension * j + d] = -delta
+        filas.append(fila)
+    if not filas:
+        return 0
+    rango = 0
+    n_filas = len(filas)
+    for columna in range(dimension * n):
+        pivote = None
+        for i in range(rango, n_filas):
+            if filas[i][columna] != _R5(0):
+                pivote = i
+                break
+        if pivote is None:
+            continue
+        filas[rango], filas[pivote] = filas[pivote], filas[rango]
+        inverso = filas[rango][columna].inverso()
+        for i in range(rango + 1, n_filas):
+            factor = filas[i][columna] * inverso
+            if factor != _R5(0):
+                filas[i] = [a - factor * b
+                            for a, b in zip(filas[i], filas[rango])]
+        rango += 1
+        if rango == n_filas:
+            break
+    return rango
+
+
+def _rpd_laman(n, aristas):
+    """Independencia de Laman: todo subgrafo con ``r`` vertices, ``2r-3``."""
+    if not aristas:
+        return True
+    for r in range(2, n + 1):
+        for subconjunto in _rpd_combinaciones(list(range(n)), r):
+            vertices = set(subconjunto)
+            internas = sum(1 for i, j in aristas
+                           if i in vertices and j in vertices)
+            if internas > 2 * r - 3:
+                return False
+    return True
+
+
+def _rpd_combinaciones(lista, r):
+    if r == 0:
+        return [()]
+    if r > len(lista):
+        return []
+    salida = []
+    for i in range(len(lista) - r + 1):
+        for resto in _rpd_combinaciones(lista[i + 1:], r - 1):
+            salida.append((lista[i],) + resto)
+    return salida
+
+
+def _rpd_dist2(p, q):
+    total = _R5(0)
+    for d in range(3):
+        delta = p[d] - q[d]
+        total = total + delta * delta
+    return total
+
+
+def _rpd_aristas_minimas(vertices):
+    pares = []
+    for i in range(len(vertices)):
+        for j in range(i + 1, len(vertices)):
+            distancia = _rpd_dist2(vertices[i], vertices[j])
+            if distancia != _R5(0):
+                pares.append((i, j, distancia))
+    minimo = pares[0][2]
+    for _, _, distancia in pares:
+        if distancia < minimo:
+            minimo = distancia
+    return ([(i, j) for i, j, distancia in pares if distancia == minimo],
+            minimo)
+
+
+def _rpd_coordenadas_ico():
+    phi = _RPD_PHI
+    uno = _R5(1)
+    cero = _R5(0)
+    salida = []
+    for s1 in (1, -1):
+        for s2 in (1, -1):
+            salida.append((cero, _R5(s1) * uno, _R5(s2) * phi))
+            salida.append((_R5(s1) * uno, _R5(s2) * phi, cero))
+            salida.append((_R5(s1) * phi, cero, _R5(s2) * uno))
+    return salida
+
+
+def _rpd_coordenadas_dodeca():
+    phi = _RPD_PHI
+    inv = _RPD_PHI_INV
+    uno = _R5(1)
+    cero = _R5(0)
+    salida = []
+    for s1 in (1, -1):
+        for s2 in (1, -1):
+            for s3 in (1, -1):
+                salida.append((_R5(s1) * uno, _R5(s2) * uno,
+                               _R5(s3) * uno))
+    for s1 in (1, -1):
+        for s2 in (1, -1):
+            salida.append((cero, _R5(s1) * inv, _R5(s2) * phi))
+            salida.append((_R5(s1) * inv, _R5(s2) * phi, cero))
+            salida.append((_R5(s1) * phi, cero, _R5(s2) * inv))
+    return salida
+
+
+def _rpd_caras_triangulares(n, aristas):
+    adyacencia = [set() for _ in range(n)]
+    for i, j in aristas:
+        adyacencia[i].add(j)
+        adyacencia[j].add(i)
+    caras = []
+    for i in range(n):
+        for j in adyacencia[i]:
+            if j <= i:
+                continue
+            for k in adyacencia[j]:
+                if k <= j:
+                    continue
+                if i in adyacencia[k]:
+                    caras.append((i, j, k))
+    return caras
+
+
+def _rpd_ciclos5(n, aristas):
+    adyacencia = [set() for _ in range(n)]
+    for i, j in aristas:
+        adyacencia[i].add(j)
+        adyacencia[j].add(i)
+    salida = set()
+    for a in range(n):
+        for b in adyacencia[a]:
+            if b < a:
+                continue
+            for c in adyacencia[b]:
+                if c <= a:
+                    continue
+                for d in adyacencia[c]:
+                    if d <= a or d == b:
+                        continue
+                    for e in adyacencia[d]:
+                        if e <= a or e in (b, c):
+                            continue
+                        if a in adyacencia[e]:
+                            salida.add(tuple(sorted((a, b, c, d, e))))
+    return sorted(salida)
+
+
+def _rpd_orden_ciclico(n, aristas, ciclo):
+    adyacencia = [set() for _ in range(n)]
+    for i, j in aristas:
+        adyacencia[i].add(j)
+        adyacencia[j].add(i)
+    conjunto = set(ciclo)
+    inicio = min(conjunto)
+    orden = [inicio]
+    previo, actual = None, inicio
+    while len(orden) < 5:
+        candidatos = [w for w in adyacencia[actual]
+                      if w in conjunto and w != previo and w not in orden]
+        previo, actual = actual, candidatos[0]
+        orden.append(actual)
+    return orden
+
+
+def _rpd_det3(u, v, w):
+    return (u[0] * (v[1] * w[2] - v[2] * w[1])
+            - u[1] * (v[0] * w[2] - v[2] * w[0])
+            + u[2] * (v[0] * w[1] - v[1] * w[0]))
+
+
+def _rpd_plano(puntos):
+    base = puntos[0]
+    u = tuple(puntos[1][d] - base[d] for d in range(3))
+    v = tuple(puntos[2][d] - base[d] for d in range(3))
+    for punto in puntos[3:]:
+        w = tuple(punto[d] - base[d] for d in range(3))
+        if _rpd_det3(u, v, w) != _R5(0):
+            return False
+    return True
+
+
+def _rpd_pentagonos(n, aristas, vertices):
+    """Los cinco-ciclos planos del dodecaedro con sus metricas exactas.
+
+    Devuelve ``(datos, lado2, diagonal2)``: ``datos`` es la lista
+    serializable y las dos ultimas son las longitudes al cuadrado del
+    primer pentagono como elementos de ``Q(sqrt 5)``.
+    """
+    pentagonos = []
+    lados_primero = None
+    diagonales_primero = None
+    for ciclo in _rpd_ciclos5(n, aristas):
+        orden = _rpd_orden_ciclico(n, aristas, ciclo)
+        puntos = [vertices[i] for i in orden]
+        if not _rpd_plano(puntos):
+            continue
+        lados = [_rpd_dist2(puntos[k], puntos[(k + 1) % 5])
+                 for k in range(5)]
+        diagonales = [_rpd_dist2(puntos[k], puntos[(k + 2) % 5])
+                      for k in range(5)]
+        if lados_primero is None:
+            lados_primero, diagonales_primero = lados, diagonales
+        pentagonos.append({
+            "vertices": [int(i) for i in orden],
+            "lados": [_rpd_texto(x) for x in lados],
+            "diagonales": [_rpd_texto(x) for x in diagonales],
+            "regular": bool(len(set(lados)) == 1
+                            and len(set(diagonales)) == 1),
+            "lado2": _rpd_texto(lados[0]),
+            "diagonal2": _rpd_texto(diagonales[0]),
+        })
+    return pentagonos, lados_primero[0], diagonales_primero[0]
+
+
+def _rpd_grafos():
+    """Los siete testigos definidos desde sus coordenadas o su combinatoria."""
+    ico = _rpd_coordenadas_ico()
+    aristas_ico, _ = _rpd_aristas_minimas(ico)
+    dod = _rpd_coordenadas_dodeca()
+    aristas_dod, _ = _rpd_aristas_minimas(dod)
+    cubo = [(0, 1), (1, 2), (2, 3), (3, 0),
+            (4, 5), (5, 6), (6, 7), (7, 4),
+            (0, 4), (1, 5), (2, 6), (3, 7)]
+    octa = [(i, j) for i in range(6) for j in range(i + 1, 6)
+            if i // 2 != j // 2]
+    tetra = [(i, j) for i in range(4) for j in range(i + 1, 4)]
+    cinco = [(i, j) for i in range(5) for j in range(i + 1, 5)]
+    dieciseis = [(i, j) for i in range(8) for j in range(i + 1, 8)
+                 if i // 2 != j // 2]
+    return {
+        "16celda": (8, dieciseis),
+        "5celda": (5, cinco),
+        "cubo": (8, cubo),
+        "dodecaedro": (len(dod), aristas_dod),
+        "icosaedro": (len(ico), aristas_ico),
+        "octaedro": (6, octa),
+        "tetraedro": (4, tetra),
+    }
+
+
+def _rpd_tabla():
+    """Recomputa la tabla de rigidez de los siete testigos."""
+    tabla = {}
+    for nombre in sorted(_rpd_grafos()):
+        n, aristas = _rpd_grafos()[nombre]
+        rango_2d = _rpd_rango_rigidez(n, aristas, 2)
+        rango_3d = _rpd_rango_rigidez(n, aristas, 3)
+        tabla[nombre] = {
+            "vertices": int(n),
+            "aristas": len(aristas),
+            "rango_2d": int(rango_2d),
+            "cota_2d": int(2 * n - 3),
+            "libertad_2d": int(2 * n - 3 - rango_2d),
+            "rango_3d": int(rango_3d),
+            "cota_3d": int(3 * n - 6),
+            "libertad_3d": int(3 * n - 6 - rango_3d),
+            "redundantes_3d": int(len(aristas) - rango_3d),
+            "rigido_2d": bool(rango_2d == 2 * n - 3),
+            "rigido_3d": bool(rango_3d == 3 * n - 6),
+            "isostatico_3d": bool(len(aristas) == 3 * n - 6
+                                  and rango_3d == 3 * n - 6),
+        }
+    return tabla
+
+
+def _rpd_puntos(n, dimension):
+    """Configuracion generica ``P_n``: ``p[i][d] = b_d ** (i + 1)``."""
+    bases = (2, 3, 5, 7)
+    return [[bases[d] ** (i + 1) for d in range(dimension)]
+            for i in range(n)]
+
+
+def _rpd_testigos_2d():
+    """Siete realizaciones 2D: rigidez generica frente a casos singulares."""
+    k3 = [(i, j) for i in range(3) for j in range(i + 1, 3)]
+    k4 = [(i, j) for i in range(4) for j in range(i + 1, 4)]
+    c4 = [(0, 1), (1, 2), (2, 3), (3, 0)]
+    k33 = [(a, b) for a in range(3) for b in range(3, 6)]
+    prisma = [(0, 1), (1, 2), (2, 0), (3, 4), (4, 5), (5, 3),
+              (0, 3), (1, 4), (2, 5)]
+    conica = [[Fraction(t), Fraction(t * t)] for t in (1, 2, 3, 4, 5, 6)]
+    base = [[Fraction(1), Fraction(0)], [Fraction(0), Fraction(1)],
+            [Fraction(1), Fraction(1)]]
+    escalas = (2, 3, 5)
+    desargues = [list(p) for p in base]
+    for k in range(3):
+        desargues.append([escalas[k] * base[k][0], escalas[k] * base[k][1]])
+    casos = (
+        ("K3", 3, k3, _rpd_puntos(3, 2), "generica"),
+        ("K4", 4, k4, _rpd_puntos(4, 2), "generica"),
+        ("C4", 4, c4, _rpd_puntos(4, 2), "generica"),
+        ("K33", 6, k33, _rpd_puntos(6, 2), "generica"),
+        ("K33_conica", 6, k33, conica, "conica"),
+        ("prisma", 6, prisma, _rpd_puntos(6, 2), "generica"),
+        ("prisma_desargues", 6, prisma, desargues, "desargues"),
+    )
+    salida = []
+    for nombre, n, aristas, puntos, realizacion in casos:
+        rango = _rpd_rango_puntos(puntos, aristas, 2)
+        cota = 2 * n - 3
+        salida.append({
+            "nombre": nombre,
+            "vertices": n,
+            "aristas": len(aristas),
+            "realizacion": realizacion,
+            "rango": int(rango),
+            "cota": int(cota),
+            "grados_libertad": int(cota - rango),
+            "autostress": int(len(aristas) - rango),
+            "rigido": bool(rango == cota),
+            "se_cumple": bool(rango <= cota and cota - rango >= 0
+                              and len(aristas) - rango >= 0),
+        })
+    return salida
+
+
+def _rpd_barrido(n_max=5):
+    """Recomputa el barrido completo de grafos con ``n <= n_max``."""
+    grafos = 0
+    con_aristas_minimas = 0
+    laman = 0
+    fallos_independencia = []
+    fallos_minimal = []
+    fallos_libertad = []
+    libertad_minima = None
+    por_n = []
+    for n in range(2, n_max + 1):
+        pares = [(i, j) for i in range(n) for j in range(i + 1, n)]
+        aristas_n = 0
+        laman_n = 0
+        grafos_n = 0
+        for mascara in range(1 << len(pares)):
+            aristas = [pares[i] for i in range(len(pares))
+                       if (mascara >> i) & 1]
+            grafos += 1
+            grafos_n += 1
+            rango = _rpd_rango_rigidez(n, aristas, 2)
+            independiente = _rpd_laman(n, aristas)
+            if (rango == len(aristas)) != independiente:
+                if len(fallos_independencia) < 10:
+                    fallos_independencia.append({
+                        "n": n, "aristas": len(aristas),
+                        "rango": rango, "laman": independiente})
+            libertad = 2 * n - rango - 3
+            if libertad < 0:
+                if len(fallos_libertad) < 10:
+                    fallos_libertad.append({
+                        "n": n, "aristas": len(aristas),
+                        "libertad": libertad})
+            if libertad_minima is None or libertad < libertad_minima:
+                libertad_minima = libertad
+            if len(aristas) == 2 * n - 3:
+                con_aristas_minimas += 1
+                aristas_n += 1
+                if independiente:
+                    laman += 1
+                    laman_n += 1
+                if (rango == 2 * n - 3) != independiente:
+                    if len(fallos_minimal) < 10:
+                        fallos_minimal.append({
+                            "n": n, "aristas": len(aristas),
+                            "rango": rango, "laman": independiente})
+        por_n.append({"n": n, "grafos": grafos_n,
+                      "con_aristas_minimas": aristas_n,
+                      "laman": laman_n})
+    return {
+        "n_max": n_max,
+        "grafos": grafos,
+        "con_aristas_minimas": con_aristas_minimas,
+        "laman": laman,
+        "no_laman": con_aristas_minimas - laman,
+        "por_n": por_n,
+        "testigos_2d": _rpd_testigos_2d(),
+        "independencia_ok": not fallos_independencia,
+        "minimal_ok": not fallos_minimal,
+        "grados_libertad_ok": not fallos_libertad,
+        "testigos_2d_ok": all(t["se_cumple"] for t in _rpd_testigos_2d()),
+        "libertad_minima": int(libertad_minima),
+        "fallos_independencia": fallos_independencia,
+        "fallos_minimal": fallos_minimal,
+        "fallos_libertad": fallos_libertad,
+        "se_cumple": bool(not fallos_independencia
+                          and not fallos_minimal
+                          and not fallos_libertad
+                          and all(t["se_cumple"]
+                                  for t in _rpd_testigos_2d())),
+    }
+
+
+def _rpd_fib(k):
+    a, b = 0, 1
+    for _ in range(k):
+        a, b = b, a + b
+    return a
+
+
+def _rpd_geometria():
+    """Recomputa coordenadas, dualidad y ley aurea en ``Q(sqrt 5)``."""
+    vertices_ico = _rpd_coordenadas_ico()
+    aristas_ico, arista2_ico = _rpd_aristas_minimas(vertices_ico)
+    caras_ico = _rpd_caras_triangulares(len(vertices_ico), aristas_ico)
+    grados_ico = [sum(1 for e in aristas_ico if v in e)
+                  for v in range(len(vertices_ico))]
+    radio2_ico = _rpd_dist2(vertices_ico[0], (_R5(0),) * 3)
+
+    vertices_dod = _rpd_coordenadas_dodeca()
+    aristas_dod, arista2_dod = _rpd_aristas_minimas(vertices_dod)
+    grados_dod = [sum(1 for e in aristas_dod if v in e)
+                  for v in range(len(vertices_dod))]
+    radio2_dod = _rpd_dist2(vertices_dod[0], (_R5(0),) * 3)
+    pentagonos, lado2_primero, diagonal2_primero = _rpd_pentagonos(
+        len(vertices_dod), aristas_dod, vertices_dod)
+
+    caras_por_vertice = {}
+    for cara in caras_ico:
+        for v in cara:
+            caras_por_vertice[v] = caras_por_vertice.get(v, 0) + 1
+    aristas_por_cara = {}
+    for cara in caras_ico:
+        for i, j in ((0, 1), (0, 2), (1, 2)):
+            clave = (cara[i], cara[j])
+            aristas_por_cara[clave] = aristas_por_cara.get(clave, 0) + 1
+
+    aurea_lados = diagonal2_primero / lado2_primero
+
+    fibonacci = []
+    for k in range(0, 13):
+        potencia = _R5(1)
+        for _ in range(k):
+            potencia = potencia * _RPD_PHI
+        previo = _rpd_fib(k - 1) if k >= 1 else 1
+        fibonacci.append({
+            "k": k,
+            "phi_k": _rpd_texto(potencia),
+            "ok": bool(potencia == _R5(_rpd_fib(k)) * _RPD_PHI
+                       + _R5(previo)),
+        })
+
+    conjugado = _R5(_RPD_PHI.a, -_RPD_PHI.b)
+    identidades = {
+        "conjugado_phi": _rpd_texto(conjugado),
+        "phi_mas_conjugado": _rpd_texto(_RPD_PHI + conjugado),
+        "phi_menos_conjugado": _rpd_texto(_RPD_PHI - conjugado),
+        "norma_phi": str(_RPD_PHI.a * _RPD_PHI.a
+                         - 5 * _RPD_PHI.b * _RPD_PHI.b),
+        "traza_phi": str(2 * _RPD_PHI.a),
+        "producto_conjugados": _rpd_texto(_RPD_PHI * conjugado),
+        "conjugado_ok": bool(
+            _RPD_PHI + conjugado == _R5(1)
+            and _RPD_PHI - conjugado == _R5(0, 1)
+            and _RPD_PHI * conjugado == _R5(-1)),
+        "norma_ok": bool(_RPD_PHI.a * _RPD_PHI.a
+                         - 5 * _RPD_PHI.b * _RPD_PHI.b == -1),
+        "traza_ok": bool(2 * _RPD_PHI.a == 1),
+        "inverso_conjugado_ok": bool(_RPD_PHI_INV == -conjugado),
+    }
+    identidades["todas"] = bool(
+        identidades["conjugado_ok"] and identidades["norma_ok"]
+        and identidades["traza_ok"]
+        and identidades["inverso_conjugado_ok"])
+
+    rango_ico = _rpd_rango5(vertices_ico, aristas_ico, 3)
+    rango_dod = _rpd_rango5(vertices_dod, aristas_dod, 3)
+
+    geometria = {
+        "icosaedro": {
+            "vertices": len(vertices_ico),
+            "aristas": len(aristas_ico),
+            "caras": len(caras_ico),
+            "grados": sorted(set(grados_ico)),
+            "arista2": _rpd_texto(arista2_ico),
+            "radio2": _rpd_texto(radio2_ico),
+            "todas_las_aristas_iguales": bool(
+                len({_rpd_texto(_rpd_dist2(vertices_ico[i], vertices_ico[j]))
+                     for i, j in aristas_ico}) == 1),
+            "caras_equilateras": bool(all(
+                _rpd_dist2(vertices_ico[a], vertices_ico[b]) == arista2_ico
+                for cara in caras_ico
+                for a, b in ((cara[0], cara[1]), (cara[0], cara[2]),
+                             (cara[1], cara[2])))),
+            "caras_por_vertice": sorted(set(caras_por_vertice.values())),
+            "caras_por_arista": sorted(set(aristas_por_cara.values())),
+            "rango_3d": int(rango_ico),
+            "cota_3d": int(3 * len(vertices_ico) - 6),
+            "grados_libertad_3d": int(3 * len(vertices_ico) - 6 - rango_ico),
+            "autostress_3d": int(len(aristas_ico) - rango_ico),
+            "isostatico_3d": bool(rango_ico == 3 * len(vertices_ico) - 6
+                                  and len(aristas_ico)
+                                  == 3 * len(vertices_ico) - 6),
+            "coordenadas": ["(%s, %s, %s)" % tuple(_rpd_texto(x) for x in v)
+                            for v in vertices_ico],
+        },
+        "dodecaedro": {
+            "vertices": len(vertices_dod),
+            "aristas": len(aristas_dod),
+            "caras": len(pentagonos),
+            "grados": sorted(set(grados_dod)),
+            "arista2": _rpd_texto(arista2_dod),
+            "radio2": _rpd_texto(radio2_dod),
+            "pentagonos_planos": len(pentagonos),
+            "pentagonos_regulares": sum(1 for p in pentagonos
+                                        if p["regular"]),
+            "lado2": pentagonos[0]["lado2"],
+            "diagonal2": pentagonos[0]["diagonal2"],
+            "rango_3d": int(rango_dod),
+            "cota_3d": int(3 * len(vertices_dod) - 6),
+            "grados_libertad_3d": int(3 * len(vertices_dod) - 6 - rango_dod),
+            "autostress_3d": int(len(aristas_dod) - rango_dod),
+            "isostatico_3d": bool(rango_dod == 3 * len(vertices_dod) - 6
+                                  and len(aristas_dod)
+                                  == 3 * len(vertices_dod) - 6),
+            "coordenadas": ["(%s, %s, %s)" % tuple(_rpd_texto(x) for x in v)
+                            for v in vertices_dod],
+            "pentagonos": pentagonos,
+        },
+        "dualidad": {
+            "vertices_icosaedro": len(vertices_ico),
+            "caras_dodecaedro": len(pentagonos),
+            "aristas_comunes": len(aristas_ico) == len(aristas_dod),
+            "caras_icosaedro": len(caras_ico),
+            "vertices_dodecaedro": len(vertices_dod),
+            "ok": bool(len(vertices_ico) == len(pentagonos)
+                       and len(caras_ico) == len(vertices_dod)
+                       and len(aristas_ico) == len(aristas_dod)),
+        },
+        "aurea": {
+            "phi2": _rpd_texto(_RPD_PHI * _RPD_PHI),
+            "phi_inv": _rpd_texto(_RPD_PHI_INV),
+            "phi2_ok": bool(_RPD_PHI * _RPD_PHI == _RPD_PHI + _R5(1)),
+            "phi_inv_ok": bool(_RPD_PHI * _RPD_PHI_INV == _R5(1)),
+            "cociente_aristas2": _rpd_texto(arista2_ico / arista2_dod),
+            "cociente_ok": bool(arista2_ico / arista2_dod
+                                == _RPD_PHI * _RPD_PHI),
+            "cociente_cuadrados_pentagono": _rpd_texto(aurea_lados),
+            "cociente_cuadrados_ok": bool(aurea_lados
+                                          == _RPD_PHI * _RPD_PHI),
+            "radio_icosaedro": _rpd_texto(radio2_ico),
+            "radio_dodecaedro": _rpd_texto(radio2_dod),
+            "diferencia_radios": _rpd_texto(radio2_ico - radio2_dod),
+            "diferencia_ok": bool(radio2_ico - radio2_dod == _RPD_PHI_INV),
+        },
+        "fibonacci": fibonacci,
+        "identidades": identidades,
+        "euler": {
+            "icosaedro": len(vertices_ico) - len(aristas_ico)
+                         + len(caras_ico),
+            "dodecaedro": len(vertices_dod) - len(aristas_dod)
+                          + len(pentagonos),
+        },
+    }
+    geometria["se_cumple"] = bool(
+        geometria["icosaedro"]["vertices"] == 12
+        and geometria["icosaedro"]["aristas"] == 30
+        and geometria["icosaedro"]["caras"] == 20
+        and geometria["icosaedro"]["grados"] == [5]
+        and geometria["icosaedro"]["todas_las_aristas_iguales"]
+        and geometria["icosaedro"]["caras_equilateras"]
+        and geometria["dodecaedro"]["vertices"] == 20
+        and geometria["dodecaedro"]["aristas"] == 30
+        and geometria["dodecaedro"]["caras"] == 12
+        and geometria["dodecaedro"]["grados"] == [3]
+        and geometria["dodecaedro"]["pentagonos_planos"] == 12
+        and geometria["dodecaedro"]["pentagonos_regulares"] == 12
+        and geometria["icosaedro"]["rango_3d"] == 30
+        and geometria["icosaedro"]["isostatico_3d"]
+        and geometria["dodecaedro"]["rango_3d"] == 30
+        and geometria["dodecaedro"]["grados_libertad_3d"] == 24
+        and identidades["todas"]
+        and geometria["dualidad"]["ok"]
+        and geometria["aurea"]["phi2_ok"]
+        and geometria["aurea"]["phi_inv_ok"]
+        and geometria["aurea"]["cociente_ok"]
+        and geometria["aurea"]["cociente_cuadrados_ok"]
+        and geometria["aurea"]["diferencia_ok"]
+        and all(f["ok"] for f in fibonacci)
+        and geometria["euler"] == {"icosaedro": 2, "dodecaedro": 2})
+    return geometria
+
+
+def _rpd_refuerzos():
+    """Cubo y dodecaedro rigidizados con diagonales de cara en 3D."""
+    cubo = [(0, 1), (1, 2), (2, 3), (3, 0),
+            (4, 5), (5, 6), (6, 7), (7, 4),
+            (0, 4), (1, 5), (2, 6), (3, 7)]
+    caras_cubo = [(0, 1, 2, 3), (4, 5, 6, 7), (0, 1, 5, 4),
+                  (2, 3, 7, 6), (0, 3, 7, 4), (1, 2, 6, 5)]
+    diagonales_cubo = sorted({tuple(sorted((c[0], c[2])))
+                              for c in caras_cubo})
+    refuerzo_cubo = sorted(set(cubo) | set(diagonales_cubo))
+
+    dod = _rpd_coordenadas_dodeca()
+    aristas_dod, _ = _rpd_aristas_minimas(dod)
+    diagonales_dod = set()
+    for ciclo in _rpd_ciclos5(len(dod), aristas_dod):
+        orden = _rpd_orden_ciclico(len(dod), aristas_dod, ciclo)
+        diagonales_dod.add(tuple(sorted((orden[0], orden[2]))))
+        diagonales_dod.add(tuple(sorted((orden[0], orden[3]))))
+    refuerzo_dod = sorted(set(aristas_dod) | diagonales_dod)
+
+    salida = {}
+    for nombre, n, base, extra, reforzado in (
+            ("cubo", 8, cubo, diagonales_cubo, refuerzo_cubo),
+            ("dodecaedro", len(dod), aristas_dod, diagonales_dod,
+             refuerzo_dod)):
+        rango = _rpd_rango5(_rpd_puntos(n, 3), reforzado, 3)
+        rango_base = _rpd_rango5(_rpd_puntos(n, 3), base, 3)
+        cota = 3 * n - 6
+        salida[nombre] = {
+            "vertices": int(n),
+            "aristas_base": len(base),
+            "diagonales": len(extra),
+            "aristas": len(reforzado),
+            "rango_base": int(rango_base),
+            "rango": int(rango),
+            "cota": int(cota),
+            "grados_libertad": int(cota - rango),
+            "autostress": int(len(reforzado) - rango),
+            "isostatico": bool(len(reforzado) == cota and rango == cota),
+        }
+    salida["se_cumple"] = bool(
+        salida["cubo"]["aristas"] == 18
+        and salida["cubo"]["rango"] == 18
+        and salida["cubo"]["isostatico"]
+        and salida["dodecaedro"]["aristas"] == 54
+        and salida["dodecaedro"]["rango"] == 54
+        and salida["dodecaedro"]["isostatico"])
+    return salida
+
+
+def _rpd_triangulaciones():
+    """Triangulaciones minimas de los cinco solidos y enlace Maxwell-Euler."""
+    datos = {
+        "tetraedro": (4, 6, 4),
+        "octaedro": (6, 12, 8),
+        "icosaedro": (12, 30, 20),
+        "cubo": (8, 18, 12),
+        "dodecaedro": (20, 54, 36),
+    }
+    salida = {}
+    for nombre in sorted(datos):
+        f0, f1, f2 = datos[nombre]
+        h = [1, f0 - 3, f1 - 2 * f0 + 3, f2 - f1 + f0 - 1]
+        salida[nombre] = {
+            "f": [f0, f1, f2],
+            "h": h,
+            "euler": int(f0 - f1 + f2),
+            "maxwell": int(3 * f0 - 6),
+            "suma_h": int(sum(h)),
+            "h1_mas_1": int(h[1] + 1),
+            "palindromo": bool(h == h[::-1]),
+            "euler_ok": bool(f0 - f1 + f2 == 2),
+            "maxwell_ok": bool(f1 == 3 * f0 - 6 == 3 * (h[1] + 1)),
+            "suma_ok": bool(sum(h) == f2 and f1 == f0 + f2 - 2),
+            "h_ok": bool(h[0] == 1 and h[1] == f0 - 3
+                         and h[2] == f0 - 3 and h[3] == 1),
+        }
+        salida[nombre]["se_cumple"] = bool(
+            salida[nombre]["euler_ok"] and salida[nombre]["maxwell_ok"]
+            and salida[nombre]["suma_ok"] and salida[nombre]["h_ok"]
+            and salida[nombre]["palindromo"])
+    return salida
+
+
+def _rpd_fronteras():
+    """Recomputa fronteras simpliciales, ``f``- y ``h``-vectores."""
+    ico = _rpd_coordenadas_ico()
+    aristas_ico, _ = _rpd_aristas_minimas(ico)
+    caras_ico = _rpd_caras_triangulares(len(ico), aristas_ico)
+    octa = [(i, j) for i in range(6) for j in range(i + 1, 6)
+            if i // 2 != j // 2]
+    datos = {
+        "5celda": (5, [sum(1 << i for i in range(5) if i != d)
+                       for d in range(5)], 4),
+        "16celda": (8, [sum(1 << (2 * eje + s)
+                           for eje, s in enumerate(signos))
+                        for signos in _rpd_signos4()], 4),
+        "icosaedro": (len(ico), [sum(1 << v for v in cara)
+                                 for cara in caras_ico], 3),
+        "octaedro": (6, [sum(1 << v for v in cara)
+                         for cara in _rpd_caras_triangulares(6, octa)], 3),
+        "tetraedro": (4, [0b0111, 0b1011, 0b1101, 0b1110], 3),
+    }
+    salida = {}
+    for nombre in sorted(datos):
+        n, facetas, dimension = datos[nombre]
+        caras = set()
+        for mascara in facetas:
+            subconjunto = [v for v in range(n) if (mascara >> v) & 1]
+            for r in range(1, len(subconjunto) + 1):
+                for combinacion in _rpd_combinaciones(subconjunto, r):
+                    valor = 0
+                    for v in combinacion:
+                        valor |= 1 << v
+                    caras.add(valor)
+        f = [0] * n
+        for cara in caras:
+            f[bin(cara).count("1") - 1] += 1
+        extendido = [1] + f[:dimension]
+        h = []
+        for i in range(dimension + 1):
+            h.append(sum((-1) ** (i - j) * _rpd_comb(dimension - j, i - j)
+                         * extendido[j] for j in range(i + 1)))
+        euler = sum((-1) ** i * f[i] for i in range(n))
+        salida[nombre] = {
+            "dimension": dimension,
+            "f": f,
+            "h": h,
+            "palindromo": bool(h == h[::-1]),
+            "euler": int(euler),
+            "euler_ok": bool(euler == (2 if dimension % 2 == 1 else 0)),
+        }
+    return salida
+
+
+def _rpd_signos4():
+    salida = []
+    for a in (0, 1):
+        for b in (0, 1):
+            for c in (0, 1):
+                for d in (0, 1):
+                    salida.append((a, b, c, d))
+    return salida
+
+
+def _rpd_comb(n, k):
+    if k < 0 or k > n:
+        return 0
+    numerador = 1
+    for i in range(k):
+        numerador = numerador * (n - i)
+    denominador = 1
+    for i in range(k):
+        denominador = denominador * (i + 1)
+    return numerador // denominador
+
+
 def verificar(recibo):
     comprobaciones = []
 
@@ -4327,6 +5205,115 @@ def verificar(recibo):
     check("mbd_toro_h",
           mbd_testigos.get("toro_7", {}).get("dehn_sommerville", {})
           .get("h") == [1, 4, 10, -1])
+
+    # --- Rigidez, Laman y geometria platonica (v0.21.0) ----------------
+    rgp = recibo.get("rigidez_grados_libertad_platonica", {})
+    check("rgp_presente", isinstance(rgp, dict) and bool(rgp))
+    check("rgp_claves",
+          set(rgp) == {"testigos", "barrido_2d", "geometria", "fronteras",
+                       "leyes", "todas", "limites", "lectura"}, sorted(rgp))
+    rgp_testigos = rgp.get("testigos", {})
+    check("rgp_testigos", rgp_testigos == _rpd_tabla())
+    check("rgp_grupos",
+          sorted(rgp_testigos) ==
+          ["16celda", "5celda", "cubo", "dodecaedro", "icosaedro",
+           "octaedro", "tetraedro"],
+          sorted(rgp_testigos))
+    rgp_barrido = rgp.get("barrido_2d", {})
+    check("rgp_recomputo", rgp_barrido == _rpd_barrido(5))
+    check("rgp_barrido",
+          rgp_barrido.get("grafos") == 1098
+          and rgp_barrido.get("con_aristas_minimas") == 128
+          and rgp_barrido.get("laman") == 108
+          and rgp_barrido.get("no_laman") == 20
+          and rgp_barrido.get("libertad_minima") == 0)
+    rgp_2d = {t.get("nombre"): t
+              for t in rgp_barrido.get("testigos_2d", [])}
+    check("rgp_testigos_2d",
+          rgp_2d.get("K33", {}).get("rango") == 9
+          and rgp_2d.get("K33_conica", {}).get("rango") == 8
+          and rgp_2d.get("K33_conica", {}).get("grados_libertad") == 1
+          and rgp_2d.get("K33_conica", {}).get("autostress") == 1
+          and rgp_2d.get("prisma", {}).get("rango") == 9
+          and rgp_2d.get("prisma_desargues", {}).get("rango") == 8
+          and rgp_2d.get("prisma_desargues", {})
+          .get("realizacion") == "desargues")
+    rgp_geo = rgp.get("geometria", {})
+    check("rgp_geometria", rgp_geo == _rpd_geometria())
+    check("rgp_isostaticos",
+          rgp_testigos.get("icosaedro", {}).get("isostatico_3d") is True
+          and rgp_testigos.get("octaedro", {}).get("isostatico_3d") is True
+          and rgp_testigos.get("tetraedro", {}).get("isostatico_3d")
+          is True
+          and rgp_testigos.get("cubo", {}).get("isostatico_3d") is False
+          and rgp_testigos.get("dodecaedro", {})
+          .get("isostatico_3d") is False)
+    check("rgp_icosaedro",
+          rgp_geo.get("icosaedro", {}).get("aristas") == 30
+          and rgp_geo.get("icosaedro", {}).get("caras") == 20
+          and rgp_geo.get("icosaedro", {})
+          .get("todas_las_aristas_iguales") is True
+          and rgp_geo.get("icosaedro", {}).get("rango_3d") == 30
+          and rgp_geo.get("icosaedro", {}).get("isostatico_3d") is True)
+    check("rgp_dodecaedro",
+          rgp_geo.get("dodecaedro", {}).get("aristas") == 30
+          and rgp_geo.get("dodecaedro", {}).get("caras") == 12
+          and rgp_geo.get("dodecaedro", {})
+          .get("pentagonos_regulares") == 12
+          and rgp_geo.get("dodecaedro", {}).get("rango_3d") == 30
+          and rgp_geo.get("dodecaedro", {})
+          .get("grados_libertad_3d") == 24)
+    check("rgp_aurea",
+          rgp_geo.get("aurea", {}).get("cociente_aristas2")
+          == "3/2+1/2*r5"
+          and rgp_geo.get("aurea", {}).get("diferencia_radios")
+          == "-1/2+1/2*r5"
+          and rgp_geo.get("aurea", {}).get("cociente_ok") is True)
+    check("rgp_identidades",
+          rgp_geo.get("identidades", {}).get("norma_phi") == "-1"
+          and rgp_geo.get("identidades", {}).get("traza_phi") == "1"
+          and rgp_geo.get("identidades", {})
+          .get("phi_mas_conjugado") == "1"
+          and rgp_geo.get("identidades", {})
+          .get("phi_menos_conjugado") == "r5"
+          and rgp_geo.get("identidades", {}).get("todas") is True)
+    check("rgp_fibonacci",
+          len(rgp_geo.get("fibonacci", [])) == 13
+          and all(f.get("ok") for f in rgp_geo.get("fibonacci", [])))
+    check("rgp_dualidad",
+          rgp_geo.get("dualidad", {}).get("ok") is True)
+    check("rgp_fronteras", rgp.get("fronteras") == _rpd_fronteras())
+    rgp_leyes = rgp.get("leyes", {})
+    check("rgp_triangulaciones",
+          rgp_leyes.get("H_UNI_92", {}).get("triangulaciones")
+          == _rpd_triangulaciones())
+    check("rgp_refuerzos",
+          rgp_leyes.get("H_UNI_90", {}).get("refuerzos")
+          == _rpd_refuerzos())
+    check("rgp_leyes_claves",
+          sorted(rgp_leyes) == ["H_UNI_89", "H_UNI_90", "H_UNI_91",
+                                "H_UNI_92", "H_UNI_93"],
+          sorted(rgp_leyes))
+    for nombre in ("H_UNI_89", "H_UNI_90", "H_UNI_91", "H_UNI_92",
+                   "H_UNI_93"):
+        check(nombre + ": rgp_se_cumple",
+              rgp_leyes.get(nombre, {}).get("se_cumple") is True
+              and rgp_leyes.get(nombre, {}).get("nombre") == nombre)
+    check("rgp_cierre",
+          rgp_leyes.get("H_UNI_93", {}).get("sin_float") is True
+          and rgp_leyes.get("H_UNI_93", {})
+          .get("sin_rutas_absolutas") is True
+          and rgp_leyes.get("H_UNI_93", {}).get("leyes_ok") is True)
+    check("rgp_limites",
+          rgp.get("limites") == {"testigos": 7, "testigos_2d": 7,
+                                 "grafos_2d": 1098, "grafos_laman": 108,
+                                 "vertices_icosaedro": 12,
+                                 "vertices_dodecaedro": 20,
+                                 "pentagonos": 12, "fibonacci": 13,
+                                 "fronteras": 5, "leyes": 5})
+    check("rgp_lectura", isinstance(rgp.get("lectura"), str)
+          and bool(rgp.get("lectura")))
+    check("rgp_todas", rgp.get("todas") is True)
 
     consistencia = recibo.get("consistencia", {})
     afirmaciones = consistencia.get("afirmaciones", [])

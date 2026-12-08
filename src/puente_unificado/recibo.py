@@ -8,7 +8,7 @@ Estructura::
 
     {
       "esquema": "RECIBO_UNIFICADO_CORPUS",
-      "version": "0.20.0",
+      "version": "0.21.0",
       "sistema": {...},
       "instancias": {
          "ciclo_3_frustrado": {"lentes": {...}, "obstruccion": true},
@@ -158,6 +158,14 @@ sobre ``Q``, ``F_2`` y ``F_3``, el pseudo-determinante entero
 con el defecto exacto ``h_D = (-1)^D chi(Delta)``, la simetria de las
 esferas de homologia y el barrido exhaustivo ``n <= 4``
 ``H_UNI_84``-``H_UNI_88``.
+El bloque ``rigidez_grados_libertad_platonica`` (v0.21.0) anade el rango
+exacto de la matriz de rigidez sobre ``Q`` y su equivalencia con la
+condicion de Laman, los grados de libertad internos, la cuenta de Maxwell
+``rango <= 3n - 6`` sobre los siete testigos y la 16-celda, las
+coordenadas platonicas en ``Q(sqrt 5)`` con la dualidad, los doce
+pentagonos regulares y las identidades del numero aureo, y el ``h``-vector
+de las fronteras con el enlace Maxwell-Euler ``f_1 = 3f_0 - 6 =
+3(h_1 + 1)`` ``H_UNI_89``-``H_UNI_93``.
 """
 
 from . import __version__
@@ -182,6 +190,7 @@ from . import (
     orden_superior,
     ortogonal_dual_curvatura,
     persistencia,
+    rigidez_grados_libertad_platonica,
     torsion,
 )
 from .exacto import sellar
@@ -488,6 +497,9 @@ def construir_recibo():
         "morse_betti_determinante_dehn":
             morse_betti_determinante_dehn
             .construir_morse_betti_determinante_dehn(),
+        "rigidez_grados_libertad_platonica":
+            rigidez_grados_libertad_platonica
+            .construir_rigidez_grados_libertad_platonica(),
     }
     cuerpo["consistencia"] = _consistencia(instancias)
     return sellar(cuerpo)

@@ -2933,6 +2933,156 @@ def _estructura_morse_betti_dehn(bloque):
     return comprobaciones
 
 
+def _estructura_rigidez_platonica(bloque):
+    """Comprueba ``rigidez_grados_libertad_platonica`` (v0.21.0).
+
+    Recalcula desde los grafos y las coordenadas el rango exacto sobre
+    ``Q`` y ``Q(sqrt 5)``, el barrido de Laman, la tabla de Maxwell, las
+    fronteras y las triangulaciones.  La igualdad del diccionario completo
+    detecta cualquier campo alterado aunque el sello se haya rehecho.
+    """
+    if not isinstance(bloque, dict):
+        return [_comprobacion("rgp_presente", False, None)]
+    comprobaciones = [_comprobacion("rgp_presente", True)]
+    comprobaciones.append(_comprobacion(
+        "rgp_claves",
+        set(bloque) == {"testigos", "barrido_2d", "geometria", "fronteras",
+                        "leyes", "todas", "limites", "lectura"},
+        sorted(bloque)))
+
+    from . import rigidez_grados_libertad_platonica as rgp
+
+    testigos = bloque.get("testigos", {})
+    comprobaciones.append(_comprobacion(
+        "rgp_testigos", testigos == rgp.tabla_rigidez(),
+        sorted(testigos)))
+    comprobaciones.append(_comprobacion(
+        "rgp_grupos",
+        sorted(testigos) == ["16celda", "5celda", "cubo", "dodecaedro",
+                             "icosaedro", "octaedro", "tetraedro"],
+        sorted(testigos)))
+
+    barrido = bloque.get("barrido_2d", {})
+    try:
+        barrido_ok = barrido == rgp.rigidez_dos_dimensiones(5)
+    except (KeyError, TypeError, ValueError, IndexError):
+        barrido_ok = False
+    comprobaciones.append(_comprobacion("rgp_recomputo", barrido_ok))
+    comprobaciones.append(_comprobacion(
+        "rgp_barrido",
+        barrido.get("grafos") == 1098
+        and barrido.get("con_aristas_minimas") == 128
+        and barrido.get("laman") == 108
+        and barrido.get("no_laman") == 20
+        and barrido.get("libertad_minima") == 0))
+    realizaciones = {t.get("nombre"): t
+                     for t in barrido.get("testigos_2d", [])}
+    comprobaciones.append(_comprobacion(
+        "rgp_especiales",
+        realizaciones.get("K33", {}).get("rango") == 9
+        and realizaciones.get("K33_conica", {}).get("rango") == 8
+        and realizaciones.get("K33_conica", {})
+        .get("grados_libertad") == 1
+        and realizaciones.get("prisma", {}).get("rango") == 9
+        and realizaciones.get("prisma_desargues", {})
+        .get("rango") == 8))
+
+    geometria = bloque.get("geometria", {})
+    try:
+        geometria_ok = geometria == rgp.geometria_platonica()
+    except (KeyError, TypeError, ValueError, IndexError):
+        geometria_ok = False
+    comprobaciones.append(_comprobacion("rgp_geometria", geometria_ok))
+    ico = geometria.get("icosaedro", {})
+    dod = geometria.get("dodecaedro", {})
+    comprobaciones.append(_comprobacion(
+        "rgp_isostaticos",
+        testigos.get("icosaedro", {}).get("isostatico_3d") is True
+        and testigos.get("octaedro", {}).get("isostatico_3d") is True
+        and testigos.get("tetraedro", {}).get("isostatico_3d") is True
+        and testigos.get("cubo", {}).get("isostatico_3d") is False
+        and testigos.get("dodecaedro", {}).get("isostatico_3d")
+        is False))
+    comprobaciones.append(_comprobacion(
+        "rgp_icosaedro",
+        ico.get("aristas") == 30
+        and ico.get("caras") == 20
+        and ico.get("todas_las_aristas_iguales") is True
+        and ico.get("rango_3d") == 30))
+    comprobaciones.append(_comprobacion(
+        "rgp_dodecaedro",
+        dod.get("aristas") == 30
+        and dod.get("caras") == 12
+        and dod.get("pentagonos_regulares") == 12
+        and dod.get("rango_3d") == 30
+        and dod.get("grados_libertad_3d") == 24))
+    aurea = geometria.get("aurea", {})
+    comprobaciones.append(_comprobacion(
+        "rgp_aurea",
+        aurea.get("cociente_aristas2") == "3/2+1/2*r5"
+        and aurea.get("diferencia_radios") == "-1/2+1/2*r5"))
+    identidades = geometria.get("identidades", {})
+    comprobaciones.append(_comprobacion(
+        "rgp_identidades",
+        identidades.get("norma_phi") == "-1"
+        and identidades.get("traza_phi") == "1"
+        and identidades.get("phi_mas_conjugado") == "1"
+        and identidades.get("phi_menos_conjugado") == "r5"))
+    comprobaciones.append(_comprobacion(
+        "rgp_fibonacci",
+        len(geometria.get("fibonacci", [])) == 13
+        and all(f.get("ok") for f in geometria.get("fibonacci", []))))
+    comprobaciones.append(_comprobacion(
+        "rgp_dualidad", geometria.get("dualidad", {}).get("ok") is True))
+
+    try:
+        fronteras_ok = bloque.get("fronteras") == rgp.fronteras()
+    except (KeyError, TypeError, ValueError, IndexError):
+        fronteras_ok = False
+    comprobaciones.append(_comprobacion("rgp_fronteras", fronteras_ok))
+
+    leyes = bloque.get("leyes", {})
+    nombres = ("H_UNI_89", "H_UNI_90", "H_UNI_91", "H_UNI_92",
+               "H_UNI_93")
+    comprobaciones.append(_comprobacion(
+        "rgp_leyes_claves", set(leyes) == set(nombres), sorted(leyes)))
+    for nombre in nombres:
+        ley = leyes.get(nombre, {})
+        comprobaciones.append(_comprobacion(
+            "%s: rgp_se_cumple" % nombre,
+            ley.get("se_cumple") is True and ley.get("nombre") == nombre))
+    try:
+        refuerzos_ok = (leyes.get("H_UNI_90", {}).get("refuerzos")
+                        == rgp.refuerzos_3d())
+        triangulaciones_ok = (
+            leyes.get("H_UNI_92", {}).get("triangulaciones")
+            == rgp.triangulaciones())
+    except (KeyError, TypeError, ValueError, IndexError):
+        refuerzos_ok = False
+        triangulaciones_ok = False
+    comprobaciones.append(_comprobacion("rgp_refuerzos", refuerzos_ok))
+    comprobaciones.append(_comprobacion("rgp_triangulaciones",
+                                        triangulaciones_ok))
+    cierre = leyes.get("H_UNI_93", {})
+    comprobaciones.append(_comprobacion(
+        "rgp_cierre",
+        cierre.get("sin_float") is True
+        and cierre.get("sin_rutas_absolutas") is True
+        and cierre.get("leyes_ok") is True))
+    comprobaciones.append(_comprobacion(
+        "rgp_limites",
+        isinstance(bloque.get("limites"), dict)
+        and len(bloque.get("limites", {})) == 10,
+        sorted(bloque.get("limites", {}))))
+    comprobaciones.append(_comprobacion(
+        "rgp_lectura",
+        isinstance(bloque.get("lectura"), str)
+        and bool(bloque.get("lectura"))))
+    comprobaciones.append(_comprobacion(
+        "rgp_todas", bloque.get("todas") is True))
+    return comprobaciones
+
+
 def verificar_estructura(recibo):
     comprobaciones = []
     comprobaciones.append(_comprobacion(
@@ -3023,6 +3173,8 @@ def verificar_estructura(recibo):
         recibo.get("moore_penrose_k_polinomio")))
     comprobaciones.extend(_estructura_morse_betti_dehn(
         recibo.get("morse_betti_determinante_dehn")))
+    comprobaciones.extend(_estructura_rigidez_platonica(
+        recibo.get("rigidez_grados_libertad_platonica")))
 
     return {
         "ok": all(c["se_cumple"] for c in comprobaciones),
@@ -4234,6 +4386,58 @@ def self_test():
         check(nombre, bloque_mpk["leyes"][nombre]["se_cumple"])
     check("mpk_limites_seis", len(bloque_mpk["limites"]) == 6)
     check("mpk_todas", bloque_mpk["todas"])
+
+    # --- rigidez, Laman y geometria platonica (v0.21.0) ----------------
+    from . import rigidez_grados_libertad_platonica as rgp
+
+    tabla_rgp = rgp.tabla_rigidez()
+    check("rgp_siete_testigos", len(tabla_rgp) == 7)
+    check("rgp_icosaedro_isostatico",
+          tabla_rgp["icosaedro"]["isostatico_3d"] is True
+          and tabla_rgp["icosaedro"]["rango_3d"] == 30)
+    check("rgp_dodecaedro_flexible",
+          tabla_rgp["dodecaedro"]["libertad_3d"] == 24
+          and tabla_rgp["dodecaedro"]["isostatico_3d"] is False)
+    check("rgp_cubo_flexible",
+          tabla_rgp["cubo"]["libertad_3d"] == 6)
+    check("rgp_16celda_redundante",
+          tabla_rgp["16celda"]["redundantes_3d"] == 6)
+    barrido_rgp = rgp.rigidez_dos_dimensiones(5)
+    check("rgp_laman_108",
+          barrido_rgp["laman"] == 108
+          and barrido_rgp["no_laman"] == 20)
+    check("rgp_libertad_minima", barrido_rgp["libertad_minima"] == 0)
+    especiales = {t["nombre"]: t for t in barrido_rgp["testigos_2d"]}
+    check("rgp_k33_conica",
+          especiales["K33"]["rango"] == 9
+          and especiales["K33_conica"]["rango"] == 8)
+    check("rgp_prisma_desargues",
+          especiales["prisma"]["rango"] == 9
+          and especiales["prisma_desargues"]["rango"] == 8)
+    refuerzos_rgp = rgp.refuerzos_3d()
+    check("rgp_cubo_refuerzo",
+          refuerzos_rgp["cubo"]["aristas"] == 18
+          and refuerzos_rgp["cubo"]["isostatico"])
+    check("rgp_dodecaedro_refuerzo",
+          refuerzos_rgp["dodecaedro"]["aristas"] == 54
+          and refuerzos_rgp["dodecaedro"]["isostatico"])
+    geometria_rgp = rgp.geometria_platonica()
+    check("rgp_phi_identidades",
+          geometria_rgp["identidades"]["norma_phi"] == "-1"
+          and geometria_rgp["identidades"]["traza_phi"] == "1")
+    check("rgp_doce_pentagonos",
+          geometria_rgp["dodecaedro"]["pentagonos_regulares"] == 12)
+    check("rgp_dualidad", geometria_rgp["dualidad"]["ok"])
+    triangulaciones_rgp = rgp.triangulaciones()
+    check("rgp_maxwell_euler",
+          all(t["maxwell"] == 3 * (t["h"][1] + 1)
+              and t["suma_h"] == t["f"][2]
+              for t in triangulaciones_rgp.values()))
+    bloque_rgp = rgp.construir_rigidez_grados_libertad_platonica()
+    for nombre in ("H_UNI_89", "H_UNI_90", "H_UNI_91", "H_UNI_92",
+                   "H_UNI_93"):
+        check(nombre, bloque_rgp["leyes"][nombre]["se_cumple"])
+    check("rgp_todas", bloque_rgp["todas"])
 
     return {
         "ok": all(c["se_cumple"] for c in comprobaciones),
