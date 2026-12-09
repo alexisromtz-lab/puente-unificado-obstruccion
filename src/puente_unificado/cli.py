@@ -27,6 +27,7 @@ from .recibo import construir_recibo
 from .verificador import self_test, verificar
 
 NOMBRE_POR_DEFECTO = "RECIBO_UNIFICADO_CORPUS.json"
+NOMBRE_ESTADO = "ESTADO_PROGRESIVO_PUENTE.json"
 
 
 def _ruta(ruta):
@@ -39,6 +40,17 @@ def generar(ruta=NOMBRE_POR_DEFECTO):
     with open(ruta, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(texto)
     return recibo, ruta
+
+
+def generar_estado(ruta=NOMBRE_ESTADO):
+    """Genera el indice progresivo ``ESTADO_PROGRESIVO_PUENTE.json``."""
+    from .estado_progresivo import estado_progresivo
+
+    indice = estado_progresivo(construir_recibo())
+    texto = json_canonico(indice) + "\n"
+    with open(ruta, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(texto)
+    return indice, ruta
 
 
 def leer(ruta=NOMBRE_POR_DEFECTO):
@@ -92,7 +104,8 @@ def _mutar(recibo):
     ``laplaciano_rigidez_cauchy_dualidad`` de ``v0.22.0`` y el bloque
     ``maxwell_calladine_prestress`` de ``v0.23.0``, el bloque
     ``rigidez_4d_simetria_no_psd`` de ``v0.24.0`` y el bloque
-    ``atlas_prestress_estructural`` de ``v0.24.0``.  El sello
+    ``atlas_prestress_estructural`` de ``v0.24.0`` y el bloque
+    ``estratos_gauge_afin`` de ``v0.25.0``.  El sello
     re-hecho es correcto, asi que la unica defensa posible es recalcular
     las matematicas.
     """
@@ -327,16 +340,28 @@ def _mutar(recibo):
                    "H_UNI_112", "H_UNI_113"):
         ape["leyes"][nombre]["se_cumple"] = False
     ape["todas"] = False
+    est = copia["estratos_gauge_afin"]
+    est["afin"]["k5"]["rango"] = 10
+    est["soporte"]["base"]["moviles"] = list(range(20))
+    est["escalar"]["casos"]["k5"]["tau"] = ["5"]
+    est["gauge"]["escala"]["k6"]["rango_invariante"] = False
+    est["gauge"]["censo"]["automorfismos"] = 35
+    est["rango_uno"]["k6"]["direcciones"] = 4
+    est["h5"]["base"]["rango"] = 12
+    for nombre in ("H_UNI_114", "H_UNI_115", "H_UNI_116", "H_UNI_117",
+                   "H_UNI_118", "H_UNI_119"):
+        est["leyes"][nombre]["se_cumple"] = False
+    est["todas"] = False
     return sellar(copia)
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(
         prog="puente.py",
-        description="Puente unificado de obstrucciones de frontera (v0.24.0).",
+        description="Puente unificado de obstrucciones de frontera (v0.25.0).",
     )
     parser.add_argument("--self-test", action="store_true",
-                        help="prueba las seis lentes, la torre, la persistencia, la dualidad, los joins, la homologia entera, Stanley-Reisner/Morse, Hochster/Morse/copa, Auslander-Terai/colapso/UCT, BEH/Gorenstein/Hodge, Kirchhoff/Froberg/Macaulay, Hodge/Forman/Reisner, Betti/calor/Ollivier/rigidez, el nucleo fraccionario, independencia/nervio/evasividad, ortogonal/dual/curvatura Moore-Penrose/polinomio-K/Morse-Betti/Dehn-Sommerville, rigidez/Laman/geometria platonica y Laplaciano de rigidez/Cauchy-Dehn/dualidad polar y Maxwell-Calladine/autotensiones/prestress, rigidez 4D/simetria/no-PSD y atlas estructural del prestress")
+                        help="prueba las seis lentes, la torre, la persistencia, la dualidad, los joins, la homologia entera, Stanley-Reisner/Morse, Hochster/Morse/copa, Auslander-Terai/colapso/UCT, BEH/Gorenstein/Hodge, Kirchhoff/Froberg/Macaulay, Hodge/Forman/Reisner, Betti/calor/Ollivier/rigidez, el nucleo fraccionario, independencia/nervio/evasividad, ortogonal/dual/curvatura Moore-Penrose/polinomio-K/Morse-Betti/Dehn-Sommerville, rigidez/Laman/geometria platonica y Laplaciano de rigidez/Cauchy-Dehn/dualidad polar y Maxwell-Calladine/autotensiones/prestress, rigidez 4D/simetria/no-PSD atlas estructural del prestress y estratos afin/escalar/gauge")
     parser.add_argument("--generar", nargs="?", const=NOMBRE_POR_DEFECTO,
                         default=None, metavar="RUTA",
                         help="genera el recibo sellado (por defecto %s)"
@@ -344,6 +369,10 @@ def main(argv=None):
     parser.add_argument("--verificar", nargs="?", const=NOMBRE_POR_DEFECTO,
                         default=None, metavar="RUTA",
                         help="verifica sello, estructura y recomputo")
+    parser.add_argument("--estado", nargs="?", const=NOMBRE_ESTADO,
+                        default=None, metavar="RUTA",
+                        help="genera el indice progresivo (por defecto %s)"
+                             % NOMBRE_ESTADO)
     parser.add_argument("--mutacion", action="store_true",
                         help="prueba que una mutacion del recibo se rechaza (RC 1)")
     args = parser.parse_args(argv)
@@ -356,6 +385,13 @@ def main(argv=None):
             if not c["se_cumple"]:
                 print("  FALLA: %s" % (c["comprobacion"],))
         return 0 if resultado["ok"] else 1
+
+    if args.estado is not None and args.generar is None \
+            and args.verificar is None:
+        indice, ruta = generar_estado(_ruta(args.estado))
+        print("estado generado: %s" % (ruta,))
+        print("leyes: %d" % (len(indice["leyes"]),))
+        return 0
 
     if args.generar is not None and args.verificar is None:
         recibo, ruta = generar(_ruta(args.generar))

@@ -130,9 +130,9 @@ class PruebasRecibo(unittest.TestCase):
 
     def test_claves_v015_intactas(self):
         # v0.22.0 anade ``laplaciano_rigidez_cauchy_dualidad``,
-        # v0.23.0 ``maxwell_calladine_prestress`` y v0.24.0
+        # v0.23.0 ``maxwell_calladine_prestress``, v0.24.0
         # ``rigidez_4d_simetria_no_psd`` y ``atlas_prestress_estructural``
-        # sin tocar lo previo.
+        # y v0.25.0 ``estratos_gauge_afin`` sin tocar lo previo.
         self.assertEqual(
             set(self.recibo),
             {"esquema", "version", "sistema", "instancias",
@@ -156,6 +156,7 @@ class PruebasRecibo(unittest.TestCase):
              "maxwell_calladine_prestress",
              "rigidez_4d_simetria_no_psd",
              "atlas_prestress_estructural",
+             "estratos_gauge_afin",
              "consistencia", "sha256"},
         )
         c3 = self.recibo["instancias"]["ciclo_3_frustrado"]["lentes"][
@@ -163,8 +164,8 @@ class PruebasRecibo(unittest.TestCase):
         self.assertEqual(c3["delta_global"], 1)
         self.assertEqual(c3["invariantes_smith"], [1, 1, 2])
 
-    def test_version_diecisiete(self):
-        self.assertEqual(self.recibo["version"], "0.24.0")
+    def test_version_dieciocho(self):
+        self.assertEqual(self.recibo["version"], "0.25.0")
 
     def test_bloque_torre_presente(self):
         torre = self.recibo["torre_obstruccion"]

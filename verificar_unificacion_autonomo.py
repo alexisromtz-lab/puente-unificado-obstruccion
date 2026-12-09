@@ -150,7 +150,7 @@ import sys
 from fractions import Fraction
 
 ESQUEMA = "RECIBO_UNIFICADO_CORPUS"
-VERSION = "0.24.0"
+VERSION = "0.25.0"
 INSTANCIAS = ["arbol_abierto", "ciclo_3_frustrado", "ciclo_4_consistente"]
 LENTES = [
     "algebra_fp",
@@ -4971,8 +4971,769 @@ def _ape_datos():
     }
 
 
+# ---------------------------------------------------------------------------
+# Estratos, gauge y capa afin (v0.25.0, H_UNI_114-H_UNI_119)
+# ---------------------------------------------------------------------------
 
-def verificar(recibo):
+_EGA_A3 = [[1, 2, 0], [0, 1, 0], [0, 0, 3]]
+_EGA_B3 = (1, -2, 5)
+_EGA_A4 = [[1, 2, 0, 0], [0, 1, 0, 0], [0, 0, 3, 0], [0, 0, 0, 1]]
+_EGA_B4 = (1, -2, 5, -7)
+_EGA_ESCALAS = (_R5(-1), _R5(3), _R5(5, 0) / _R5(2, 0))
+
+
+def _ega_aplicar(puntos, matriz, traslacion):
+    dimension = len(matriz)
+    salida = []
+    for punto in puntos:
+        salida.append(tuple(
+            sum((matriz[k][c] * punto[c] for c in range(dimension)), _CERO5)
+            + traslacion[k] for k in range(dimension)))
+    return salida
+
+
+def _ega_det(matriz):
+    n = len(matriz)
+    if n == 1:
+        return matriz[0][0]
+    total = 0
+    for j in range(n):
+        menor = [[matriz[i][k] for k in range(n) if k != j]
+                 for i in range(1, n)]
+        total = total + ((-1) ** j) * matriz[0][j] * _ega_det(menor)
+    return total
+
+
+def _ega_afin_equivalente(puntos, imagen, dimension):
+    """Sistema ``imagen_i = A p_i + b`` resuelto sobre ``Q(sqrt 5)``."""
+    incognitas = dimension * (dimension + 1)
+    filas = []
+    for i in range(len(puntos)):
+        for r in range(dimension):
+            fila = [_CERO5] * incognitas
+            for k in range(dimension):
+                fila[r * dimension + k] = puntos[i][k]
+            fila[dimension * dimension + r] = _UNO5
+            fila.append(imagen[i][r])
+            filas.append(fila)
+    pivote = 0
+    for c in range(incognitas):
+        elegido = None
+        for i in range(pivote, len(filas)):
+            if filas[i][c] != _CERO5:
+                elegido = i
+                break
+        if elegido is None:
+            continue
+        filas[pivote], filas[elegido] = filas[elegido], filas[pivote]
+        inverso = _UNO5 / filas[pivote][c]
+        filas[pivote] = [x * inverso for x in filas[pivote]]
+        for i in range(len(filas)):
+            if i != pivote and filas[i][c] != _CERO5:
+                factor = filas[i][c]
+                filas[i] = [a - factor * b
+                            for a, b in zip(filas[i], filas[pivote])]
+        pivote += 1
+        if pivote == len(filas):
+            break
+    for fila in filas:
+        if all(x == _CERO5 for x in fila[:incognitas]) \
+                and fila[incognitas] != _CERO5:
+            return False
+    return True
+
+
+def _ega_canonizar(omega):
+    for x in omega:
+        if x != _CERO5:
+            return tuple(y / x for y in omega)
+    return None
+
+
+def _ega_direcciones(vectores):
+    vistas = {}
+    for vector in vectores:
+        clave = _ega_canonizar(vector)
+        if clave is None or clave in vistas:
+            continue
+        vistas[clave] = vector
+    return list(vistas.values())
+
+
+def _ega_soporte_aristas(aristas, omega):
+    soporte = set()
+    for (i, j), peso in zip(aristas, omega):
+        if peso != _CERO5:
+            soporte.add(i)
+            soporte.add(j)
+    return sorted(soporte)
+
+
+def _ega_casos_afines():
+    casos = _mcp_casos()
+    cuatro = _r4d_vertices()
+    return (
+        ("k5", casos["k5"][0], casos["k5"][1], 3, _EGA_A3, _EGA_B3),
+        ("k6", casos["k6"][0], casos["k6"][1], 3, _EGA_A3, _EGA_B3),
+        ("conica", casos["k33_conica"][0], casos["k33_conica"][1], 3,
+         _EGA_A3, _EGA_B3),
+        ("dieciseis_celdas", cuatro["dieciseis_celdas"][0],
+         cuatro["dieciseis_celdas"][1], 4, _EGA_A4, _EGA_B4),
+        ("veinticuatro_celdas", cuatro["veinticuatro_celdas"][0],
+         cuatro["veinticuatro_celdas"][1], 4, _EGA_A4, _EGA_B4),
+    )
+
+
+def _ega_afin_invariancia():
+    detalle = {}
+    for nombre, puntos, aristas, dimension, matriz, traslacion \
+            in _ega_casos_afines():
+        n = len(puntos)
+        imagen = _ega_aplicar(puntos, matriz, traslacion)
+        rigidez = _mcp_rigidez(puntos, aristas, dimension)
+        rigidez_imagen = _mcp_rigidez(imagen, aristas, dimension)
+        identidad = True
+        for e in range(len(aristas)):
+            for i in range(n):
+                for k in range(dimension):
+                    esperado = _CERO5
+                    for c in range(dimension):
+                        esperado = (esperado
+                                    + rigidez[e][dimension * i + c]
+                                    * matriz[k][c])
+                    if rigidez_imagen[e][dimension * i + k] != esperado:
+                        identidad = False
+        base = _mcp_autotensiones(puntos, aristas, dimension)
+        base_imagen = _mcp_autotensiones(imagen, aristas, dimension)
+        rango = int(_lrc_rango_filas(rigidez, dimension * n))
+        rango_imagen = int(_lrc_rango_filas(rigidez_imagen, dimension * n))
+        omegas = [_mcp_texto_matriz(_mcp_matriz_tensiones(n, aristas, w))
+                  for w in _ega_direcciones(base)]
+        omegas_imagen = [
+            _mcp_texto_matriz(_mcp_matriz_tensiones(n, aristas, w))
+            for w in _ega_direcciones(base_imagen)]
+        detalle[nombre] = {
+            "vertices": n,
+            "aristas": len(aristas),
+            "dimension": dimension,
+            "determinante": int(_ega_det(matriz)),
+            "identidad_rigidez": bool(identidad),
+            "base_identica": bool(base == base_imagen),
+            "direcciones": len(_ega_direcciones(base)),
+            "rango": rango,
+            "rango_imagen": rango_imagen,
+            "autotensiones": len(base),
+            "autotensiones_imagen": len(base_imagen),
+            "grados_internos": int(dimension * n - rango
+                                   - dimension * (dimension + 1) // 2),
+            "grados_internos_imagen": int(
+                dimension * n - rango_imagen
+                - dimension * (dimension + 1) // 2),
+            "omega_identicas": bool(omegas == omegas_imagen),
+        }
+    return detalle
+
+
+def _ega_soporte():
+    puntos, aristas, _ = _mcp_casos()["dodecaedro_refuerzo_sin_arista"]
+    n = len(puntos)
+    total = 3 * n
+
+    def medir(realizacion):
+        rigidez = _mcp_rigidez(realizacion, aristas, 3)
+        triviales = _ape_trivial(realizacion, 3)
+        internos = _lrc_nucleo(rigidez + triviales, total)
+        nucleo = _lrc_nucleo(rigidez, total)
+        soporte = []
+        for i in range(n):
+            if any(internos[0][3 * i + c] != _CERO5 for c in range(3)):
+                soporte.append(i)
+        return {
+            "rango": int(_lrc_rango_filas(rigidez, total)),
+            "dim_ker": len(nucleo),
+            "dim_interna": len(internos),
+            "moviles": soporte,
+            "fijos": [i for i in range(n) if i not in soporte],
+        }
+
+    base = medir(puntos)
+    escalas = []
+    for k in range(3):
+        coordenadas = []
+        for punto in puntos:
+            fila = list(punto)
+            if k == 0:
+                fila[0] = fila[0] * 2
+            coordenadas.append(tuple(fila))
+        escalas.append(medir(coordenadas))
+    ortogonal = medir([tuple((-p[0], p[1], p[2])) for p in puntos])
+    return {
+        "grafo": "dodecaedro_refuerzo_sin_arista",
+        "vertices": n,
+        "aristas": len(aristas),
+        "base": base,
+        "diag_2_1_1": escalas[0],
+        "diag_1_2_1": escalas[1],
+        "diag_1_1_2": escalas[2],
+        "reflexion_ortogonal": ortogonal,
+    }
+
+
+def _ega_obstruccion():
+    casos = (
+        ("k5", _mcp_casos()["k5"][0], _mcp_casos()["k5"][1], 3),
+        ("k6", _mcp_casos()["k6"][0], _mcp_casos()["k6"][1], 3),
+        ("conica", _mcp_casos()["k33_conica"][0],
+         _mcp_casos()["k33_conica"][1], 3),
+        ("dieciseis_celdas", _r4d_vertices()["dieciseis_celdas"][0],
+         _r4d_vertices()["dieciseis_celdas"][1], 4),
+        ("veinticuatro_celdas", _r4d_vertices()["veinticuatro_celdas"][0],
+         _r4d_vertices()["veinticuatro_celdas"][1], 4),
+    )
+    detalle = {}
+    for nombre, puntos, aristas, dimension in casos:
+        n = len(puntos)
+        base = _mcp_autotensiones(puntos, aristas, dimension)
+        taus = []
+        trazas = []
+        inercias = []
+        doble = True
+        for omega in base:
+            matriz = _mcp_matriz_tensiones(n, aristas, omega)
+            tau = sum(omega, _CERO5)
+            traza = _mcp_traza(matriz)
+            doble = doble and (traza == 2 * tau)
+            taus.append(_rpd_texto(tau))
+            trazas.append(_rpd_texto(traza))
+            inercias.append(list(_mcp_inercia(matriz)))
+        proyeccion = (int(_lrc_rango_filas(base, len(aristas)))
+                      if base else 0)
+        tau_nulo = bool(base) and all(t == "0" for t in set(taus))
+        detalle[nombre] = {
+            "autotensiones": len(base),
+            "tau": sorted(set(taus)),
+            "traza": sorted(set(trazas)),
+            "traza_doble_tau": bool(doble),
+            "inercias": sorted(set(tuple(x) for x in inercias)),
+            "proyeccion_inyectiva": bool(proyeccion == len(base)),
+            "tau_nulo": tau_nulo,
+            "todas_indefinidas": bool(
+                base and all(x[0] > 0 and x[1] > 0 for x in inercias)),
+            "todas_psd": bool(base and all(x[1] == 0 for x in inercias)),
+        }
+    k6 = _mcp_casos()["k6"]
+    omega = [2] * len(k6[1])
+    for indice, (i, j) in enumerate(k6[1]):
+        if (i, j) in ((0, 1), (2, 3), (4, 5)):
+            omega[indice] = -4
+    matriz = _mcp_matriz_tensiones(6, k6[1], omega)
+    uniforme = {
+        "omega_arista": "2",
+        "omega_diagonal": "-4",
+        "tau": _rpd_texto(sum((_R5(x) for x in omega), _CERO5)),
+        "traza": _rpd_texto(_mcp_traza(matriz)),
+        "inercia": list(_mcp_inercia(matriz)),
+        "semidefinida": bool(_mcp_semidefinida(matriz)),
+    }
+    return {"casos": detalle, "k6_uniforme": uniforme}
+
+
+def _ega_escala():
+    casos = (
+        ("k5", _mcp_casos()["k5"][0], _mcp_casos()["k5"][1], 3),
+        ("k6", _mcp_casos()["k6"][0], _mcp_casos()["k6"][1], 3),
+        ("conica", _mcp_casos()["k33_conica"][0],
+         _mcp_casos()["k33_conica"][1], 3),
+        ("dieciseis_celdas", _r4d_vertices()["dieciseis_celdas"][0],
+         _r4d_vertices()["dieciseis_celdas"][1], 4),
+    )
+    detalle = {}
+    for nombre, puntos, aristas, dimension in casos:
+        n = len(puntos)
+        base = _mcp_autotensiones(puntos, aristas, dimension)
+        if not base:
+            continue
+        omega = base[0]
+        matriz = _mcp_matriz_tensiones(n, aristas, omega)
+        rango = int(_lrc_rango_filas(matriz, n))
+        registros = {}
+        for c in _EGA_ESCALAS:
+            escalada = [c * x for x in omega]
+            matriz_c = _mcp_matriz_tensiones(n, aristas, escalada)
+            proporcional = all(
+                matriz_c[i][j] == c * matriz[i][j]
+                for i in range(n) for j in range(n))
+            p0, n0, _ = _mcp_inercia(matriz)
+            p1, n1, _ = _mcp_inercia(matriz_c)
+            if c == _R5(-1):
+                inercia_esperada = [n0, p0, n - p0 - n0]
+            else:
+                inercia_esperada = [p0, n0, n - p0 - n0]
+            registros[_rpd_texto(c)] = {
+                "proporcional": bool(proporcional),
+                "rango": int(_lrc_rango_filas(matriz_c, n)),
+                "inercia": [p1, n1, n - p1 - n1],
+                "inercia_esperada": inercia_esperada,
+            }
+        detalle[nombre] = {
+            "rango": rango,
+            "escalas": registros,
+            "rango_invariante": bool(
+                all(r["rango"] == rango for r in registros.values())),
+            "inercia_esperada": bool(
+                all(r["inercia"] == r["inercia_esperada"]
+                    for r in registros.values())),
+        }
+    return detalle
+
+
+def _ega_omega_uniforme_k6(aristas):
+    omega = [2] * len(aristas)
+    for indice, (i, j) in enumerate(aristas):
+        if (i, j) in ((0, 1), (2, 3), (4, 5)):
+            omega[indice] = -4
+    return omega
+
+
+def _ega_proyector():
+    casos = []
+    k5 = _mcp_casos()["k5"]
+    casos.append(("k5", k5[0], k5[1],
+                  _mcp_autotensiones(k5[0], k5[1], 3)[0]))
+    k6 = _mcp_casos()["k6"]
+    base_k6 = _mcp_autotensiones(k6[0], k6[1], 3)
+    casos.append(("k6_rango_uno", k6[0], k6[1], base_k6[0]))
+    casos.append(("k6_rango_dos", k6[0], k6[1], base_k6[1]))
+    casos.append(("k6_uniforme", k6[0], k6[1],
+                  _ega_omega_uniforme_k6(k6[1])))
+    conica = _mcp_casos()["k33_conica"]
+    casos.append(("conica", conica[0], conica[1],
+                  _mcp_autotensiones(conica[0], conica[1], 3)[0]))
+    dieciseis = _r4d_vertices()["dieciseis_celdas"]
+    casos.append(("dieciseis_celdas", dieciseis[0], dieciseis[1],
+                  _mcp_autotensiones(dieciseis[0], dieciseis[1], 4)[0]))
+    detalle = {}
+    for nombre, puntos, aristas, omega in casos:
+        n = len(puntos)
+        matriz = _mcp_matriz_tensiones(n, aristas, omega)
+        rango = int(_lrc_rango_filas(matriz, n))
+        traza = _mcp_traza(matriz)
+        cuadrado = _mcp_producto(matriz, matriz)
+        vale = bool(rango > 0 and all(
+            cuadrado[i][j] == (traza / rango) * matriz[i][j]
+            for i in range(n) for j in range(n)))
+        detalle[nombre] = {
+            "rango": rango,
+            "traza": _rpd_texto(traza),
+            "factor": _rpd_texto(traza / rango) if rango else "0",
+            "cumple": vale,
+        }
+    return detalle
+
+
+def _ega_factor_proporcional(imagen, base):
+    factor = None
+    for i in range(len(base)):
+        for j in range(len(base)):
+            if base[i][j] == _CERO5:
+                if imagen[i][j] != _CERO5:
+                    return None
+                continue
+            valor = imagen[i][j] / base[i][j]
+            if factor is None:
+                factor = valor
+            elif valor != factor:
+                return None
+    return factor
+
+
+def _ega_signo_permutacion(permutacion):
+    n = len(permutacion)
+    visto = [False] * n
+    signo = 1
+    for i in range(n):
+        if visto[i]:
+            continue
+        j = i
+        longitud = 0
+        while not visto[j]:
+            visto[j] = True
+            j = permutacion[j]
+            longitud += 1
+        if longitud % 2 == 0:
+            signo = -signo
+    return signo
+
+
+def _ega_censo():
+    conica = _mcp_casos()["k33_conica"]
+    puntos, aristas = conica[0], conica[1]
+    base = _mcp_autotensiones(puntos, aristas, 3)
+    matriz = _mcp_matriz_tensiones(6, aristas, base[0])
+    menores = {}
+    inercias = {}
+    factores = {}
+    signos = {}
+    permutaciones = list(itertools.permutations(range(3)))
+    for permutacion_a in permutaciones:
+        for permutacion_b in permutaciones:
+            orden = list(permutacion_a) + [3 + i for i in permutacion_b]
+            imagen = [puntos[orden[i]] for i in range(6)]
+            base_imagen = _mcp_autotensiones(imagen, aristas, 3)
+            matriz_imagen = _mcp_matriz_tensiones(6, aristas,
+                                                  base_imagen[0])
+            negativos = sum(1 for x in _mcp_menores_principales(matriz_imagen)
+                            if x < _CERO5)
+            clave_menor = str(negativos)
+            menores[clave_menor] = menores.get(clave_menor, 0) + 1
+            p, n, c = _mcp_inercia(matriz_imagen)
+            clave_inercia = "%d,%d,%d" % (p, n, c)
+            inercias[clave_inercia] = inercias.get(clave_inercia, 0) + 1
+            conjugada = [[matriz[orden[i]][orden[j]] for j in range(6)]
+                         for i in range(6)]
+            factor = _ega_factor_proporcional(matriz_imagen, conjugada)
+            clave_factor = "None" if factor is None else _rpd_texto(factor)
+            factores[clave_factor] = factores.get(clave_factor, 0) + 1
+            signo = (_ega_signo_permutacion(permutacion_a)
+                     * _ega_signo_permutacion(permutacion_b))
+            clave_signo = "%d|%s" % (signo, clave_menor)
+            signos[clave_signo] = signos.get(clave_signo, 0) + 1
+    negada = [[-x for x in fila] for fila in matriz]
+    negativos = sum(1 for x in _mcp_menores_principales(matriz)
+                    if x < _CERO5)
+    negativos_negada = sum(1 for x in _mcp_menores_principales(negada)
+                           if x < _CERO5)
+    return {
+        "automorfismos": sum(menores.values()),
+        "menores": menores,
+        "inercias": inercias,
+        "factores": factores,
+        "signos": signos,
+        "omega": {
+            "menores": negativos,
+            "inercia": list(_mcp_inercia(matriz)),
+            "menores_negada": negativos_negada,
+            "inercia_negada": list(_mcp_inercia(negada)),
+            "escala_positiva_preserva": bool(
+                sum(1 for x in _mcp_menores_principales(
+                    [[2 * x for x in fila] for fila in matriz])
+                    if x < _CERO5) == negativos),
+        },
+    }
+
+
+def _ega_dependencias(puntos, conjunto, dimension):
+    filas = [[_UNO5] * len(conjunto)]
+    for k in range(dimension):
+        filas.append([puntos[i][k] for i in conjunto])
+    return _lrc_nucleo(filas, len(conjunto))
+
+
+def _ega_es_clique(aristas, conjunto):
+    conjunto = set(conjunto)
+    for i in conjunto:
+        for j in conjunto:
+            if i < j and (i, j) not in aristas:
+                return False
+    return True
+
+
+def _ega_direcciones_rango_uno(puntos, aristas, dimension):
+    n = len(puntos)
+    encontradas = []
+    subconjuntos = 0
+    candidatos = 0
+    for tamano in range(dimension + 1, n + 1):
+        for conjunto in itertools.combinations(range(n), tamano):
+            if not _ega_es_clique(aristas, conjunto):
+                continue
+            subconjuntos += 1
+            for g in _ega_dependencias(puntos, conjunto, dimension):
+                if any(x == _CERO5 for x in g):
+                    continue
+                candidatos += 1
+                vector = [_CERO5] * n
+                for indice, i in enumerate(conjunto):
+                    vector[i] = g[indice]
+                omega = [-vector[a] * vector[b] for (a, b) in aristas]
+                encontradas.append((conjunto, vector, omega))
+    return {
+        "subconjuntos": subconjuntos,
+        "candidatos": candidatos,
+        "encontradas": encontradas,
+    }
+
+
+def _ega_familias_rango_uno(puntos, aristas, dimension, base):
+    """Familias ``g -> g g^T`` de cliques con dependencia afin ``dim >= 2``.
+
+    Un conjunto ``Z`` con ``|Z| - dim_aff(Z) - 1 >= 2`` dependencias
+    independientes aporta una familia infinita de direcciones de rango uno.
+    Se comprueba con un testigo de coeficientes enteros y sin ceros que su
+    ``Omega`` tiene rango ``1``, inercia ``(1, 0, |Z| - 1)`` y vive en ``S``.
+    """
+    n = len(puntos)
+    salida = []
+    for tamano in range(dimension + 1, n + 1):
+        for conjunto in itertools.combinations(range(n), tamano):
+            if not _ega_es_clique(aristas, conjunto):
+                continue
+            dependencias = _ega_dependencias(puntos, conjunto, dimension)
+            if len(dependencias) < 2:
+                continue
+            testigo = None
+            for coefs in itertools.product((1, 2, 3), repeat=len(dependencias)):
+                g = []
+                for i in range(tamano):
+                    total = _CERO5
+                    for r, c in enumerate(coefs):
+                        total = total + c * dependencias[r][i]
+                    g.append(total)
+                if all(x != _CERO5 for x in g):
+                    testigo = g
+                    break
+            if testigo is None:
+                continue
+            vector = [_CERO5] * n
+            for indice, i in enumerate(conjunto):
+                vector[i] = testigo[indice]
+            omega = [-vector[a] * vector[b] for (a, b) in aristas]
+            matriz = _mcp_matriz_tensiones(n, aristas, omega)
+            salida.append({
+                "vertices": list(conjunto),
+                "dependencias": len(dependencias),
+                "rango": int(_lrc_rango_filas(matriz, n)),
+                "inercia": list(_mcp_inercia(matriz)),
+                "en_S": bool(_lrc_rango_filas(
+                    [list(w) for w in base] + [omega], len(aristas))
+                    == len(base)),
+                "soporte": len(_ega_soporte_aristas(aristas, omega)),
+            })
+    return salida
+
+
+def _ega_rango_uno():
+    detalle = {}
+    for nombre, puntos, aristas, dimension, _, _ in _ega_casos_afines():
+        if nombre == "veinticuatro_celdas":
+            continue
+        base = _mcp_autotensiones(puntos, aristas, dimension)
+        if not base:
+            continue
+        rango = int(_lrc_rango_filas(
+            _mcp_matriz_tensiones(len(puntos), aristas, base[0]),
+            len(puntos)))
+        if rango != 1:
+            continue
+        escaneo = _ega_direcciones_rango_uno(puntos, aristas, dimension)
+        detalle[nombre] = {
+            "autotensiones": len(base),
+            "rango": rango,
+            "aisladas": len(_ega_direcciones(
+                [omega for _, _, omega in escaneo["encontradas"]])),
+            "familias": _ega_familias_rango_uno(puntos, aristas,
+                                                dimension, base),
+            "soportes": [list(s) for s in sorted(set(
+                tuple(_ega_soporte_aristas(aristas, omega))
+                for _, _, omega in escaneo["encontradas"]))],
+            "subconjuntos": escaneo["subconjuntos"],
+            "candidatos": escaneo["candidatos"],
+        }
+    k6 = _mcp_casos()["k6"]
+    puntos, aristas = k6[0], k6[1]
+    base = _mcp_autotensiones(puntos, aristas, 3)
+    escaneo = _ega_direcciones_rango_uno(puntos, aristas, 3)
+    direcciones = _ega_direcciones(
+        [omega for _, _, omega in escaneo["encontradas"]])
+    soportes = [list(s) for s in sorted(set(
+        tuple(_ega_soporte_aristas(aristas, omega)) for omega in direcciones))]
+    en_s = all(
+        _lrc_rango_filas([list(w) for w in base] + [omega], len(aristas))
+        == len(base) for omega in direcciones)
+    rangos = [int(_lrc_rango_filas(
+        _mcp_matriz_tensiones(6, aristas, omega), 6))
+        for omega in direcciones]
+    inercias = [list(_mcp_inercia(
+        _mcp_matriz_tensiones(6, aristas, omega)))
+        for omega in direcciones]
+    genera = (int(_lrc_rango_filas(direcciones, len(aristas)))
+              if direcciones else 0)
+    ceros = {}
+    for tamano in (5, 6):
+        for conjunto in itertools.combinations(range(6), tamano):
+            for g in _ega_dependencias(puntos, conjunto, 3):
+                if any(x == _CERO5 for x in g):
+                    ceros[str(tamano)] = ceros.get(str(tamano), 0) + 1
+                    break
+    familias = _ega_familias_rango_uno(puntos, aristas, 3, base)
+    return {
+        "k5": detalle.get("k5"),
+        "k6": {
+            "autotensiones": len(base),
+            "aisladas": len(direcciones),
+            "familias": familias,
+            "infinitas": bool(familias),
+            "soportes": soportes,
+            "subconjuntos": escaneo["subconjuntos"],
+            "candidatos": escaneo["candidatos"],
+            "en_S": bool(en_s),
+            "rangos": rangos,
+            "inercias": inercias,
+            "generan_S": bool(genera == len(base)),
+            "dimension_generada": genera,
+            "tuplas_con_cero": ceros,
+        },
+        "codim2": detalle,
+    }
+
+
+def _ega_medir_soporte(puntos, aristas):
+    n = len(puntos)
+    rigidez = _mcp_rigidez(puntos, aristas, 3)
+    triviales = _ape_trivial(puntos, 3)
+    internos = _lrc_nucleo(rigidez + triviales, 3 * n)
+    rango = int(_lrc_rango_filas(rigidez, 3 * n))
+    soporte = []
+    for i in range(n):
+        if any(internos[0][3 * i + c] != _CERO5 for c in range(3)):
+            soporte.append(i)
+    return {
+        "vertices": n,
+        "aristas": len(aristas),
+        "rango": rango,
+        "autotensiones": len(aristas) - rango,
+        "grados_internos": 3 * n - 6 - rango,
+        "dim_interna": len(internos),
+        "soporte": soporte,
+    }
+
+
+def _ega_h5():
+    puntos, aristas, _ = _mcp_casos()["octaedro_sin_arista"]
+    base = _ega_medir_soporte(puntos, aristas)
+    variantes = {}
+    for eps in (Fraction(1, 7), Fraction(1, 3), Fraction(2, 5)):
+        imagen = []
+        for indice, punto in enumerate(puntos):
+            fila = list(punto)
+            if indice == 0:
+                fila[0] = fila[0] + _R5(eps)
+            imagen.append(tuple(fila))
+        medida = _ega_medir_soporte(imagen, aristas)
+        medida["afin_equivalente"] = bool(
+            _ega_afin_equivalente(puntos, imagen, 3))
+        variantes[_rpd_texto(_R5(eps))] = medida
+    return {
+        "base": base,
+        "variantes": variantes,
+        "mismo_atlas": bool(all(
+            v["rango"] == base["rango"]
+            and v["autotensiones"] == base["autotensiones"]
+            and v["grados_internos"] == base["grados_internos"]
+            and v["dim_interna"] == base["dim_interna"]
+            and v["soporte"] == base["soporte"]
+            for v in variantes.values())),
+        "ninguna_afin": bool(all(not v["afin_equivalente"]
+                                 for v in variantes.values())),
+    }
+
+
+def _ega_datos():
+    afin = _ega_afin_invariancia()
+    soporte = _ega_soporte()
+    escalar = _ega_obstruccion()
+    escala = _ega_escala()
+    proyector = _ega_proyector()
+    censo = _ega_censo()
+    rango_uno = _ega_rango_uno()
+    h5 = _ega_h5()
+    datos = {
+        "afin": afin,
+        "soporte": soporte,
+        "escalar": escalar,
+        "gauge": {
+            "escala": escala,
+            "proyector": proyector,
+            "censo": censo,
+        },
+        "rango_uno": rango_uno,
+        "h5": h5,
+        "limites": {
+            "casos_afines": len(afin),
+            "casos_escalar": len(escalar["casos"]),
+            "automorfismos": censo["automorfismos"],
+            "direcciones_aisladas": rango_uno["k6"]["aisladas"],
+            "familias_rango_uno": len(rango_uno["k6"]["familias"]),
+            "variantes_h5": len(h5["variantes"]),
+            "leyes": 6,
+        },
+    }
+    # El recibo guarda el bloque como JSON: listas, no tuplas.  Normalizamos
+    # el recomputo por el mismo camino para que la comparacion sea canonica.
+    return json.loads(json.dumps(datos))
+
+
+def _indice_comprobaciones(recibo, indice):
+    """Comprueba el indice progresivo ``ESTADO_PROGRESIVO_PUENTE.json``."""
+    comprobaciones = []
+
+    def check(nombre, ok, detalle=None):
+        comprobaciones.append((nombre, bool(ok), detalle))
+
+    versiones = ["v0.%d.0" % i for i in range(1, 26)]
+    leyes = ["H_UNI_%d" % i for i in range(1, 120)]
+    check("indice_esquema",
+          indice.get("esquema") == "ESTADO_PROGRESIVO_PUENTE")
+    check("indice_version", indice.get("version") == VERSION)
+    check("indice_versiones", indice.get("versiones") == versiones)
+    check("indice_leyes", indice.get("leyes") == leyes)
+    conteos = indice.get("conteos", {})
+    check("indice_conteos",
+          conteos.get("versiones") == 25
+          and conteos.get("leyes") == 119
+          and conteos.get("fundacionales") == 4
+          and conteos.get("teoremas") == 115
+          and conteos.get("leyes_verificadas") == 119
+          and conteos.get("sin_duplicados") is True
+          and conteos.get("sin_huecos") is True)
+    bloques = indice.get("bloques", {})
+    por_version = indice.get("leyes_por_version", {})
+    check("indice_reparto", set(por_version) == set(versiones)
+          and set(bloques) == set(versiones))
+    planas = [ley for version in versiones
+              for ley in por_version.get(version, [])]
+    check("indice_reparto_completo",
+          len(planas) == 119 and len(set(planas)) == 119
+          and set(planas) == set(leyes))
+    coincide = True
+    for version, claves in bloques.items():
+        if version == "v0.1.0":
+            continue
+        esperadas = []
+        for clave in claves:
+            bloque = recibo.get(clave) or {}
+            leyes_bloque = bloque.get("leyes") or {}
+            esperadas.extend(n for n in leyes_bloque
+                            if isinstance(n, str)
+                            and n.startswith("H_UNI_"))
+        if sorted(esperadas) != sorted(por_version.get(version, [])):
+            coincide = False
+    check("indice_coincide_con_recibo", coincide)
+    check("indice_invariantes", indice.get("invariantes") == {
+        "aritmetica": "int, Fraction y Q(sqrt 5); sin float, red ni reloj",
+        "casos_afines": 5,
+        "automorfismos_k33": 36,
+        "censo_menores": {"17": 16, "35": 20},
+        "direcciones_aisladas_k6": 3,
+        "familias_rango_uno_k6": 1,
+        "variantes_h5": 3,
+        "bloque_ultimo": "estratos_gauge_afin"})
+    check("indice_sin_float", not _tiene_float(indice))
+    check("indice_sin_rutas", not _tiene_ruta(indice))
+    return comprobaciones
+
+
+def verificar(recibo, indice=None):
     comprobaciones = []
 
     def check(nombre, ok, detalle=None):
@@ -7503,6 +8264,116 @@ def verificar(recibo):
     check("ape_limites", ape.get("limites") == ape_auto["limites"])
     check("ape_todas", ape.get("todas") is True)
 
+    est = recibo.get("estratos_gauge_afin", {})
+    check("est_presente", isinstance(est, dict) and bool(est))
+    check("est_claves",
+          set(est) == {"afin", "soporte", "escalar", "gauge", "rango_uno",
+                       "h5", "leyes", "todas", "limites"}, sorted(est))
+    est_auto = _ega_datos()
+    check("est_afin", est.get("afin") == est_auto["afin"])
+    check("est_afin_testigo",
+          set(est_auto["afin"]) == {"k5", "k6", "conica",
+                                    "dieciseis_celdas",
+                                    "veinticuatro_celdas"}
+          and all(d["identidad_rigidez"] and d["base_identica"]
+                  and d["omega_identicas"] and d["determinante"] == 3
+                  and d["rango"] == d["rango_imagen"]
+                  and d["autotensiones"] == d["autotensiones_imagen"]
+                  for d in est_auto["afin"].values())
+          and {k: d["rango"] for k, d in est_auto["afin"].items()}
+          == {"k5": 9, "k6": 12, "conica": 8,
+              "dieciseis_celdas": 22, "veinticuatro_celdas": 86})
+    check("est_soporte", est.get("soporte") == est_auto["soporte"])
+    check("est_soporte_testigo",
+          est_auto["soporte"]["base"]["moviles"] == list(range(19))
+          and est_auto["soporte"]["base"]["fijos"] == [19]
+          and est_auto["soporte"]["diag_2_1_1"]["moviles"]
+          == list(range(20))
+          and all(d["rango"] == 53 and d["dim_interna"] == 1
+                  for d in est_auto["soporte"].values()
+                  if isinstance(d, dict)))
+    check("est_escalar", est.get("escalar") == est_auto["escalar"])
+    check("est_escalar_testigo",
+          all(d["traza_doble_tau"] and d["proyeccion_inyectiva"]
+              for d in est_auto["escalar"]["casos"].values())
+          and est_auto["escalar"]["casos"]["k5"]["tau"] == ["4"]
+          and est_auto["escalar"]["casos"]["k5"]["inercias"]
+          == [[1, 0, 4]]
+          and est_auto["escalar"]["casos"]["k5"]["todas_psd"] is True
+          and est_auto["escalar"]["casos"]["dieciseis_celdas"]["tau_nulo"]
+          is True
+          and est_auto["escalar"]["casos"]["veinticuatro_celdas"]
+          ["todas_indefinidas"] is True
+          and est_auto["escalar"]["k6_uniforme"]["inercia"] == [2, 0, 4])
+    check("est_gauge", est.get("gauge") == est_auto["gauge"])
+    check("est_gauge_testigo",
+          est_auto["gauge"]["censo"]["automorfismos"] == 36
+          and est_auto["gauge"]["censo"]["menores"] == {"17": 16, "35": 20}
+          and est_auto["gauge"]["censo"]["inercias"]
+          == {"1,2,3": 16, "2,1,3": 20}
+          and est_auto["gauge"]["proyector"]["k5"]["cumple"] is True
+          and est_auto["gauge"]["proyector"]["conica"]["cumple"] is False
+          and all(d["rango_invariante"] and d["inercia_esperada"]
+                  for d in est_auto["gauge"]["escala"].values()))
+    check("est_rango_uno", est.get("rango_uno") == est_auto["rango_uno"])
+    check("est_rango_uno_testigo",
+          est_auto["rango_uno"]["k6"]["aisladas"] == 3
+          and est_auto["rango_uno"]["k6"]["soportes"]
+          == [[0, 1, 2, 3], [0, 1, 4, 5], [2, 3, 4, 5]]
+          and est_auto["rango_uno"]["k6"]["generan_S"] is True
+          and est_auto["rango_uno"]["k6"]["tuplas_con_cero"]
+          == {"5": 6, "6": 1})
+    check("est_h5", est.get("h5") == est_auto["h5"])
+    check("est_h5_testigo",
+          est_auto["h5"]["mismo_atlas"] is True
+          and est_auto["h5"]["ninguna_afin"] is True
+          and len(est_auto["h5"]["variantes"]) == 3
+          and all(not d["afin_equivalente"] and d["rango"] == 11
+                  and d["soporte"] == [0, 1, 2, 3, 4, 5]
+                  for d in est_auto["h5"]["variantes"].values()))
+    est_leyes = est.get("leyes", {})
+    est_nombres = ("H_UNI_114", "H_UNI_115", "H_UNI_116", "H_UNI_117",
+                   "H_UNI_118", "H_UNI_119")
+    check("est_leyes_claves", set(est_leyes) == set(est_nombres),
+          sorted(est_leyes))
+    for nombre in est_nombres:
+        ley = est_leyes.get(nombre, {})
+        check("%s: est_se_cumple" % nombre,
+              ley.get("se_cumple") is True and ley.get("nombre") == nombre)
+    check("est_leyes_recomputo",
+          est_leyes.get("H_UNI_114", {}).get("detalle")
+          == est_auto["afin"]
+          and est_leyes.get("H_UNI_114", {}).get("soporte")
+          == est_auto["soporte"]
+          and est_leyes.get("H_UNI_115", {}).get("detalle")
+          == est_auto["escalar"]["casos"]
+          and est_leyes.get("H_UNI_115", {}).get("k6_uniforme")
+          == est_auto["escalar"]["k6_uniforme"]
+          and est_leyes.get("H_UNI_116", {}).get("escala")
+          == est_auto["gauge"]["escala"]
+          and est_leyes.get("H_UNI_116", {}).get("proyector")
+          == est_auto["gauge"]["proyector"]
+          and est_leyes.get("H_UNI_116", {}).get("censo")
+          == est_auto["gauge"]["censo"]
+          and est_leyes.get("H_UNI_117", {}).get("detalle")
+          == est_auto["rango_uno"]
+          and est_leyes.get("H_UNI_118", {}).get("detalle")
+          == est_auto["h5"])
+    check("est_cierre",
+          est_leyes.get("H_UNI_119", {}).get("sin_float") is True
+          and est_leyes.get("H_UNI_119", {}).get("sin_rutas_absolutas")
+          is True
+          and est_leyes.get("H_UNI_119", {}).get("leyes_ok") is True
+          and est_leyes.get("H_UNI_119", {}).get("determinista") is True
+          and est_leyes.get("H_UNI_119", {}).get("indice_progresivo")
+          == "ESTADO_PROGRESIVO_PUENTE.json")
+    check("est_limites", est.get("limites") == est_auto["limites"])
+    check("est_limites_testigo", est.get("limites") == {
+        "casos_afines": 5, "casos_escalar": 5, "automorfismos": 36,
+        "direcciones_aisladas": 3, "familias_rango_uno": 1,
+        "variantes_h5": 3, "leyes": 6})
+    check("est_todas", est.get("todas") is True)
+
     consistencia = recibo.get("consistencia", {})
     afirmaciones = consistencia.get("afirmaciones", [])
     check("consistencia_todas", consistencia.get("todas") is True)
@@ -7510,6 +8381,9 @@ def verificar(recibo):
         check("afirmacion: " + str(afirmacion.get("afirmacion")),
               afirmacion.get("se_cumple") is True)
     check("afirmaciones_no_vacias", len(afirmaciones) > 0, len(afirmaciones))
+
+    if indice is not None:
+        comprobaciones.extend(_indice_comprobaciones(recibo, indice))
 
     return comprobaciones
 
@@ -7524,7 +8398,18 @@ def main(argv):
         return 2
     with open(ruta, "r", encoding="utf-8") as fh:
         recibo = json.load(fh)
-    comprobaciones = verificar(recibo)
+    ruta_indice = os.path.join(os.path.dirname(os.path.abspath(ruta)),
+                               "ESTADO_PROGRESIVO_PUENTE.json")
+    indice = None
+    if os.path.exists(ruta_indice):
+        with open(ruta_indice, "r", encoding="utf-8") as fh:
+            indice = json.load(fh)
+    comprobaciones = verificar(recibo, indice)
+    if indice is not None:
+        with open(ruta_indice, "r", encoding="utf-8") as fh:
+            texto = fh.read()
+        comprobaciones.append((
+            "indice_canonico", texto == canonico(indice) + "\n", None))
     fallidas = [c for c in comprobaciones if not c[1]]
     for nombre, ok, detalle in comprobaciones:
         if not ok:

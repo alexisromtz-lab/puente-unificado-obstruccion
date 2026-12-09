@@ -1,6 +1,6 @@
 # Puente Unificado de Obstrucciones de Frontera
 
-**v0.24.0** — una misma obstrucción de frontera, vista por seis lentes exactas,
+**v0.25.0** — una misma obstrucción de frontera, vista por seis lentes exactas,
 con sus correcciones de orden superior (copa, Massey y Möbius ternario), su
 geometría (el complejo de consistencia y la torre de la obstrucción), su
 **progresión** (la persistencia exacta de la filtración por tamaño de coalición),
@@ -57,7 +57,10 @@ la rigidez**: la identidad de Maxwell–Calladine, las matrices de tensión
 semidefinito frente al control negativo de la cónica, más la **cuarta
 dimensión**: Maxwell–Calladine en el teseracto, el `16`-celdas y el
 `24`-celdas, la cota afín de las matrices de tensión, la descomposición
-exacta de su representación bajo `B4` y `W(D4)` y el teorema sin-PSD.
+exacta de su representación bajo `B4` y `W(D4)` y el teorema sin-PSD, y su
+**capa afín y su gauge**: la identidad `R(Ap+b) = R(p) D_{Aᵀ}`, la obstrucción
+escalar `τ(ω) = tr Ω/2`, el gauge de escala `Ω² = (tr Ω/r) Ω`, el teorema de
+rango uno, la refutación de `H5` y el índice progresivo del corpus.
 
 Este repositorio es una *piedra de Rosetta ejecutable*: no afirma que seis teorías
 "se parezcan", sino que **calcula** un único sistema acoplado canónico y demuestra,
@@ -68,7 +71,7 @@ proyecciones del mismo hecho algebraico.
 - Cero `float`, cero red, cero reloj, cero dependencias externas.
 - Un recibo determinista `RECIBO_UNIFICADO_CORPUS.json` con sello SHA-256
   autorreferente y verificador autónomo independiente.
-- 1726 pruebas, `--self-test` ampliado y verificador autónomo independiente.
+- 1786 pruebas, `--self-test` ampliado y verificador autónomo independiente.
 
 ---
 
@@ -1849,7 +1852,81 @@ de rango `3`.
 
 ---
 
-## 25. Hipótesis del puente
+## 25. Estratos afín/escalar/gauge, rango 1 y refutación de `H5` (`v0.25.0`)
+
+`v0.24.0` dejó abierta la pregunta del soporte: ¿es un invariante completo de la
+clase de rigidez? `v0.25.0` separa la capa **afín** de la **euclídea**, identifica
+la obstrucción escalar, describe el gauge de escala, demuestra el teorema de rango
+uno y **refuta** la hipótesis `H5`. Sin un solo `float`.
+
+**La capa afín (`H_UNI_114`).** Para `q_i = A p_i + b` con `A` invertible,
+
+```
+R(q) = R(p) · D_{Aᵀ},        D_{Aᵀ} = diag(Aᵀ, …, Aᵀ),
+```
+
+de modo que `ker R(q)ᵀ = ker R(p)ᵀ`: `S`, `Ω`, el rango, `s` y `dof` son
+invariantes afines. Los cinco casos conservan exactamente sus rangos y
+autotensiones bajo `diag(2,1,1)` (determinante `3`):
+
+```
+caso          v    E   rango   s
+K5            5   10     9      1
+K6            6   15    12      3
+conica        6    9     8      1
+16-celdas     8   24    22      2
+24-celdas    24   96    86     10
+```
+
+Lo euclídeo es el soporte canónico `ker R ∩ T^⊥`: el dodecaedro reforzado sin
+arista mueve `19` vértices y fija uno, y bajo `diag(2,1,1)` mueve los `20`, con
+rango `53` y `S` intactos.
+
+**La obstrucción escalar (`H_UNI_115`).** `tr Ω(ω) = 2 τ(ω)` con
+`τ(ω) = Σ_e ω_e`. Como `ω ↦ Ω` es inyectiva sobre `S`, si `τ` se anula en `S`
+toda autotensión no nula tiene traza `0` y matriz no nula: es indefinida, sin
+promediar por el grupo. Ocurre en las 16-celdas y 24-celdas (`τ = 0`); en `K5`
+(`τ = 4`, traza `8`) el prestress es PSD `(1,0,4)`; en `K6` uniforme (`τ = 12`,
+traza `24`) también, `(2,0,4)`. La cónica tiene `τ = 3/5` y es indefinida
+`(2,1,3)`: la anulación de `τ` es suficiente, no necesaria.
+
+**El gauge de escala (`H_UNI_116`).** `ω ↦ cω`, `Ω ↦ cΩ`: sobreviven rango,
+núcleo, inercia salvo `p ↔ n` y la indefinición. La identidad
+`Ω² = (tr Ω / r) Ω` caracteriza las `Ω` con un solo autovalor no nulo: vale en
+`r = 1` y en `K6` uniforme, y falla en el elemento de rango `2` y en la cónica.
+Sobre los `36` automorfismos de `K₃,₃`, el censo es
+`{35: 20, 17: 16}` con inercias `{(2,1,3): 20, (1,2,3): 16}`. El número de
+menores negativos depende del representante `ω` (del signo): lo invariante es la
+indefinición y el rango.
+
+**Teorema de rango uno (`H_UNI_117`).** Hay autotensión con `rango Ω = 1` si y
+solo si `Ω = ± g gᵀ` (`ω_{ij} = ∓ g_i g_j` sobre `Z = supp(g)`), con `g` una
+dependencia afín sin ceros cuyo soporte `Z` es un clique de `G`; la inercia es
+`(1,0,n−1)` o `(0,1,n−1)`. En posición genérica se exige `|Z| ≥ d+2`. En el
+octaedro el censo de rango uno **no es finito**. El escaneo de dependencias de
+dimensión `1` halla `3` direcciones **aisladas** sobre los tres cuadrados
+coplanares (`|Z| = 4 = d+1`), que generan `S` (dimensión `3`); las `6` tuplas de
+`5 = d+2` puntos no aportan ninguna porque su dependencia tiene un coeficiente
+nulo. Pero el conjunto completo `{0..5}` tiene dependencia de dimensión
+`6 − 3 − 1 = 2` y aporta `g = (a, a, b, b, −a−b, −a−b)`: la imagen de Veronese
+de `P¹`, una **familia infinita** de direcciones de rango uno, todas en `S`, de
+soporte completo e inercia `(1,0,5)` para el testigo genérico. La cota `d+2` es
+genérica, no combinatoria, y `|Z| = d+1` no es el único tamaño degenerado.
+
+**Refutación de `H5` (`H_UNI_118`).** El octaedro sin arista y sus deformaciones
+`p₀ + (ε,0,0)` con `ε ∈ {1/7, 1/3, 2/5}` comparten soporte completo, rango `11`,
+`s = 0` y `dof = 1`, y ninguna es afínmente equivalente a `p₀` (sistema
+`18 × 12` incompatible): el soporte completo es una condición abierta no vacía.
+
+**Índice progresivo (`H_UNI_119`).** El bloque publica
+`ESTADO_PROGRESIVO_PUENTE.json`: versiones `v0.1.0`–`v0.25.0`, leyes
+`H_UNI_1`–`H_UNI_119` (`4` fundacionales y `115` teoremas), reparto por versión
+y conteos. El verificador autónomo lo recompone desde el recibo y `--self-test`
+comprueba la estructura y el fichero en disco.
+
+---
+
+## 26. Hipótesis del puente
 
 - **H_UNI_1 (misma familia):** las seis lentes se calculan sobre la misma matriz
   de incidencia y el mismo vector de holonomía.
@@ -1953,7 +2030,7 @@ verificador como en el autónomo.
 
 ---
 
-## 26. Grados de libertad
+## 27. Grados de libertad
 
 El sistema tiene `k` variables `x_i` y `k` restricciones. Para `C_3` el sistema es
 cuadrado con `det A = 2`, sin grados de libertad racionales: la solución es única
@@ -1966,7 +2043,7 @@ reaparece como clase topológica esencial de `K` (`dof_algebraico + dof_topologi
 
 ---
 
-## 27. Uso
+## 28. Uso
 
 ```bash
 # Pruebas
@@ -1992,7 +2069,7 @@ Dos emisiones consecutivas son **byte a byte idénticas** (`cmp` RC 0).
 
 ---
 
-## 28. Estructura
+## 29. Estructura
 
 ```
 puente.py                          lanzador de la CLI
@@ -2028,11 +2105,39 @@ src/puente_unificado/
   laplaciano_rigidez_cauchy_dualidad.py  Laplaciano, Cauchy-Dehn y dualidad polar H_UNI_94-97
   maxwell_calladine_prestress.py  Maxwell-Calladine, autotensiones y prestress H_UNI_98-102
   rigidez_4d_simetria_no_psd.py  rigidez 4D, representacion de tensiones y sin-PSD H_UNI_103-107
+  atlas_prestress_estructural.py  atlas estructural del prestress H_UNI_108-113
+  estratos_gauge_afin.py  capas afin/escalar/gauge, rango 1 y H5 H_UNI_114-119
+  estado_progresivo.py  indice progresivo del corpus
   recibo.py           construcción y esquema del recibo
   verificador.py      verificación estructural y por recomputo
   cli.py              códigos de salida
-tests/                1726 pruebas exactas
+tests/                1786 pruebas exactas
+ESTADO_PROGRESIVO_PUENTE.json  indice progresivo v0.1.0-v0.25.0 (raiz)
 TEORIA_UNIFICADA.md   desarrollo matemático
+VISION_ESTRATEGICA.md mapa de conexiones y caminos de expansion
 ```
 
 Todas las rutas son relativas; el recibo no contiene rutas absolutas ni variables de entorno.
+
+---
+
+## 30. Visión estratégica y caminos de expansión
+
+`VISION_ESTRATEGICA.md` reúne el mapa de conexiones que sostiene el corpus y los
+caminos de expansión propuestos. No es un teorema: es la agenda de trabajo.
+
+- **Lo certificado:** `25` versiones, `119` leyes y `1 786` pruebas exactas.
+- **La separación que ordena todo:** la combinatoria de `Ω` (rango, núcleo,
+  inercia, indefinición) es *realization-independiente*; la geometría entra solo
+  por `S(G,p)` y por el soporte canónico `ker R ∩ T^⊥`.
+- **Siguiente bloque propuesto (`v0.26.0`):** invariancia proyectiva de la
+  superestabilidad de Connelly (`Ω ↦ WΩW`), descomposición de Gale en
+  proyectores de rango uno en codimensión `k = 2`, auditor externo
+  `--auditar-marco-externo` e índice a `123` leyes.
+- **Mejora de herramienta de mayor impacto:** caché determinista del recibo
+  (dominado por `construir_recibo`, ≈ 90–150 s) invalidada por versión y hash de
+  módulos, sin alterar el sello ni el recomputo.
+
+Regla de etiquetado: todo dato numérico se publica como **invariante** (rango,
+inercia, indefinición, nulidad) o como **dato de representante** (signo, número
+de menores negativos, soporte euclídeo).

@@ -207,6 +207,7 @@ from . import (
     betti_calor_ollivier_rigidez,
     cohomologia_entera,
     complejo_consistencia,
+    estratos_gauge_afin,
     hodge_forman_reisner,
     hochster_morse,
     independencia_nervio_evasividad,
@@ -547,6 +548,8 @@ def construir_recibo():
         "atlas_prestress_estructural":
             atlas_prestress_estructural
             .construir_atlas_prestress_estructural(),
+        "estratos_gauge_afin":
+            estratos_gauge_afin.construir_estratos_gauge_afin(),
     }
     cuerpo["consistencia"] = _consistencia(instancias)
     return sellar(cuerpo)

@@ -3761,7 +3761,143 @@ teoremas exactos y deja `H2` y `H5` explícitamente abiertas. La compatibilidad
 con `v0.1.0`–`v0.23.0` se comprueba sección por sección contra el commit de
 `v0.23.0` (`9199d46`); las claves nuevas se añaden sin modificar las previas.
 
-## 30. Determinismo y verificabilidad
+## 30. Capas afín, escalar y gauge; teorema de rango 1; refutación de `H5` (`v0.25.0`)
+
+El bloque `estratos_gauge_afin` cierra el programa de `§29`: separa lo que es
+invariante afín de lo que solo es euclídeo, identifica la obstrucción escalar que
+fuerza la indefinición, describe la acción del gauge de escala, demuestra el
+teorema de rango uno y refuta la hipótesis `H5`. Todo se calcula con enteros,
+`Fraction` y `Q(√5)`.
+
+### 30.1 La capa afín: `R(Ap+b) = R(p) D_{Aᵀ}` (`H_UNI_114`)
+
+Para `q_i = A p_i + b` con `A` invertible y `b` arbitrario, la matriz de rigidez
+satisface
+
+```
+R(q) = R(p) · D_{Aᵀ},        D_{Aᵀ} = diag(Aᵀ, …, Aᵀ),
+```
+
+porque cada bloque de `R` transforma su arista por `Aᵀ` y la traslación solo
+reordena las diferencias `p_j − p_i`. En consecuencia `ker R(q)ᵀ = ker R(p)ᵀ`:
+el espacio de tensiones `S`, la matriz `Ω`, el rango, el número de autotensiones
+`s` y los grados internos `dof` son **invariantes afines**. Los cinco casos del
+atlas confirman la identidad y la conservación exacta:
+
+| caso | `v` | `E` | rango | `s` |
+|---|---|---|---|---|
+| `K₅` | 5 | 10 | 9 | 1 |
+| `K₆` | 6 | 15 | 12 | 3 |
+| cónica | 6 | 9 | 8 | 1 |
+| 16-celdas | 8 | 24 | 22 | 2 |
+| 24-celdas | 24 | 96 | 86 | 10 |
+
+Con `A = diag(2,1,1)` (determinante `3`) el rango y `s` no cambian en ningún
+caso y `S` y `Ω` son idénticos: la geometría entra únicamente por `S(G,p)`.
+
+Lo que **no** es afín es el soporte canónico `ker R ∩ T^⊥`. En el dodecaedro
+reforzado sin arista (20 vértices, 53 aristas) el soporte canónico mueve 19
+vértices y fija uno; bajo `diag(2,1,1)` mueve los 20. El rango (53) y la
+dimensión interna (1) permanecen, pero el soporte cambia: es un dato euclídeo,
+no afín. Es el primer aviso de que `H5` no puede formularse en términos del
+soporte.
+
+### 30.2 La obstrucción escalar: `τ(ω) = Σ ωₑ = tr Ω / 2` (`H_UNI_115`)
+
+La traza de la matriz de tensiones es dos veces la suma de los pesos:
+
+```
+tr Ω(ω) = 2 τ(ω),        τ(ω) = Σ_{e ∈ E} ω_e.
+```
+
+Como `ω ↦ Ω` es inyectiva sobre `S`, si `τ` se anula en todo `S` entonces toda
+autotensión no nula tiene traza `0` y matriz no nula: es **indefinida**, ni PSD
+ni NSD, sin promediar por ningún grupo. Esto ocurre en las 16-celdas y en las
+24-celdas (`τ = 0`, `Ω` indefinidas). En `K₅` (`τ = 4`, traza `8`) el prestress
+es PSD con inercia `(1,0,4)`; en `K₆` uniforme (`τ = 12`, traza `24`) también,
+con inercia `(2,0,4)`. La cónica tiene `τ = 3/5` y traza `6/5`, e inercia
+`(2,1,3)`: es indefinida pese a `τ ≠ 0`. La anulación de `τ` es una condición
+**suficiente** de indefinición, no necesaria.
+
+### 30.3 El gauge de escala: `Ω² = (tr Ω / r) Ω` (`H_UNI_116`)
+
+El grupo `R*` actúa por `ω ↦ cω` y `Ω ↦ cΩ`. Sobreviven el rango, el núcleo, la
+inercia salvo el intercambio `p ↔ n` cuando `c < 0`, y la indefinición. La
+identidad
+
+```
+Ω² = (tr Ω / r) Ω        (r = rango Ω)
+```
+
+caracteriza a las `Ω` con un solo autovalor no nulo: vale en `r = 1` y en el
+`K₆` uniforme (cuyo `Ω` tiene rango 2 pero un único autovalor no nulo, `12`), y
+falla en el elemento de rango 2 y en la cónica.
+
+Sobre los **36 automorfismos** de `K₃,₃` restringidos a la cónica, el censo
+exacto es:
+
+- factores de proporcionalidad `{1: 8, −1/3: 8, −2/3: 8, 1/3: 4, 1/4: 4, 5/3: 4}`;
+- `20` automorfismos dan `35` menores principales negativos e inercia `(2,1,3)`;
+  `16` dan `17` e inercia `(1,2,3)`;
+- los signos se reparten `1|35: 10`, `1|17: 8`, `−1|35: 10`, `−1|17: 8`.
+
+El «número de menores negativos» **depende del representante** `ω` (del signo),
+no es un invariante: lo invariante es la indefinición y el rango. El signo
+tampoco determina el recuento.
+
+### 30.4 El teorema de rango uno (`H_UNI_117`)
+
+Hay autotensión con `rango Ω = 1` si y solo si
+
+```
+Ω = ± g gᵀ,        ω_{ij} = ∓ g_i g_j  sobre Z = supp(g),
+```
+
+donde `g` es una dependencia afín de los puntos (suma cero y `Σ g_i p_i = 0`) sin
+ceros y cuyo soporte `Z` es un **clique** de `G`. Entonces la inercia es
+`(1, 0, n−1)` o `(0, 1, n−1)` según el signo. En posición genérica se exige
+`|Z| ≥ d + 2`.
+
+En el octaedro el censo de rango uno **no es finito**. El escaneo de
+dependencias de dimensión `1` halla `3` direcciones **aisladas**, sobre los tres
+cuadrados coplanares con `|Z| = 4 = d+1`; generan `S` (dimensión `3`). Las `6`
+tuplas de `5 = d+2` puntos no aportan ninguna porque su dependencia tiene un
+coeficiente nulo. Pero el conjunto completo `{0..5}` tiene
+`k = |Z| − dim_aff(Z) − 1 = 6 − 3 − 1 = 2` dependencias independientes, y
+`g = (a, a, b, b, −a−b, −a−b)` recorre la imagen de Veronese de `P¹`: una
+**familia infinita** de direcciones de rango uno, todas en `S`, de soporte
+completo e inercia `(1, 0, 5)` para el testigo genérico. La cota `d+2` es
+**genérica, no combinatoria**: los casos degenerados con `|Z| ≤ d+1` existen y
+hay que tratarlos aparte, y con `k ≥ 2` la «dirección» deja de ser un punto y
+pasa a ser una variedad positiva de dimensión `k − 1`.
+
+### 30.5 Refutación de `H5` (`H_UNI_118`)
+
+`H5`, en la forma «soporte canónico completo + mismos invariantes del atlas ⇒
+equivalencia afín», es **falsa**. El octaedro sin arista (`octaedro_sin_arista`,
+11 aristas, 6 vértices) y sus deformaciones `p₀ + (ε,0,0)` con
+`ε ∈ {1/7, 1/3, 2/5}` comparten soporte completo `[0..5]`, rango `11`,
+`s = 0` y `dof = 1`; ninguna es afínmente equivalente a `p₀` (el sistema
+`18 × 12` es incompatible). El soporte completo es una condición **abierta no
+vacía**: hay que clasificar los estratos, no la clase afín.
+
+### 30.6 El índice progresivo y el cierre (`H_UNI_119`)
+
+El bloque es aditivo y determinista. Publica `ESTADO_PROGRESIVO_PUENTE.json`,
+que enumera las versiones `v0.1.0`–`v0.25.0` y las leyes `H_UNI_1`–`H_UNI_119`
+(`4` fundacionales y `115` teoremas), con el reparto por versión, los conteos y
+los invariantes clave. El índice se recomputa desde el recibo: el verificador
+autónomo comprueba que cada bloque aporta exactamente sus leyes, que no hay
+huecos ni duplicados y que el texto es JSON canónico; `--self-test` comprueba la
+estructura y que el fichero en disco coincide byte a byte.
+
+Cierre: `H_UNI_114`–`H_UNI_119` quedan como teoremas exactos; `H5` queda
+refutada; el corpus se cierra en `1 786` pruebas, un `--self-test` ampliado y un
+verificador autónomo que reconstruye todas las capas.
+
+---
+
+## 31. Determinismo y verificabilidad
 
 
 
@@ -3781,7 +3917,7 @@ solo la biblioteca estándar.
 
 ---
 
-## 31. Resumen de magnitudes exactas
+## 32. Resumen de magnitudes exactas
 
 ```
 C_3:  det A = 2,  SNF (1,1,2),  torsión Z/2,  Δ = 1,

@@ -3343,6 +3343,144 @@ def _estructura_ape(bloque):
     return comprobaciones
 
 
+def _estructura_est(bloque):
+    """Comprueba ``estratos_gauge_afin`` (v0.25.0).
+
+    Recalcula desde cero ``H_UNI_114``-``H_UNI_119`` (capa afin, obstruccion
+    escalar, gauge de escala, teorema de rango uno y refutacion de ``H5``) y
+    compara el bloque completo con el recibo.
+    """
+    if not isinstance(bloque, dict):
+        return [_comprobacion("est_presente", False, None)]
+    comprobaciones = [_comprobacion("est_presente", True)]
+    comprobaciones.append(_comprobacion(
+        "est_claves",
+        set(bloque) == {"afin", "soporte", "escalar", "gauge", "rango_uno",
+                        "h5", "leyes", "todas", "limites"},
+        sorted(bloque)))
+
+    from . import estratos_gauge_afin as ega
+
+    try:
+        actual = ega.construir_estratos_gauge_afin()
+    except (KeyError, TypeError, ValueError, IndexError, ZeroDivisionError):
+        actual = None
+    comprobaciones.append(_comprobacion(
+        "est_afin",
+        actual is not None
+        and bloque.get("afin") == actual["afin"]
+        and set(actual["afin"]) == {"k5", "k6", "conica",
+                                    "dieciseis_celdas",
+                                    "veinticuatro_celdas"}
+        and all(d["identidad_rigidez"] and d["base_identica"]
+                and d["omega_identicas"] and d["determinante"] == 3
+                and d["rango"] == d["rango_imagen"]
+                and d["autotensiones"] == d["autotensiones_imagen"]
+                for d in actual["afin"].values())))
+    comprobaciones.append(_comprobacion(
+        "est_soporte",
+        actual is not None
+        and bloque.get("soporte") == actual["soporte"]
+        and actual["soporte"]["base"]["moviles"] == list(range(19))
+        and actual["soporte"]["base"]["fijos"] == [19]
+        and actual["soporte"]["diag_2_1_1"]["moviles"] == list(range(20))
+        and all(d["rango"] == 53 for d in (
+            actual["soporte"]["base"], actual["soporte"]["diag_2_1_1"],
+            actual["soporte"]["diag_1_2_1"],
+            actual["soporte"]["diag_1_1_2"],
+            actual["soporte"]["reflexion_ortogonal"]))))
+    comprobaciones.append(_comprobacion(
+        "est_escalar",
+        actual is not None
+        and bloque.get("escalar") == actual["escalar"]
+        and all(d["traza_doble_tau"] and d["proyeccion_inyectiva"]
+                for d in actual["escalar"]["casos"].values())
+        and actual["escalar"]["casos"]["k5"]["todas_psd"] is True
+        and actual["escalar"]["casos"]["dieciseis_celdas"]["tau_nulo"]
+        is True
+        and actual["escalar"]["casos"]["veinticuatro_celdas"]
+        ["todas_indefinidas"] is True
+        and actual["escalar"]["k6_uniforme"]["inercia"] == [2, 0, 4]))
+    comprobaciones.append(_comprobacion(
+        "est_escala",
+        actual is not None
+        and bloque.get("gauge", {}).get("escala") == actual["gauge"]["escala"]
+        and all(d["rango_invariante"] and d["inercia_esperada"]
+                for d in actual["gauge"]["escala"].values())
+        and set(actual["gauge"]["escala"]) == {"k5", "k6", "conica",
+                                               "dieciseis_celdas"}))
+    comprobaciones.append(_comprobacion(
+        "est_proyector",
+        actual is not None
+        and bloque.get("gauge", {}).get("proyector")
+        == actual["gauge"]["proyector"]
+        and actual["gauge"]["proyector"]["k5"]["cumple"] is True
+        and actual["gauge"]["proyector"]["k6_rango_uno"]["cumple"] is True
+        and actual["gauge"]["proyector"]["k6_uniforme"]["cumple"] is True
+        and actual["gauge"]["proyector"]["k6_rango_dos"]["cumple"] is False
+        and actual["gauge"]["proyector"]["conica"]["cumple"] is False))
+    comprobaciones.append(_comprobacion(
+        "est_censo",
+        actual is not None
+        and bloque.get("gauge", {}).get("censo") == actual["gauge"]["censo"]
+        and actual["gauge"]["censo"]["automorfismos"] == 36
+        and actual["gauge"]["censo"]["menores"] == {"17": 16, "35": 20}
+        and actual["gauge"]["censo"]["inercias"]
+        == {"1,2,3": 16, "2,1,3": 20}))
+    comprobaciones.append(_comprobacion(
+        "est_rango_uno",
+        actual is not None
+        and bloque.get("rango_uno") == actual["rango_uno"]
+        and actual["rango_uno"]["k6"]["aisladas"] == 3
+        and actual["rango_uno"]["k6"]["soportes"]
+        == [[0, 1, 2, 3], [0, 1, 4, 5], [2, 3, 4, 5]]
+        and actual["rango_uno"]["k6"]["infinitas"] is True
+        and len(actual["rango_uno"]["k6"]["familias"]) == 1
+        and actual["rango_uno"]["k6"]["familias"][0]["dependencias"] == 2
+        and actual["rango_uno"]["k6"]["generan_S"] is True
+        and actual["rango_uno"]["k6"]["tuplas_con_cero"]
+        == {"5": 6, "6": 1}))
+    comprobaciones.append(_comprobacion(
+        "est_h5",
+        actual is not None
+        and bloque.get("h5") == actual["h5"]
+        and actual["h5"]["mismo_atlas"] is True
+        and actual["h5"]["ninguna_afin"] is True
+        and len(actual["h5"]["variantes"]) == 3
+        and all(not d["afin_equivalente"] and d["rango"] == 11
+                and d["soporte"] == [0, 1, 2, 3, 4, 5]
+                for d in actual["h5"]["variantes"].values())))
+    comprobaciones.append(_comprobacion(
+        "est_leyes",
+        actual is not None
+        and bloque.get("leyes") == actual["leyes"]
+        and set(bloque.get("leyes", {})) == {
+            "H_UNI_114", "H_UNI_115", "H_UNI_116", "H_UNI_117",
+            "H_UNI_118", "H_UNI_119"}))
+    comprobaciones.append(_comprobacion(
+        "est_cierre",
+        actual is not None
+        and actual["leyes"]["H_UNI_119"]["se_cumple"] is True
+        and actual["leyes"]["H_UNI_119"]["sin_float"] is True
+        and actual["leyes"]["H_UNI_119"]["sin_rutas_absolutas"] is True
+        and actual["leyes"]["H_UNI_119"]["leyes_ok"] is True
+        and actual["leyes"]["H_UNI_119"]["indice_progresivo"]
+        == "ESTADO_PROGRESIVO_PUENTE.json"))
+    comprobaciones.append(_comprobacion(
+        "est_limites",
+        actual is not None
+        and bloque.get("limites") == actual["limites"]
+        and actual["limites"] == {"casos_afines": 5, "casos_escalar": 5,
+                                  "automorfismos": 36,
+                                  "direcciones_aisladas": 3,
+                                  "familias_rango_uno": 1,
+                                  "variantes_h5": 3, "leyes": 6}))
+    comprobaciones.append(_comprobacion(
+        "est_todas", actual is not None and bloque.get("todas") is True
+        and actual["todas"] is True))
+    return comprobaciones
+
+
 def _estructura_rigidez_platonica(bloque):
     """Comprueba ``rigidez_grados_libertad_platonica`` (v0.21.0).
 
@@ -3593,6 +3731,8 @@ def verificar_estructura(recibo):
         recibo.get("rigidez_4d_simetria_no_psd")))
     comprobaciones.extend(_estructura_ape(
         recibo.get("atlas_prestress_estructural")))
+    comprobaciones.extend(_estructura_est(
+        recibo.get("estratos_gauge_afin")))
 
     return {
         "ok": all(c["se_cumple"] for c in comprobaciones),
@@ -5137,6 +5277,123 @@ def self_test():
           and bloque_ape["limites"]["biparticiones"] == 10
           and bloque_ape["limites"]["casos_suprimidos"] == 5)
     check("ape_todas", bloque_ape["todas"])
+
+    # --- Estratos afin/escalar/gauge (v0.25.0) -------------------------
+    from . import estratos_gauge_afin as ega
+
+    bloque_est = ega.construir_estratos_gauge_afin()
+    check("est_claves",
+          set(bloque_est) == {"afin", "soporte", "escalar", "gauge",
+                              "rango_uno", "h5", "leyes", "todas",
+                              "limites"})
+    check("est_afin",
+          all(d["identidad_rigidez"] and d["base_identica"]
+              and d["omega_identicas"] and d["determinante"] == 3
+              and d["rango"] == d["rango_imagen"]
+              and d["autotensiones"] == d["autotensiones_imagen"]
+              for d in bloque_est["afin"].values())
+          and {k: d["rango"] for k, d in bloque_est["afin"].items()}
+          == {"k5": 9, "k6": 12, "conica": 8,
+              "dieciseis_celdas": 22, "veinticuatro_celdas": 86})
+    check("est_soporte",
+          bloque_est["soporte"]["base"]["moviles"] == list(range(19))
+          and bloque_est["soporte"]["base"]["fijos"] == [19]
+          and bloque_est["soporte"]["diag_2_1_1"]["moviles"]
+          == list(range(20))
+          and all(d["rango"] == 53 for d in bloque_est["soporte"].values()
+                  if isinstance(d, dict)))
+    check("est_escalar",
+          bloque_est["escalar"]["casos"]["k5"]["tau"] == ["4"]
+          and bloque_est["escalar"]["casos"]["k5"]["inercias"]
+          == [[1, 0, 4]]
+          and bloque_est["escalar"]["casos"]["k5"]["todas_psd"] is True
+          and bloque_est["escalar"]["casos"]["dieciseis_celdas"]["tau_nulo"]
+          is True
+          and bloque_est["escalar"]["casos"]["veinticuatro_celdas"]
+          ["todas_indefinidas"] is True
+          and bloque_est["escalar"]["k6_uniforme"]["inercia"] == [2, 0, 4])
+    check("est_gauge",
+          bloque_est["gauge"]["censo"]["automorfismos"] == 36
+          and bloque_est["gauge"]["censo"]["menores"]
+          == {"17": 16, "35": 20}
+          and bloque_est["gauge"]["censo"]["inercias"]
+          == {"1,2,3": 16, "2,1,3": 20}
+          and bloque_est["gauge"]["proyector"]["k5"]["cumple"] is True
+          and bloque_est["gauge"]["proyector"]["conica"]["cumple"] is False
+          and all(d["rango_invariante"] and d["inercia_esperada"]
+                  for d in bloque_est["gauge"]["escala"].values()))
+    check("est_rango_uno",
+          bloque_est["rango_uno"]["k6"]["aisladas"] == 3
+          and bloque_est["rango_uno"]["k6"]["soportes"]
+          == [[0, 1, 2, 3], [0, 1, 4, 5], [2, 3, 4, 5]]
+          and bloque_est["rango_uno"]["k6"]["infinitas"] is True
+          and len(bloque_est["rango_uno"]["k6"]["familias"]) == 1
+          and bloque_est["rango_uno"]["k6"]["familias"][0]["dependencias"] == 2
+          and bloque_est["rango_uno"]["k6"]["generan_S"] is True
+          and bloque_est["rango_uno"]["k6"]["tuplas_con_cero"]
+          == {"5": 6, "6": 1})
+    check("est_h5",
+          bloque_est["h5"]["mismo_atlas"] is True
+          and bloque_est["h5"]["ninguna_afin"] is True
+          and len(bloque_est["h5"]["variantes"]) == 3
+          and all(not d["afin_equivalente"] and d["rango"] == 11
+                  for d in bloque_est["h5"]["variantes"].values()))
+    for nombre in ("H_UNI_114", "H_UNI_115", "H_UNI_116", "H_UNI_117",
+                   "H_UNI_118", "H_UNI_119"):
+        check(nombre, bloque_est["leyes"][nombre]["se_cumple"])
+    check("est_limites",
+          bloque_est["limites"] == {"casos_afines": 5, "casos_escalar": 5,
+                                    "automorfismos": 36,
+                                    "direcciones_aisladas": 3,
+                                    "familias_rango_uno": 1,
+                                    "variantes_h5": 3, "leyes": 6})
+    check("est_todas", bloque_est["todas"])
+
+    # --- Indice progresivo (v0.25.0, H_UNI_119) ------------------------
+    import json
+    import os
+
+    from . import estado_progresivo as epg
+
+    base = epg.estructura()
+    check("indice_estructura",
+          base["versiones"] == ["v0.%d.0" % i for i in range(1, 26)]
+          and base["leyes"] == ["H_UNI_%d" % i for i in range(1, 120)]
+          and base["conteos"]["versiones"] == 25
+          and base["conteos"]["leyes"] == 119
+          and base["conteos"]["fundacionales"] == 4
+          and base["conteos"]["teoremas"] == 115)
+    raiz = os.path.dirname(os.path.dirname(os.path.dirname(
+        os.path.abspath(__file__))))
+    ruta_indice = os.path.join(raiz, "ESTADO_PROGRESIVO_PUENTE.json")
+    disco = None
+    if os.path.exists(ruta_indice):
+        with open(ruta_indice, "r", encoding="utf-8") as fh:
+            texto = fh.read()
+        try:
+            disco = json.loads(texto)
+        except ValueError:
+            disco = None
+        canonico_ok = disco is not None and texto == json_canonico(disco) + "\n"
+    else:
+        texto = ""
+        canonico_ok = False
+    check("indice_en_disco", isinstance(disco, dict))
+    check("indice_canonico", canonico_ok)
+    if not isinstance(disco, dict):
+        disco = {}
+    conteos_disco = disco.get("conteos", {})
+    check("indice_estructura_disco",
+          all(disco.get(clave) == base[clave]
+              for clave in ("esquema", "version", "versiones", "leyes",
+                            "fundacionales"))
+          and all(conteos_disco.get(clave) == valor
+                  for clave, valor in base["conteos"].items())
+          and conteos_disco.get("leyes_verificadas") == 119
+          and disco.get("conteos", {}).get("sin_duplicados") is True
+          and disco.get("conteos", {}).get("sin_huecos") is True)
+    check("indice_sin_float", not contiene_float(disco))
+    check("indice_sin_rutas", not contiene_ruta_absoluta(disco))
 
     return {
         "ok": all(c["se_cumple"] for c in comprobaciones),
