@@ -105,7 +105,8 @@ def _mutar(recibo):
     ``maxwell_calladine_prestress`` de ``v0.23.0``, el bloque
     ``rigidez_4d_simetria_no_psd`` de ``v0.24.0`` y el bloque
     ``atlas_prestress_estructural`` de ``v0.24.0`` y el bloque
-    ``estratos_gauge_afin`` de ``v0.25.0``.  El sello
+    ``estratos_gauge_afin`` de ``v0.25.0`` y el bloque ``gale_veronese``
+    de ``v0.26.0``.  El sello
     re-hecho es correcto, asi que la unica defensa posible es recalcular
     las matematicas.
     """
@@ -352,16 +353,26 @@ def _mutar(recibo):
                    "H_UNI_118", "H_UNI_119"):
         est["leyes"][nombre]["se_cumple"] = False
     est["todas"] = False
+    gv = copia["gale_veronese"]
+    gv["fusion"]["4"]["rango_fusionado"] = 2
+    gv["veronese"]["beta_5"]["s_veronese"] = 4
+    gv["puente"]["veinticuatro_celdas"]["rango_rigidez"] = 85
+    gv["invariancia"]["beta_4"]["invariante"] = False
+    gv["rango_uno"]["veinticuatro_celdas"]["clique_maximo"] = 4
+    for nombre in ("H_UNI_120", "H_UNI_121", "H_UNI_122", "H_UNI_123",
+                   "H_UNI_124"):
+        gv["leyes"][nombre]["se_cumple"] = False
+    gv["todas"] = False
     return sellar(copia)
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(
         prog="puente.py",
-        description="Puente unificado de obstrucciones de frontera (v0.25.0).",
+        description="Puente unificado de obstrucciones de frontera (v0.26.0).",
     )
     parser.add_argument("--self-test", action="store_true",
-                        help="prueba las seis lentes, la torre, la persistencia, la dualidad, los joins, la homologia entera, Stanley-Reisner/Morse, Hochster/Morse/copa, Auslander-Terai/colapso/UCT, BEH/Gorenstein/Hodge, Kirchhoff/Froberg/Macaulay, Hodge/Forman/Reisner, Betti/calor/Ollivier/rigidez, el nucleo fraccionario, independencia/nervio/evasividad, ortogonal/dual/curvatura Moore-Penrose/polinomio-K/Morse-Betti/Dehn-Sommerville, rigidez/Laman/geometria platonica y Laplaciano de rigidez/Cauchy-Dehn/dualidad polar y Maxwell-Calladine/autotensiones/prestress, rigidez 4D/simetria/no-PSD atlas estructural del prestress y estratos afin/escalar/gauge")
+                        help="prueba las seis lentes, la torre, la persistencia, la dualidad, los joins, la homologia entera, Stanley-Reisner/Morse, Hochster/Morse/copa, Auslander-Terai/colapso/UCT, BEH/Gorenstein/Hodge, Kirchhoff/Froberg/Macaulay, Hodge/Forman/Reisner, Betti/calor/Ollivier/rigidez, el nucleo fraccionario, independencia/nervio/evasividad, ortogonal/dual/curvatura Moore-Penrose/polinomio-K/Morse-Betti/Dehn-Sommerville, rigidez/Laman/geometria platonica y Laplaciano de rigidez/Cauchy-Dehn/dualidad polar y Maxwell-Calladine/autotensiones/prestress, rigidez 4D/simetria/no-PSD atlas estructural del prestress, estratos afin/escalar/gauge y dualidad de Gale-Veronese")
     parser.add_argument("--generar", nargs="?", const=NOMBRE_POR_DEFECTO,
                         default=None, metavar="RUTA",
                         help="genera el recibo sellado (por defecto %s)"

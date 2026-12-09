@@ -1,6 +1,6 @@
 # Puente Unificado de Obstrucciones de Frontera
 
-**v0.25.0** — una misma obstrucción de frontera, vista por seis lentes exactas,
+**v0.26.0** — una misma obstrucción de frontera, vista por seis lentes exactas,
 con sus correcciones de orden superior (copa, Massey y Möbius ternario), su
 geometría (el complejo de consistencia y la torre de la obstrucción), su
 **progresión** (la persistencia exacta de la filtración por tamaño de coalición),
@@ -60,7 +60,10 @@ dimensión**: Maxwell–Calladine en el teseracto, el `16`-celdas y el
 exacta de su representación bajo `B4` y `W(D4)` y el teorema sin-PSD, y su
 **capa afín y su gauge**: la identidad `R(Ap+b) = R(p) D_{Aᵀ}`, la obstrucción
 escalar `τ(ω) = tr Ω/2`, el gauge de escala `Ω² = (tr Ω/r) Ω`, el teorema de
-rango uno, la refutación de `H5` y el índice progresivo del corpus.
+rango uno, la refutación de `H5`, el índice progresivo del corpus y la
+**dualidad de Gale–Veronese**: la fusión antipodal en `β_d`, la identidad
+`dim S = dim Sym²(W) − rango Φ_Ē`, el puente con `s = |E| − rango R` y la
+ausencia de direcciones de rango uno.
 
 Este repositorio es una *piedra de Rosetta ejecutable*: no afirma que seis teorías
 "se parezcan", sino que **calcula** un único sistema acoplado canónico y demuestra,
@@ -71,7 +74,7 @@ proyecciones del mismo hecho algebraico.
 - Cero `float`, cero red, cero reloj, cero dependencias externas.
 - Un recibo determinista `RECIBO_UNIFICADO_CORPUS.json` con sello SHA-256
   autorreferente y verificador autónomo independiente.
-- 1786 pruebas, `--self-test` ampliado y verificador autónomo independiente.
+- 1835 pruebas, `--self-test` ampliado y verificador autónomo independiente.
 
 ---
 
@@ -1926,7 +1929,70 @@ comprueba la estructura y el fichero en disco.
 
 ---
 
-## 26. Hipótesis del puente
+## 26. Dualidad de Gale y recuento de Veronese (`v0.26.0`)
+
+`v0.25.0` cerró la rigidez con la separación afín/euclídea. `v0.26.0` da el
+paso complementario: escribe **todas** las autotensiones como
+`Ω = G M Gᵀ` y cuenta su dimensión con la dualidad de Gale y la imagen de
+Veronese, sin un solo `float` y sin salir de `Q`.
+
+**Fusión antipodal (`H_UNI_120`).** En el ortoplex `β_d` (`n = 2d`,
+`E = 2d(d−1)`, `k = d−1`) todo vector de Gale es constante en cada par
+antipodal, `g_{2a} = g_{2a+1} = c_a` con `Σ c_a = 0`, y esa es la única
+relación entre los `d` vectores fusionados. Cada par `{+e_a, −e_a}` es una no
+arista, así que el soporte de un Gale no nulo nunca es un clique: por
+`H_UNI_117`, `β_d` no tiene direcciones de rango uno.
+
+**Identidad de Gale–Veronese (`H_UNI_121`).** Con `Ω = G M Gᵀ` y
+`M ∈ Sym²(W)`, la condición de grafo sobre las no aristas es lineal en `M`:
+
+```
+dim S = dim Sym²(W) − rango Φ_Ē = |E| − rango R.
+```
+
+En `β_d`, `rango Φ_Ē = d` (`d ≥ 3`) y por tanto
+
+```
+s(β_d) = d(d−1)/2 − d = d(d−3)/2.
+```
+
+Los valores son `s = 0, 2, 5, 9, 14, 20` para `d = 3, …, 8`. El caso `d = 2`
+es la excepción degenerada: `k = 1`, `rango Φ = 1`, `s = 0` y la fórmula da
+`−1`; se documenta sin tocar la cota.
+
+**Puente con la rigidez (`H_UNI_122`).** El recuento de Veronese coincide con
+`s = |E| − rango R` en `β_3`–`β_6` y en las dos celdas 4D:
+
+```
+caso            v    E   rango R   s   dof
+beta_3          6   12     12       0    0
+beta_4          8   24     22       2    0
+beta_5         10   40     35       5    0
+beta_6         12   60     51       9    0
+16-celdas       8   24     22       2    0
+24-celdas      24   96     86      10    0
+```
+
+En las 24-celdas, `k = 19`, `dim Sym² = 190`, `180` no aristas, `rango Φ = 180`
+y `s = 10`.
+
+**Invariancia de base y rango uno (`H_UNI_123`).** Un cambio unipotente de
+determinante `1` en `W` conserva `rango Φ` y `s` (comprobado con cambio no
+trivial en `β_3`–`β_6` y 24-celdas): el recuento es intrínseco a la
+configuración. El clique máximo de `β_d` es `d` y el de las 24-celdas es `3`;
+todo clique de tamaño `≤ d + 1` es afínmente independiente, luego **no hay
+ninguna dirección de rango uno** en `β_3`–`β_8` ni en las 24-celdas.
+
+**Índice, cierre y conjetura (`H_UNI_124`).** El bloque publica el índice con
+`v0.1.0`–`v0.26.0` y `H_UNI_1`–`H_UNI_124` (`4` fundacionales y `120`
+teoremas). Las **600-celdas** quedan como conjetura abierta: `n = 120`,
+`E = 720`, clique máximo `4`, `dim Sym² = 6786` y `s ≡ 250 (mod 11)`; la
+evidencia modular no certifica el rango sobre `Q(√5)` y por eso no se adopta
+como ley.
+
+---
+
+## 27. Hipótesis del puente
 
 - **H_UNI_1 (misma familia):** las seis lentes se calculan sobre la misma matriz
   de incidencia y el mismo vector de holonomía.
@@ -2030,7 +2096,7 @@ verificador como en el autónomo.
 
 ---
 
-## 27. Grados de libertad
+## 28. Grados de libertad
 
 El sistema tiene `k` variables `x_i` y `k` restricciones. Para `C_3` el sistema es
 cuadrado con `det A = 2`, sin grados de libertad racionales: la solución es única
@@ -2043,7 +2109,7 @@ reaparece como clase topológica esencial de `K` (`dof_algebraico + dof_topologi
 
 ---
 
-## 28. Uso
+## 29. Uso
 
 ```bash
 # Pruebas
@@ -2069,7 +2135,7 @@ Dos emisiones consecutivas son **byte a byte idénticas** (`cmp` RC 0).
 
 ---
 
-## 29. Estructura
+## 30. Estructura
 
 ```
 puente.py                          lanzador de la CLI
@@ -2107,12 +2173,13 @@ src/puente_unificado/
   rigidez_4d_simetria_no_psd.py  rigidez 4D, representacion de tensiones y sin-PSD H_UNI_103-107
   atlas_prestress_estructural.py  atlas estructural del prestress H_UNI_108-113
   estratos_gauge_afin.py  capas afin/escalar/gauge, rango 1 y H5 H_UNI_114-119
+  gale_veronese.py    dualidad de Gale, Veronese y rango uno H_UNI_120-124
   estado_progresivo.py  indice progresivo del corpus
   recibo.py           construcción y esquema del recibo
   verificador.py      verificación estructural y por recomputo
   cli.py              códigos de salida
-tests/                1786 pruebas exactas
-ESTADO_PROGRESIVO_PUENTE.json  indice progresivo v0.1.0-v0.25.0 (raiz)
+tests/                1835 pruebas exactas
+ESTADO_PROGRESIVO_PUENTE.json  indice progresivo v0.1.0-v0.26.0 (raiz)
 TEORIA_UNIFICADA.md   desarrollo matemático
 VISION_ESTRATEGICA.md mapa de conexiones y caminos de expansion
 ```
@@ -2121,19 +2188,21 @@ Todas las rutas son relativas; el recibo no contiene rutas absolutas ni variable
 
 ---
 
-## 30. Visión estratégica y caminos de expansión
+## 31. Visión estratégica y caminos de expansión
 
 `VISION_ESTRATEGICA.md` reúne el mapa de conexiones que sostiene el corpus y los
 caminos de expansión propuestos. No es un teorema: es la agenda de trabajo.
 
-- **Lo certificado:** `25` versiones, `119` leyes y `1 786` pruebas exactas.
+- **Lo certificado:** `26` versiones, `124` leyes y `1 835` pruebas exactas.
 - **La separación que ordena todo:** la combinatoria de `Ω` (rango, núcleo,
   inercia, indefinición) es *realization-independiente*; la geometría entra solo
   por `S(G,p)` y por el soporte canónico `ker R ∩ T^⊥`.
-- **Siguiente bloque propuesto (`v0.26.0`):** invariancia proyectiva de la
-  superestabilidad de Connelly (`Ω ↦ WΩW`), descomposición de Gale en
-  proyectores de rango uno en codimensión `k = 2`, auditor externo
-  `--auditar-marco-externo` e índice a `123` leyes.
+- **Bloque cerrado (`v0.26.0`):** dualidad de Gale–Veronese, fórmula
+  `s(β_d) = d(d−3)/2`, puente con `s = |E| − rango R` y ausencia de rango uno;
+  las 600-celdas quedan como conjetura abierta (`s ≡ 250 mod 11`).
+- **Siguiente bloque propuesto (`v0.27.0`):** invariancia proyectiva de la
+  superestabilidad de Connelly (`Ω ↦ WΩW`), auditor externo
+  `--auditar-marco-externo` y certificación racional de las 600-celdas.
 - **Mejora de herramienta de mayor impacto:** caché determinista del recibo
   (dominado por `construir_recibo`, ≈ 90–150 s) invalidada por versión y hash de
   módulos, sin alterar el sello ni el recomputo.

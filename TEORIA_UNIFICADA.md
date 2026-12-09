@@ -3892,12 +3892,146 @@ huecos ni duplicados y que el texto es JSON canónico; `--self-test` comprueba l
 estructura y que el fichero en disco coincide byte a byte.
 
 Cierre: `H_UNI_114`–`H_UNI_119` quedan como teoremas exactos; `H5` queda
-refutada; el corpus se cierra en `1 786` pruebas, un `--self-test` ampliado y un
+refutada; el corpus se cierra en `1 788` pruebas, un `--self-test` ampliado y un
 verificador autónomo que reconstruye todas las capas.
 
 ---
 
-## 31. Determinismo y verificabilidad
+## 31. Dualidad de Gale y recuento de Veronese (`v0.26.0`)
+
+El bloque `gale_veronese` cuenta las autotensiones por la identidad de
+Gale–Veronese y la conecta con la rigidez de Maxwell–Calladine. Todo se calcula
+sobre `Q` con enteros y `Fraction`: las coordenadas de `β_d`, de las 16-celdas y
+de las 24-celdas son enteras, de modo que no hace falta `Q(√5)` salvo en la
+conjetura diferida de las 600-celdas.
+
+### 31.1 Fusión antipodal en `β_d` (`H_UNI_120`)
+
+Sea `β_d` el ortoplex `{±e_1, …, ±e_d}` con `n = 2d` vértices y
+`E = 2d(d−1)` aristas (todas menos los `d` pares antipodales). La dimensión afín
+es `d`, luego el espacio de Gale `W` tiene dimensión
+
+```
+k = n − (d + 1) = d − 1.
+```
+
+Fijada una base de Gale, cada vector `g_i` asociado a `+e_a` coincide con el de
+`−e_a`:
+
+```
+g_{2a} = g_{2a+1} = c_a,        Σ_a c_a = 0,
+```
+
+y los `d` vectores fusionados `h_a = c_a` generan `W` con la relación
+`Σ_a h_a = 0` como única dependencia (`d − rango = 1`). Como cada par
+`{+e_a, −e_a}` es una **no arista**, el soporte de cualquier `g ≠ 0` contiene el
+par completo y nunca es un clique. Por `H_UNI_117`, `β_d` no tiene ninguna
+dirección de rango uno en ninguna dimensión `d ≥ 2`. La fusión y la no-arista
+son invariantes combinatorios; la base de Gale concreta es un dato de
+representante.
+
+### 31.2 La identidad de Gale–Veronese (`H_UNI_121`)
+
+Para `n` puntos en `Q^d` con matriz de Gale `G` (`n × k`), toda matriz de
+tensiones es
+
+```
+Ω = G M Gᵀ,        M ∈ Sym²(W),
+```
+
+y la condición de grafo `Ω_{ij} = 0` sobre las no aristas define una aplicación
+lineal `Φ_Ē` sobre `Sym²(W)`. Por tanto
+
+```
+dim S = dim Sym²(W) − rango Φ_Ē
+      = k(k+1)/2 − rango Φ_Ē
+      = |E| − rango R.
+```
+
+En `β_d` el rango es `rango Φ_Ē = d` para `d ≥ 3`, `dim Sym²(W) = d(d−1)/2`, y
+se obtiene la fórmula cerrada
+
+```
+s(β_d) = d(d−3)/2,        d ≥ 3.
+```
+
+Los valores exactos son:
+
+| `d` | `n` | `E` | `k` | `dim Sym²` | `rango Φ` | `s` |
+|---|---|---|---|---|---|---|
+| 2 | 4 | 4 | 1 | 1 | 1 | 0 |
+| 3 | 6 | 12 | 2 | 3 | 3 | 0 |
+| 4 | 8 | 24 | 3 | 6 | 4 | 2 |
+| 5 | 10 | 40 | 4 | 10 | 5 | 5 |
+| 6 | 12 | 60 | 5 | 15 | 6 | 9 |
+| 7 | 14 | 84 | 6 | 21 | 7 | 14 |
+| 8 | 16 | 112 | 7 | 28 | 8 | 20 |
+
+`d = 2` es la **excepción degenerada**: `k = 1`, `rango Φ = 1`, `s = 0`, mientras
+que la fórmula genérica da `−1`. El caso se documenta y **no** se ajusta la cota,
+conforme a la regla de oro.
+
+### 31.3 El puente con la rigidez (`H_UNI_122`)
+
+La identidad `s = dim Sym²(W) − rango Φ_Ē` coincide con el recuento de rigidez
+`s = |E| − rango R` en todos los casos 4D y en `β_3`–`β_6`:
+
+| caso | `v` | `E` | `rango R` | `s` | `dof` |
+|---|---|---|---|---|---|
+| `β_3` | 6 | 12 | 12 | 0 | 0 |
+| `β_4` | 8 | 24 | 22 | 2 | 0 |
+| `β_5` | 10 | 40 | 35 | 5 | 0 |
+| `β_6` | 12 | 60 | 51 | 9 | 0 |
+| 16-celdas | 8 | 24 | 22 | 2 | 0 |
+| 24-celdas | 24 | 96 | 86 | 10 | 0 |
+
+Las 16-celdas son `β_4` y reproducen su fila. En las 24-celdas, `k = 19`,
+`dim Sym² = 190`, hay `180` no aristas, `rango Φ = 180` y por tanto `s = 10`,
+igual a `96 − 86`. El `dof` es `0` en los seis casos: son marcos
+isostáticos salvo las autotensiones contadas.
+
+### 31.4 Invariancia de la base de Gale (`H_UNI_123`)
+
+Si `U` es un cambio unipotente de `W` (`U = I + N`, `det U = 1`), entonces
+`G ↦ GU` y `M ↦ U^{-1} M U^{-T}` dejan invariante el rango de `Φ_Ē` y, con él,
+`s`. El certificado comprueba el cambio no trivial en `β_3`–`β_6` y en las
+24-celdas: `rango Φ` y `s` idénticos antes y después. El recuento de Veronese es
+pues intrínseco a la configuración, no a la base de Gale elegida.
+
+### 31.5 Ausencia de direcciones de rango uno (`H_UNI_123`)
+
+Por `H_UNI_117`, una tensión de rango uno exige una dependencia afín `g` sin
+ceros cuyo soporte sea un clique. El clique máximo de `β_d` es `d` (a lo sumo un
+vértice por par antipodal) y el de las 24-celdas es `3`; además todo clique de
+tamaño `≤ d + 1` es afínmente independiente, de modo que no hay dependencia
+afín sobre un clique. En consecuencia:
+
+```
+β_3, …, β_8 y las 24-celdas:  0 direcciones de rango uno.
+```
+
+El tamaño del clique es un invariante; el testigo concreto que lo realiza es un
+dato de representante.
+
+### 31.6 Cierre, índice y conjetura abierta (`H_UNI_124`)
+
+El bloque es aditivo, determinista y exacto: no usa `float`, red, reloj ni rutas
+absolutas. Publica el índice `ESTADO_PROGRESIVO_PUENTE.json` con las versiones
+`v0.1.0`–`v0.26.0` y las leyes `H_UNI_1`–`H_UNI_124` (`4` fundacionales y `120`
+teoremas), y el verificador autónomo lo reconstruye desde el recibo.
+
+La **600-celdas** queda como conjetura abierta, no como ley. Con `n = 120`,
+`E = 720`, clique máximo `4` y `dim Sym² = 6786`, la reducción módulo `11` da
+`rango R ≡ 470`, luego `s ≡ 250 (mod 11)`; la evidencia modular **no** certifica
+el rango sobre `Q(√5)` y por eso no se adopta.
+
+Cierre: `H_UNI_120`–`H_UNI_124` quedan como teoremas exactos, el corpus se cierra
+en `1 835` pruebas y la compuerta completa (`--self-test`, verificador autónomo,
+mutación y suite) pasa con `RC 0`.
+
+---
+
+## 32. Determinismo y verificabilidad
 
 
 
@@ -3917,7 +4051,7 @@ solo la biblioteca estándar.
 
 ---
 
-## 32. Resumen de magnitudes exactas
+## 33. Resumen de magnitudes exactas
 
 ```
 C_3:  det A = 2,  SNF (1,1,2),  torsión Z/2,  Δ = 1,

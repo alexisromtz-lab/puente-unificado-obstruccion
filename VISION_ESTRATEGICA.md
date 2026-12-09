@@ -1,4 +1,4 @@
-# Visión estratégica del corpus unificado (`v0.25.0`)
+# Visión estratégica del corpus unificado (`v0.26.0`)
 
 Documento de trabajo. **No es un teorema**: es el mapa de lo certificado, las
 conexiones que lo sostienen y los caminos de expansión que se pueden recorrer
@@ -10,9 +10,9 @@ autónomo.
 
 ## 1. Qué está certificado hoy
 
-- `25` versiones (`v0.1.0`–`v0.25.0`), `119` leyes (`4` fundacionales y `115`
-  teoremas), `26` bloques aditivos.
-- `1 786` pruebas exactas; `--self-test` reconstruye estructura, recomputo,
+- `26` versiones (`v0.1.0`–`v0.26.0`), `124` leyes (`4` fundacionales y `120`
+  teoremas), `27` bloques aditivos.
+- `1 835` pruebas exactas; `--self-test` reconstruye estructura, recomputo,
   índice y mutaciones; el verificador autónomo no importa la biblioteca.
 - Invariantes transversales ya fijados: torsión `Δ`, complejo `C_3`/`C_4`,
   rigidez de Maxwell–Calladine en `d = 2,3,4`, censo de `K₃,₃`
@@ -36,6 +36,7 @@ La separación que ordena todo el corpus es una sola:
 | Kirchhoff / Froberg | Laplaciano combinatorio | característico y Cheeger | `H_UNI_49`–`H_UNI_52` |
 | rigidez | `R`, `Ω`, autotensiones | `s = \|E\| − rank R`, DOF | `H_UNI_98`–`H_UNI_107` |
 | atlas estructural | estratos de `S(G,p)` | soporte, dimensión interna | `H_UNI_108`–`H_UNI_119` |
+| Gale–Veronese | `Ω = G M Gᵀ`, `Φ_Ē` | `s` intrínseco, no base | `H_UNI_120`–`H_UNI_124` |
 
 Las conexiones nuevas que ya están soportadas por lo certificado:
 
@@ -50,49 +51,60 @@ Las conexiones nuevas que ya están soportadas por lo certificado:
    Conecta rigidez con teoría de matroides afines.
 5. **`H5` refutada** (`H_UNI_118`): el soporte completo es una condición abierta
    no vacía; hay que clasificar **estratos**, no clases afines.
+6. **Gale–Veronese** (`H_UNI_120`–`H_UNI_124`): `s` es el núcleo de `Φ_Ē` sobre
+   `Sym²(W)`; la fórmula `d(d−3)/2`, el puente con `|E| − rango R` y la ausencia
+   de rango uno son intrínsecos, no dependen de la base de Gale.
 
 ---
 
-## 3. Caminos de expansión propuestos (bloque `v0.26.0`)
+## 3. Bloque `v0.26.0` adoptado: dualidad de Gale–Veronese
 
-Ninguno de los cuatro rompe la compatibilidad: son aditivos y recomputables.
+La propuesta inicial para `v0.26.0` (invariancia proyectiva de la
+superestabilidad, proyectores de rango uno en codimensión `k = 2` y auditor
+externo) se evaluó y se **sustituyó** por un bloque con contenido demostrado de
+principio a fin sobre `Q`. La invariancia proyectiva y el auditor pasan a la
+agenda de `v0.27.0`. El bloque adoptado es aditivo y recomputable:
 
-### `H_UNI_120` — Invariancia proyectiva de la superestabilidad
+### `H_UNI_120` — Fusión antipodal en `β_d`
 
-`Ω ↦ WΩW` con `W = diag(w)` invertible preserva, por la ley de inercia de
-Sylvester y por `xᵀWΩWx = (Wx)ᵀΩ(Wx)`:
+En el ortoplex `β_d` (`n = 2d`, `E = 2d(d−1)`, `k = d−1`) todo vector de Gale es
+constante en cada par antipodal, `g_{2a} = g_{2a+1} = c_a` con `Σ c_a = 0`, y esa
+es la única relación entre los `d` vectores fusionados. Como cada par antipodal
+es una no arista, el soporte nunca es un clique: por `H_UNI_117`, `β_d` no tiene
+direcciones de rango uno.
 
-- la semidefinición (`Ω ⪰ 0 ⇔ WΩW ⪰ 0`),
-- el rango y por tanto la nulidad,
-- la nulidad máxima `null Ω = d + 1` (superestabilidad de Connelly).
+### `H_UNI_121` — Identidad de Gale–Veronese
 
-La proyectividad general (`q_i ∝ A p_i + b`, `w_i ≠ 0`) se descompone en
-`A` (afín, ya cubierta) y `diag(w)` (gauge). El certificado debe verificar que
-la superestabilidad es **invariante proyectivo**, con el caso `K₃,₃` alterno
-sobre la cónica (`rank 3`, `null 3 = d+1`, inercia `(3,0,3)`) como testigo.
+Con `Ω = G M Gᵀ` y `M ∈ Sym²(W)`, la condición de grafo es lineal en `M`:
 
-### `H_UNI_121` — Gale y proyectores de rango uno en codimensión `k = 2`
+```
+dim S = dim Sym²(W) − rango Φ_Ē = |E| − rango R.
+```
 
-Para `n = d + 3` puntos en posición general en `Q^d` (`d ∈ {3,4}`) resulta
-`s = 3`. Los `d + 3` subconjuntos de `d + 2` puntos dan circuitos afines y, por
-dualidad de Gale, proyectores de rango uno `Ω_r = g_r g_rᵀ` que deberían generar
-`S`. El certificado exige: `6` generadores en `K₆ ⊂ Q³` y `7` en `K₇ ⊂ Q⁴`,
-todos de rango `1`, con relaciones de dependencia explícitas y rango total `3`.
-Si algún generador resulta degenerado (coeficiente nulo, como en las `6` tuplas
-del octaedro), se documenta el caso degenerado en vez de forzar la cota.
+En `β_d`, `rango Φ_Ē = d` (`d ≥ 3`) y `s = d(d−3)/2`; `d = 2` es la excepción
+degenerada (`rango Φ = 1`, `s = 0`, fórmula `−1`) que se documenta sin ajustar la
+cota.
 
-### `H_UNI_122` — Auditor externo `--auditar-marco-externo`
+### `H_UNI_122` — Puente con la rigidez
 
-Herramienta *opt-in*: ingiere `{dimension, vertices, aristas}` en racionales y
-emite un dictamen determinista con `rank R`, `dof`, `s`, `tr Ω`, inercia de
-Sylvester, indefinición, direcciones de rango uno y `sha256` del dictamen.
-Sin red, sin `float`, sin rutas absolutas; valida el JSON de entrada antes de
-calcular y rechaza coordenadas no racionales.
+El recuento coincide con `s = |E| − rango R` en `β_3`–`β_6` (valores
+`0, 2, 5, 9`), en las 16-celdas (`s = 2`, idénticas a `β_4`) y en las 24-celdas
+(`n = 24`, `E = 96`, `k = 19`, `dim Sym² = 190`, `rango Φ = 180`, `rango R = 86`,
+`s = 10`), todas con `dof = 0`.
 
-### `H_UNI_123` — Índice y cierre
+### `H_UNI_123` — Invariancia de base y ausencia de rango uno
 
-Actualizar `ESTADO_PROGRESIVO_PUENTE.json` a `123` leyes y `v0.26.0`, mantener
-el índice por debajo de ~1 500 tokens y cerrar con la compuerta completa.
+Un cambio unipotente de determinante `1` en `W` conserva `rango Φ` y `s`
+(comprobado con cambio no trivial en `β_3`–`β_6` y 24-celdas). El clique máximo
+de `β_d` es `d` y el de las 24-celdas es `3`; todo clique de tamaño `≤ d + 1` es
+afínmente independiente, luego no hay direcciones de rango uno.
+
+### `H_UNI_124` — Índice, cierre y conjetura abierta
+
+Actualiza `ESTADO_PROGRESIVO_PUENTE.json` a `v0.26.0` y `124` leyes. Las
+**600-celdas** no se adoptan: `n = 120`, `E = 720`, clique máximo `4`,
+`dim Sym² = 6786` y `s ≡ 250 (mod 11)`; la evidencia modular no certifica el
+rango sobre `Q(√5)`. Queda registrada como conjetura abierta.
 
 ---
 
@@ -137,3 +149,7 @@ mejora de herramienta con mejor relación coste/beneficio y no toca ninguna ley.
   ("mismos invariantes *y* mismo estrato") es el sustituto natural.
 - La conjetura de que toda `Ω` de rango `1` proviene de un clique es un teorema
   en posición genérica (`H_UNI_117`); el caso `|Z| = d + 1` es el frente abierto.
+- **600-celdas:** `s = 250` solo está respaldado por rango `R ≡ 470 (mod 11)`
+  sobre `Q(√5)`; falta el certificado racional exacto. No se adopta como ley.
+- Invariancia proyectiva de la superestabilidad (`Ω ↦ WΩW`) y auditor externo
+  `--auditar-marco-externo`: propuestos para `v0.27.0`.

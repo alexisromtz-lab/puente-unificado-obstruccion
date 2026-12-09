@@ -3481,6 +3481,118 @@ def _estructura_est(bloque):
     return comprobaciones
 
 
+def _estructura_gv(bloque):
+    """Comprueba ``gale_veronese`` (v0.26.0).
+
+    Recalcula desde cero ``H_UNI_120``-``H_UNI_124`` (fusion antipodal,
+    identidad de Gale-Veronese, puente con la rigidez, invariancia de base y
+    ausencia de rango uno) y compara el bloque completo con el recibo.
+    """
+    if not isinstance(bloque, dict):
+        return [_comprobacion("gv_presente", False, None)]
+    comprobaciones = [_comprobacion("gv_presente", True)]
+    comprobaciones.append(_comprobacion(
+        "gv_claves",
+        set(bloque) == {"fusion", "veronese", "puente", "invariancia",
+                        "rango_uno", "leyes", "todas", "limites"},
+        sorted(bloque)))
+
+    from . import gale_veronese as gv
+
+    try:
+        actual = gv.construir_gale_veronese()
+    except (KeyError, TypeError, ValueError, IndexError, ZeroDivisionError):
+        actual = None
+    comprobaciones.append(_comprobacion(
+        "gv_fusion",
+        actual is not None
+        and bloque.get("fusion") == actual["fusion"]
+        and set(actual["fusion"]) == {str(d) for d in range(2, 9)}
+        and all(d["fusion"] and d["rango_fusionado"] == d["k"]
+                and d["relacion_suma"] and d["relacion_unica"]
+                and d["pares_no_arista"]
+                and d["soporte_es_union_de_pares"]
+                for d in actual["fusion"].values())))
+    comprobaciones.append(_comprobacion(
+        "gv_veronese",
+        actual is not None
+        and bloque.get("veronese") == actual["veronese"]
+        and actual["veronese"]["beta_2"]["s_veronese"] == 0
+        and actual["veronese"]["beta_2"]["excepcion_d2"] is True
+        and actual["veronese"]["beta_2"]["formula"] == -1
+        and all(actual["veronese"]["beta_%d" % d]["rango_phi"] == d
+                and actual["veronese"]["beta_%d" % d]["s_veronese"]
+                == d * (d - 3) // 2
+                for d in range(3, 9))))
+    comprobaciones.append(_comprobacion(
+        "gv_puente",
+        actual is not None
+        and bloque.get("puente") == actual["puente"]
+        and {nombre: dato["s_veronese"]
+             for nombre, dato in actual["puente"].items()}
+        == {"beta_3": 0, "beta_4": 2, "beta_5": 5, "beta_6": 9,
+            "dieciseis_celdas": 2, "veinticuatro_celdas": 10}
+        and actual["puente"]["veinticuatro_celdas"]["rango_rigidez"] == 86
+        and all(dato["coincide"] and dato["dof"] == 0
+                for dato in actual["puente"].values())))
+    comprobaciones.append(_comprobacion(
+        "gv_invariancia",
+        actual is not None
+        and bloque.get("invariancia") == actual["invariancia"]
+        and all(dato["invariante"] and dato["cambio_no_trivial"]
+                for dato in actual["invariancia"].values())
+        and actual["invariancia"]["veinticuatro_celdas"]["rango_phi"] == 180))
+    comprobaciones.append(_comprobacion(
+        "gv_rango_uno",
+        actual is not None
+        and bloque.get("rango_uno") == actual["rango_uno"]
+        and all(dato["clique_maximo"] == d
+                and dato["clique_alcanza_cota"]
+                and dato["direcciones_rango_uno"] == 0
+                for d, dato in ((int(nombre.rsplit("_", 1)[1]), valor)
+                                for nombre, valor in actual["rango_uno"].items()
+                                if nombre.startswith("beta_")))
+        and actual["rango_uno"]["veinticuatro_celdas"]["clique_maximo"] == 3
+        and actual["rango_uno"]["veinticuatro_celdas"]
+        ["dependencia_en_cliques"] is False
+        and actual["rango_uno"]["veinticuatro_celdas"]
+        ["direcciones_rango_uno"] == 0))
+    comprobaciones.append(_comprobacion(
+        "gv_leyes",
+        actual is not None
+        and bloque.get("leyes") == actual["leyes"]
+        and set(bloque.get("leyes", {})) == {
+            "H_UNI_120", "H_UNI_121", "H_UNI_122", "H_UNI_123",
+            "H_UNI_124"}
+        and all(ley["se_cumple"] for ley in bloque["leyes"].values())))
+    comprobaciones.append(_comprobacion(
+        "gv_cierre",
+        actual is not None
+        and actual["leyes"]["H_UNI_124"]["sin_float"] is True
+        and actual["leyes"]["H_UNI_124"]["sin_rutas_absolutas"] is True
+        and actual["leyes"]["H_UNI_124"]["leyes_ok"] is True
+        and actual["leyes"]["H_UNI_124"]["determinista"] is True
+        and actual["leyes"]["H_UNI_124"]["indice_progresivo"]
+        == "ESTADO_PROGRESIVO_PUENTE.json"
+        and actual["leyes"]["H_UNI_124"]["conjeturas_abiertas"]
+        == [{"nombre": "600-celdas", "s_conjeturado": 250,
+             "evidencia": "rango R mod 11 = 470; no certifica el rango Q",
+             "adoptada": False}]))
+    comprobaciones.append(_comprobacion(
+        "gv_limites",
+        actual is not None
+        and bloque.get("limites") == actual["limites"]
+        and actual["limites"] == {
+            "casos_fusion": 7, "casos_veronese": 7, "casos_puente": 6,
+            "casos_invariancia": 5, "casos_rango_uno": 7,
+            "s_dieciseis_celdas": 2, "s_veinticuatro_celdas": 10,
+            "clique_veinticuatro_celdas": 3, "leyes": 5}))
+    comprobaciones.append(_comprobacion(
+        "gv_todas", actual is not None and bloque.get("todas") is True
+        and actual["todas"] is True))
+    return comprobaciones
+
+
 def _estructura_rigidez_platonica(bloque):
     """Comprueba ``rigidez_grados_libertad_platonica`` (v0.21.0).
 
@@ -3733,6 +3845,8 @@ def verificar_estructura(recibo):
         recibo.get("atlas_prestress_estructural")))
     comprobaciones.extend(_estructura_est(
         recibo.get("estratos_gauge_afin")))
+    comprobaciones.extend(_estructura_gv(
+        recibo.get("gale_veronese")))
 
     return {
         "ok": all(c["se_cumple"] for c in comprobaciones),
@@ -5349,7 +5463,52 @@ def self_test():
                                     "variantes_h5": 3, "leyes": 6})
     check("est_todas", bloque_est["todas"])
 
-    # --- Indice progresivo (v0.25.0, H_UNI_119) ------------------------
+    # --- Gale-Veronese (v0.26.0) ---------------------------------------
+    from . import gale_veronese as gv
+
+    bloque_gv = gv.construir_gale_veronese()
+    check("gv_claves",
+          set(bloque_gv) == {"fusion", "veronese", "puente", "invariancia",
+                             "rango_uno", "leyes", "todas", "limites"})
+    check("gv_fusion",
+          all(d["fusion"] and d["rango_fusionado"] == d["k"]
+              and d["relacion_unica"] and d["pares_no_arista"]
+              for d in bloque_gv["fusion"].values()))
+    check("gv_veronese",
+          bloque_gv["veronese"]["beta_2"]["s_veronese"] == 0
+          and bloque_gv["veronese"]["beta_2"]["excepcion_d2"] is True
+          and all(bloque_gv["veronese"]["beta_%d" % d]["s_veronese"]
+                  == d * (d - 3) // 2 for d in range(3, 9)))
+    check("gv_puente",
+          {k: d["s_rigidez"] for k, d in bloque_gv["puente"].items()}
+          == {"beta_3": 0, "beta_4": 2, "beta_5": 5, "beta_6": 9,
+              "dieciseis_celdas": 2, "veinticuatro_celdas": 10}
+          and bloque_gv["puente"]["veinticuatro_celdas"]["rango_rigidez"] == 86
+          and all(d["dof"] == 0 for d in bloque_gv["puente"].values()))
+    check("gv_invariancia",
+          all(d["invariante"] and d["cambio_no_trivial"]
+              for d in bloque_gv["invariancia"].values())
+          and bloque_gv["invariancia"]["veinticuatro_celdas"]["rango_phi"]
+          == 180)
+    check("gv_rango_uno",
+          bloque_gv["rango_uno"]["beta_4"]["clique_maximo"] == 4
+          and bloque_gv["rango_uno"]["beta_8"]["clique_maximo"] == 8
+          and bloque_gv["rango_uno"]["veinticuatro_celdas"]["clique_maximo"]
+          == 3
+          and all(d["direcciones_rango_uno"] == 0
+                  for d in bloque_gv["rango_uno"].values()))
+    for nombre in ("H_UNI_120", "H_UNI_121", "H_UNI_122", "H_UNI_123",
+                   "H_UNI_124"):
+        check(nombre, bloque_gv["leyes"][nombre]["se_cumple"])
+    check("gv_limites",
+          bloque_gv["limites"] == {
+              "casos_fusion": 7, "casos_veronese": 7, "casos_puente": 6,
+              "casos_invariancia": 5, "casos_rango_uno": 7,
+              "s_dieciseis_celdas": 2, "s_veinticuatro_celdas": 10,
+              "clique_veinticuatro_celdas": 3, "leyes": 5})
+    check("gv_todas", bloque_gv["todas"])
+
+    # --- Indice progresivo (v0.26.0, H_UNI_124) ------------------------
     import json
     import os
 
@@ -5357,12 +5516,12 @@ def self_test():
 
     base = epg.estructura()
     check("indice_estructura",
-          base["versiones"] == ["v0.%d.0" % i for i in range(1, 26)]
-          and base["leyes"] == ["H_UNI_%d" % i for i in range(1, 120)]
-          and base["conteos"]["versiones"] == 25
-          and base["conteos"]["leyes"] == 119
+          base["versiones"] == ["v0.%d.0" % i for i in range(1, 27)]
+          and base["leyes"] == ["H_UNI_%d" % i for i in range(1, 125)]
+          and base["conteos"]["versiones"] == 26
+          and base["conteos"]["leyes"] == 124
           and base["conteos"]["fundacionales"] == 4
-          and base["conteos"]["teoremas"] == 115)
+          and base["conteos"]["teoremas"] == 120)
     raiz = os.path.dirname(os.path.dirname(os.path.dirname(
         os.path.abspath(__file__))))
     ruta_indice = os.path.join(raiz, "ESTADO_PROGRESIVO_PUENTE.json")
@@ -5389,7 +5548,7 @@ def self_test():
                             "fundacionales"))
           and all(conteos_disco.get(clave) == valor
                   for clave, valor in base["conteos"].items())
-          and conteos_disco.get("leyes_verificadas") == 119
+          and conteos_disco.get("leyes_verificadas") == 124
           and disco.get("conteos", {}).get("sin_duplicados") is True
           and disco.get("conteos", {}).get("sin_huecos") is True)
     check("indice_sin_float", not contiene_float(disco))

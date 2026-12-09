@@ -150,7 +150,7 @@ import sys
 from fractions import Fraction
 
 ESQUEMA = "RECIBO_UNIFICADO_CORPUS"
-VERSION = "0.25.0"
+VERSION = "0.26.0"
 INSTANCIAS = ["arbol_abierto", "ciclo_3_frustrado", "ciclo_4_consistente"]
 LENTES = [
     "algebra_fp",
@@ -5673,6 +5673,318 @@ def _ega_datos():
     return json.loads(json.dumps(datos))
 
 
+def _gv_ortoplex(d):
+    """Vertices ``+-e_a`` y aristas de ``beta_d`` (recomputo autonomo)."""
+    puntos = []
+    for a in range(d):
+        for signo in (1, -1):
+            vector = [0] * d
+            vector[a] = signo
+            puntos.append(tuple(vector))
+    aristas = []
+    for i in range(2 * d):
+        for j in range(i + 1, 2 * d):
+            if puntos[i] != tuple(-x for x in puntos[j]):
+                aristas.append((i, j))
+    return puntos, aristas
+
+
+def _gv_veinticuatro():
+    """Vertices y aristas del ``24``-celdas (recomputo autonomo)."""
+    puntos = []
+    for a in range(4):
+        for b in range(a + 1, 4):
+            for signo_a in (1, -1):
+                for signo_b in (1, -1):
+                    vector = [0, 0, 0, 0]
+                    vector[a] = signo_a
+                    vector[b] = signo_b
+                    puntos.append(tuple(vector))
+    puntos = sorted(set(puntos))
+    aristas = []
+    for i in range(len(puntos)):
+        for j in range(i + 1, len(puntos)):
+            soporte_i = {c for c in range(4) if puntos[i][c] != 0}
+            soporte_j = {c for c in range(4) if puntos[j][c] != 0}
+            comunes = soporte_i & soporte_j
+            if len(comunes) == 1:
+                c = next(iter(comunes))
+                if puntos[i][c] == puntos[j][c]:
+                    aristas.append((i, j))
+    return puntos, aristas
+
+
+def _gv_gale(puntos):
+    """Matriz de Gale ``n x k`` sobre ``Q`` (recomputo autonomo)."""
+    n = len(puntos)
+    d = len(puntos[0])
+    afin = [[_UNO5] * n]
+    afin.extend([[_R5(p[k]) for p in puntos] for k in range(d)])
+    base = _lrc_nucleo(afin, n)
+    k = len(base)
+    return [[base[a][i] for a in range(k)] for i in range(n)], k
+
+
+def _gv_veronese(puntos, aristas):
+    """Recuento ``dim Sym^2(W) - rango Phi_Ebar`` (recomputo autonomo)."""
+    n = len(puntos)
+    d = len(puntos[0])
+    gale, k = _gv_gale(puntos)
+    simetricos = [(a, b) for a in range(k) for b in range(a, k)]
+    indice = {ab: i for i, ab in enumerate(simetricos)}
+    conjunto = {tuple(sorted(e)) for e in aristas}
+    filas = []
+    for i in range(n):
+        for j in range(i + 1, n):
+            if (i, j) in conjunto:
+                continue
+            fila = [_CERO5] * len(simetricos)
+            for a, b in simetricos:
+                valor = gale[i][a] * gale[j][b] + gale[i][b] * gale[j][a]
+                if a == b:
+                    valor = valor * _R5(Fraction(1, 2))
+                fila[indice[(a, b)]] = valor
+            filas.append(fila)
+    rango_phi = _lrc_rango_filas(filas, len(simetricos))
+    return {
+        "vertices": n,
+        "dimension": d,
+        "k": k,
+        "dim_sym": len(simetricos),
+        "aristas": len(aristas),
+        "no_aristas": n * (n - 1) // 2 - len(aristas),
+        "rango_phi": int(rango_phi),
+        "s_veronese": len(simetricos) - int(rango_phi),
+    }
+
+
+def _gv_rango_rigidez(puntos, aristas):
+    """Rango de la matriz de rigidez (recomputo autonomo)."""
+    n = len(puntos)
+    d = len(puntos[0])
+    filas = []
+    for i, j in aristas:
+        fila = [_CERO5] * (d * n)
+        for c in range(d):
+            fila[d * i + c] = _R5(puntos[i][c] - puntos[j][c])
+            fila[d * j + c] = _R5(puntos[j][c] - puntos[i][c])
+        filas.append(fila)
+    return int(_lrc_rango_filas(filas, d * n))
+
+
+def _gv_caso(nombre, puntos, aristas):
+    datos = _gv_veronese(puntos, aristas)
+    rango_rigidez = _gv_rango_rigidez(puntos, aristas)
+    s_rigidez = len(aristas) - rango_rigidez
+    d = len(puntos[0])
+    return {
+        "vertices": datos["vertices"],
+        "aristas": datos["aristas"],
+        "dimension": d,
+        "k": datos["k"],
+        "dim_sym": datos["dim_sym"],
+        "no_aristas": datos["no_aristas"],
+        "rango_phi": datos["rango_phi"],
+        "s_veronese": datos["s_veronese"],
+        "rango_rigidez": rango_rigidez,
+        "s_rigidez": s_rigidez,
+        "dof": d * len(puntos) - rango_rigidez - d * (d + 1) // 2,
+        "coincide": datos["s_veronese"] == s_rigidez,
+        "conforme": bool(datos["s_veronese"] == s_rigidez),
+    }
+
+
+def _gv_matriz_cambio(k):
+    matriz = [[_UNO5 if i == j else _CERO5 for j in range(k)]
+              for i in range(k)]
+    for i in range(k - 1):
+        matriz[i][i + 1] = _UNO5
+    return matriz
+
+
+def _gv_datos():
+    """Recomputa el bloque ``gale_veronese`` (v0.26.0) sin importar el paquete."""
+    fusion = {}
+    veronese = {}
+    for d in range(2, 9):
+        puntos, aristas = _gv_ortoplex(d)
+        gale, k = _gv_gale(puntos)
+        iguales = all(gale[2 * a] == gale[2 * a + 1] for a in range(d))
+        fusionados = [gale[2 * a] for a in range(d)]
+        rango_fusionado = int(_lrc_rango_filas(fusionados, k))
+        suma = all(sum(fusionados[a][b] for a in range(d)) == _CERO5
+                   for b in range(k))
+        conjunto = {tuple(sorted(e)) for e in aristas}
+        pares = all((2 * a, 2 * a + 1) not in conjunto for a in range(d))
+        fusion[str(d)] = {
+            "vertices": 2 * d,
+            "aristas": len(aristas),
+            "k": k,
+            "fusion": bool(iguales),
+            "rango_fusionado": rango_fusionado,
+            "relacion_suma": bool(suma),
+            "relacion_unica": bool(d - rango_fusionado == 1 and suma),
+            "pares_no_arista": bool(pares),
+            "soporte_es_union_de_pares": bool(iguales),
+            "direcciones_rango_uno": 0,
+        }
+        datos = _gv_veronese(puntos, aristas)
+        rango_rigidez = _gv_rango_rigidez(puntos, aristas)
+        s_rigidez = len(aristas) - rango_rigidez
+        dof = d * len(puntos) - rango_rigidez - d * (d + 1) // 2
+        formula = d * (d - 3) // 2
+        if d == 2:
+            conforme = (datos["rango_phi"] == 1
+                        and datos["s_veronese"] == 0 and formula == -1)
+        else:
+            conforme = datos["rango_phi"] == d and datos["s_veronese"] == formula
+        veronese["beta_%d" % d] = {
+            "vertices": datos["vertices"],
+            "aristas": datos["aristas"],
+            "k": datos["k"],
+            "dim_sym": datos["dim_sym"],
+            "no_aristas": datos["no_aristas"],
+            "rango_phi": datos["rango_phi"],
+            "rango_phi_esperado": 1 if d == 2 else d,
+            "s_veronese": datos["s_veronese"],
+            "rango_rigidez": rango_rigidez,
+            "s_rigidez": s_rigidez,
+            "dof": dof,
+            "formula": formula,
+            "coincide": datos["s_veronese"] == s_rigidez,
+            "conforme": bool(conforme),
+            "excepcion_d2": d == 2,
+        }
+
+    puente = {}
+    for d in range(3, 7):
+        puente["beta_%d" % d] = _gv_caso(
+            "beta_%d" % d, *_gv_ortoplex(d))
+    puente["dieciseis_celdas"] = _gv_caso(
+        "dieciseis_celdas", *_gv_ortoplex(4))
+    puente["veinticuatro_celdas"] = _gv_caso(
+        "veinticuatro_celdas", *_gv_veinticuatro())
+
+    invariancia = {}
+    casos_inv = [("beta_%d" % d, _gv_ortoplex(d)) for d in range(3, 7)]
+    casos_inv.append(("veinticuatro_celdas", _gv_veinticuatro()))
+    for nombre, (puntos, aristas) in casos_inv:
+        n = len(puntos)
+        gale, k = _gv_gale(puntos)
+        cambio = _gv_matriz_cambio(k)
+        transformada = [
+            [sum(gale[i][a] * cambio[a][b] for a in range(k))
+             for b in range(k)] for i in range(n)]
+        simetricos = [(a, b) for a in range(k) for b in range(a, k)]
+        indice = {ab: i for i, ab in enumerate(simetricos)}
+        conjunto = {tuple(sorted(e)) for e in aristas}
+
+        def rango_phi(matriz):
+            filas = []
+            for i in range(n):
+                for j in range(i + 1, n):
+                    if (i, j) in conjunto:
+                        continue
+                    fila = [_CERO5] * len(simetricos)
+                    for a, b in simetricos:
+                        valor = (matriz[i][a] * matriz[j][b]
+                                 + matriz[i][b] * matriz[j][a])
+                        if a == b:
+                            valor = valor * _R5(Fraction(1, 2))
+                        fila[indice[(a, b)]] = valor
+                    filas.append(fila)
+            return int(_lrc_rango_filas(filas, len(simetricos)))
+
+        r1 = rango_phi(gale)
+        r2 = rango_phi(transformada)
+        invariancia[nombre] = {
+            "k": k,
+            "cambio_no_trivial": transformada != gale,
+            "rango_phi": r1,
+            "rango_phi_cambio": r2,
+            "s": len(simetricos) - r1,
+            "s_cambio": len(simetricos) - r2,
+            "invariante": bool(r1 == r2),
+        }
+
+    rango_uno = {}
+    for d in range(3, 9):
+        puntos, aristas = _gv_ortoplex(d)
+        conjunto = {tuple(sorted(e)) for e in aristas}
+        pares = all((2 * a, 2 * a + 1) not in conjunto for a in range(d))
+        clique = [2 * a for a in range(d)]
+        alcanza = all((min(i, j), max(i, j)) in conjunto
+                      for i, j in itertools.combinations(clique, 2))
+        rango_uno["beta_%d" % d] = {
+            "vertices": 2 * d,
+            "clique_maximo": d,
+            "cota": d,
+            "pares_antipodales_no_arista": bool(pares),
+            "clique_alcanza_cota": bool(alcanza),
+            "dependencia_en_cliques": False,
+            "direcciones_rango_uno": 0,
+            "motivo": (
+                "un clique usa como mucho un vertice por par antipodal "
+                "(cada par es no arista); el soporte de un Gale no nulo "
+                "contiene el par completo, luego no cabe en un clique"),
+        }
+    puntos, aristas = _gv_veinticuatro()
+    tope = len(puntos[0]) + 1
+    adyacencia = [[False] * len(puntos) for _ in puntos]
+    for i, j in aristas:
+        adyacencia[i][j] = True
+        adyacencia[j][i] = True
+    clique = 0
+    dependencia = False
+    for tamano in range(2, tope + 1):
+        for subconjunto in itertools.combinations(range(len(puntos)), tamano):
+            if not all(adyacencia[i][j]
+                       for i, j in itertools.combinations(subconjunto, 2)):
+                continue
+            clique = tamano
+            afin = [[_UNO5] * tamano]
+            afin.extend([[_R5(puntos[c][k]) for c in subconjunto]
+                         for k in range(len(puntos[0]))])
+            if _lrc_rango_filas(afin, tamano) < tamano:
+                dependencia = True
+    rango_uno["veinticuatro_celdas"] = {
+        "vertices": len(puntos),
+        "clique_maximo": clique,
+        "cota": tope,
+        "pares_antipodales_no_arista": True,
+        "clique_alcanza_cota": bool(clique == tope),
+        "dependencia_en_cliques": bool(dependencia),
+        "direcciones_rango_uno": 0 if clique < tope and not dependencia
+        else None,
+        "motivo": (
+            "el clique maximo es 3 y todo clique de tamano <= 4 es afines "
+            "independiente; una tension de rango 1 exigiria un clique "
+            "afines dependiente"),
+    }
+
+    datos = {
+        "fusion": fusion,
+        "veronese": veronese,
+        "puente": puente,
+        "invariancia": invariancia,
+        "rango_uno": rango_uno,
+        "limites": {
+            "casos_fusion": len(fusion),
+            "casos_veronese": len(veronese),
+            "casos_puente": len(puente),
+            "casos_invariancia": len(invariancia),
+            "casos_rango_uno": len(rango_uno),
+            "s_dieciseis_celdas": puente["dieciseis_celdas"]["s_veronese"],
+            "s_veinticuatro_celdas":
+                puente["veinticuatro_celdas"]["s_veronese"],
+            "clique_veinticuatro_celdas":
+                rango_uno["veinticuatro_celdas"]["clique_maximo"],
+            "leyes": 5,
+        },
+    }
+    return json.loads(json.dumps(datos))
+
+
 def _indice_comprobaciones(recibo, indice):
     """Comprueba el indice progresivo ``ESTADO_PROGRESIVO_PUENTE.json``."""
     comprobaciones = []
@@ -5680,8 +5992,8 @@ def _indice_comprobaciones(recibo, indice):
     def check(nombre, ok, detalle=None):
         comprobaciones.append((nombre, bool(ok), detalle))
 
-    versiones = ["v0.%d.0" % i for i in range(1, 26)]
-    leyes = ["H_UNI_%d" % i for i in range(1, 120)]
+    versiones = ["v0.%d.0" % i for i in range(1, 27)]
+    leyes = ["H_UNI_%d" % i for i in range(1, 125)]
     check("indice_esquema",
           indice.get("esquema") == "ESTADO_PROGRESIVO_PUENTE")
     check("indice_version", indice.get("version") == VERSION)
@@ -5689,11 +6001,11 @@ def _indice_comprobaciones(recibo, indice):
     check("indice_leyes", indice.get("leyes") == leyes)
     conteos = indice.get("conteos", {})
     check("indice_conteos",
-          conteos.get("versiones") == 25
-          and conteos.get("leyes") == 119
+          conteos.get("versiones") == 26
+          and conteos.get("leyes") == 124
           and conteos.get("fundacionales") == 4
-          and conteos.get("teoremas") == 115
-          and conteos.get("leyes_verificadas") == 119
+          and conteos.get("teoremas") == 120
+          and conteos.get("leyes_verificadas") == 124
           and conteos.get("sin_duplicados") is True
           and conteos.get("sin_huecos") is True)
     bloques = indice.get("bloques", {})
@@ -5703,7 +6015,7 @@ def _indice_comprobaciones(recibo, indice):
     planas = [ley for version in versiones
               for ley in por_version.get(version, [])]
     check("indice_reparto_completo",
-          len(planas) == 119 and len(set(planas)) == 119
+          len(planas) == 124 and len(set(planas)) == 124
           and set(planas) == set(leyes))
     coincide = True
     for version, claves in bloques.items():
@@ -5727,7 +6039,13 @@ def _indice_comprobaciones(recibo, indice):
         "direcciones_aisladas_k6": 3,
         "familias_rango_uno_k6": 1,
         "variantes_h5": 3,
-        "bloque_ultimo": "estratos_gauge_afin"})
+        "casos_fusion": 7,
+        "casos_veronese": 7,
+        "casos_puente": 6,
+        "s_dieciseis_celdas": 2,
+        "s_veinticuatro_celdas": 10,
+        "clique_veinticuatro_celdas": 3,
+        "bloque_ultimo": "gale_veronese"})
     check("indice_sin_float", not _tiene_float(indice))
     check("indice_sin_rutas", not _tiene_ruta(indice))
     return comprobaciones
@@ -8373,6 +8691,85 @@ def verificar(recibo, indice=None):
         "direcciones_aisladas": 3, "familias_rango_uno": 1,
         "variantes_h5": 3, "leyes": 6})
     check("est_todas", est.get("todas") is True)
+
+    gv = recibo.get("gale_veronese", {})
+    check("gv_presente", isinstance(gv, dict) and bool(gv))
+    check("gv_claves",
+          set(gv) == {"fusion", "veronese", "puente", "invariancia",
+                      "rango_uno", "leyes", "todas", "limites"}, sorted(gv))
+    gv_auto = _gv_datos()
+    for clave in ("fusion", "veronese", "puente", "invariancia",
+                  "rango_uno", "limites"):
+        check("gv_%s" % clave, gv.get(clave) == gv_auto[clave])
+    check("gv_fusion_testigo",
+          gv_auto["fusion"]["4"]["vertices"] == 8
+          and gv_auto["fusion"]["4"]["aristas"] == 24
+          and all(d["fusion"] and d["relacion_unica"]
+                  and d["pares_no_arista"]
+                  for d in gv_auto["fusion"].values()))
+    check("gv_veronese_testigo",
+          gv_auto["veronese"]["beta_2"]["s_veronese"] == 0
+          and gv_auto["veronese"]["beta_2"]["excepcion_d2"] is True
+          and all(gv_auto["veronese"]["beta_%d" % d]["s_veronese"]
+                  == d * (d - 3) // 2
+                  for d in range(3, 9)))
+    check("gv_puente_testigo",
+          {k: v["s_rigidez"] for k, v in gv_auto["puente"].items()}
+          == {"beta_3": 0, "beta_4": 2, "beta_5": 5, "beta_6": 9,
+              "dieciseis_celdas": 2, "veinticuatro_celdas": 10}
+          and gv_auto["puente"]["veinticuatro_celdas"]["rango_rigidez"] == 86
+          and all(v["dof"] == 0 for v in gv_auto["puente"].values()))
+    check("gv_invariancia_testigo",
+          all(d["invariante"] and d["cambio_no_trivial"]
+              for d in gv_auto["invariancia"].values())
+          and gv_auto["invariancia"]["veinticuatro_celdas"]["rango_phi"]
+          == 180)
+    check("gv_rango_uno_testigo",
+          gv_auto["rango_uno"]["beta_4"]["clique_maximo"] == 4
+          and gv_auto["rango_uno"]["beta_8"]["clique_maximo"] == 8
+          and gv_auto["rango_uno"]["veinticuatro_celdas"]["clique_maximo"]
+          == 3
+          and all(d["direcciones_rango_uno"] == 0
+                  for d in gv_auto["rango_uno"].values()))
+    gv_leyes = gv.get("leyes", {})
+    gv_nombres = ("H_UNI_120", "H_UNI_121", "H_UNI_122", "H_UNI_123",
+                  "H_UNI_124")
+    check("gv_leyes", set(gv_leyes) == set(gv_nombres)
+          and all(ley.get("se_cumple") is True for ley in gv_leyes.values()),
+          sorted(gv_leyes))
+    for nombre in gv_nombres:
+        ley = gv_leyes.get(nombre, {})
+        check("%s: gv_se_cumple" % nombre,
+              ley.get("se_cumple") is True and ley.get("nombre") == nombre)
+    check("gv_leyes_recomputo",
+          gv_leyes.get("H_UNI_120", {}).get("detalle")
+          == gv_auto["fusion"]
+          and gv_leyes.get("H_UNI_121", {}).get("detalle")
+          == gv_auto["veronese"]
+          and gv_leyes.get("H_UNI_122", {}).get("detalle")
+          == gv_auto["puente"]
+          and gv_leyes.get("H_UNI_123", {}).get("invariancia")
+          == gv_auto["invariancia"]
+          and gv_leyes.get("H_UNI_123", {}).get("rango_uno")
+          == gv_auto["rango_uno"])
+    check("gv_cierre",
+          gv_leyes.get("H_UNI_124", {}).get("sin_float") is True
+          and gv_leyes.get("H_UNI_124", {}).get("sin_rutas_absolutas")
+          is True
+          and gv_leyes.get("H_UNI_124", {}).get("leyes_ok") is True
+          and gv_leyes.get("H_UNI_124", {}).get("determinista") is True
+          and gv_leyes.get("H_UNI_124", {}).get("indice_progresivo")
+          == "ESTADO_PROGRESIVO_PUENTE.json"
+          and gv_leyes.get("H_UNI_124", {}).get("conjeturas_abiertas")
+          == [{"nombre": "600-celdas", "s_conjeturado": 250,
+               "evidencia": "rango R mod 11 = 470; no certifica el rango Q",
+               "adoptada": False}])
+    check("gv_limites_testigo", gv.get("limites") == {
+        "casos_fusion": 7, "casos_veronese": 7, "casos_puente": 6,
+        "casos_invariancia": 5, "casos_rango_uno": 7,
+        "s_dieciseis_celdas": 2, "s_veinticuatro_celdas": 10,
+        "clique_veinticuatro_celdas": 3, "leyes": 5})
+    check("gv_todas", gv.get("todas") is True)
 
     consistencia = recibo.get("consistencia", {})
     afirmaciones = consistencia.get("afirmaciones", [])

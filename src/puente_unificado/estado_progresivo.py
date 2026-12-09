@@ -1,8 +1,8 @@
-"""Indice progresivo del corpus (``v0.25.0``, ``H_UNI_119``).
+"""Indice progresivo del corpus (``v0.26.0``, ``H_UNI_124``).
 
 El indice ``ESTADO_PROGRESIVO_PUENTE.json`` publica, de forma determinista,
-la lista de versiones ``v0.1.0``-``v0.25.0``, la lista completa de leyes
-``H_UNI_1``-``H_UNI_119``, el reparto de leyes por version y los conteos e
+la lista de versiones ``v0.1.0``-``v0.26.0``, la lista completa de leyes
+``H_UNI_1``-``H_UNI_124``, el reparto de leyes por version y los conteos e
 invariantes clave del corpus.  Se construye desde el recibo (solo nombres y
 estructura, nunca valores de sello) y no contiene ``float``, red, reloj ni
 rutas absolutas.
@@ -11,8 +11,8 @@ rutas absolutas.
 from . import __version__
 
 ESQUEMA = "ESTADO_PROGRESIVO_PUENTE"
-VERSIONES = tuple("v0.%d.0" % i for i in range(1, 26))
-LEYES = tuple("H_UNI_%d" % i for i in range(1, 120))
+VERSIONES = tuple("v0.%d.0" % i for i in range(1, 27))
+LEYES = tuple("H_UNI_%d" % i for i in range(1, 125))
 FUNDACIONALES = tuple("H_UNI_%d" % i for i in range(1, 5))
 
 #: Reparto aditivo: version -> claves de primer nivel del recibo.
@@ -43,9 +43,10 @@ BLOQUES = {
     "v0.24.0": ("rigidez_4d_simetria_no_psd",
                 "atlas_prestress_estructural"),
     "v0.25.0": ("estratos_gauge_afin",),
+    "v0.26.0": ("gale_veronese",),
 }
 
-#: Invariantes exactos del bloque ``v0.25.0`` (constantes del corpus).
+#: Invariantes exactos del bloque ``v0.26.0`` (constantes del corpus).
 INVARIANTES = {
     "aritmetica": "int, Fraction y Q(sqrt 5); sin float, red ni reloj",
     "casos_afines": 5,
@@ -54,7 +55,13 @@ INVARIANTES = {
     "direcciones_aisladas_k6": 3,
     "familias_rango_uno_k6": 1,
     "variantes_h5": 3,
-    "bloque_ultimo": "estratos_gauge_afin",
+    "casos_fusion": 7,
+    "casos_veronese": 7,
+    "casos_puente": 6,
+    "s_dieciseis_celdas": 2,
+    "s_veinticuatro_celdas": 10,
+    "clique_veinticuatro_celdas": 3,
+    "bloque_ultimo": "gale_veronese",
 }
 
 
