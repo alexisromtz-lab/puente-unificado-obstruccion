@@ -274,6 +274,11 @@ class PruebasCuerpo(unittest.TestCase):
         self.assertTrue(rgp.PHI < rgp._F5(2))
         self.assertFalse(rgp._F5(2) < rgp.PHI)
         self.assertTrue(rgp._F5(-3) < rgp._F5(-1))
+        self.assertTrue(rgp.PHI <= rgp._F5(2))
+        self.assertTrue(rgp._F5(2) > rgp.PHI)
+        self.assertFalse(rgp._F5(2) <= rgp.PHI)
+        self.assertTrue(rgp.PHI >= rgp.PHI_INV)
+        self.assertTrue(rgp._F5(-3) <= rgp._F5(-3))
 
     def test_texto(self):
         self.assertEqual(rgp._texto5(rgp.PHI), "1/2+1/2*r5")
@@ -487,7 +492,7 @@ class PruebasRecibo(Base):
         self.assertIn(CLAVE, self.recibo)
         self.assertEqual(json_canonico(self.recibo[CLAVE]),
                          json_canonico(self.bloque))
-        self.assertEqual(self.recibo["version"], "0.23.0")
+        self.assertEqual(self.recibo["version"], "0.24.0")
 
     def test_sello(self):
         self.assertTrue(verificar_sello(self.recibo))
@@ -611,7 +616,7 @@ class PruebasMutacion(Base):
             self.assertIn("rgp_testigo", proceso.stdout)
 
     def test_version(self):
-        self.assertEqual(__version__, "0.23.0")
+        self.assertEqual(__version__, "0.24.0")
 
 
 class PruebasCompatibilidad(unittest.TestCase):

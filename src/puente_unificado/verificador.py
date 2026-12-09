@@ -3161,6 +3161,188 @@ def _estructura_mcp(bloque):
     return comprobaciones
 
 
+def _estructura_r4d(bloque):
+    """Comprueba ``rigidez_4d_simetria_no_psd`` (v0.24.0).
+
+    Recalcula el bloque completo desde cero con eliminacion exacta y lo
+    compara con el recibo.  La igualdad del diccionario detecta cualquier
+    campo alterado aunque el sello se haya rehecho; las comprobaciones por
+    seccion localizan el fallo.
+    """
+    if not isinstance(bloque, dict):
+        return [_comprobacion("r4d_presente", False, None)]
+    comprobaciones = [_comprobacion("r4d_presente", True)]
+    comprobaciones.append(_comprobacion(
+        "r4d_claves",
+        set(bloque) == {"maxwell", "tensiones", "simetria", "no_psd",
+                        "leyes", "todas", "limites"},
+        sorted(bloque)))
+
+    from . import rigidez_4d_simetria_no_psd as r4d
+
+    try:
+        actual = r4d.construir_rigidez_4d_simetria_no_psd()
+    except (KeyError, TypeError, ValueError, IndexError, ZeroDivisionError):
+        actual = None
+    comprobaciones.append(_comprobacion(
+        "r4d_maxwell",
+        actual is not None
+        and bloque.get("maxwell") == actual["maxwell"]
+        and actual["maxwell"].get("dieciseis_celdas", {}).get("rango") == 22
+        and actual["maxwell"].get("teseracto", {})
+        .get("grados_internos") == 22
+        and actual["maxwell"].get("veinticuatro_celdas", {})
+        .get("aristas") == 96))
+    comprobaciones.append(_comprobacion(
+        "r4d_tensiones",
+        actual is not None
+        and bloque.get("tensiones") == actual["tensiones"]
+        and actual["tensiones"].get("dieciseis_celdas", {})
+        .get("rangos") == [2, 2]
+        and actual["tensiones"].get("veinticuatro_celdas", {})
+        .get("cota_rango") == 19))
+    comprobaciones.append(_comprobacion(
+        "r4d_simetria",
+        actual is not None
+        and bloque.get("simetria") == actual["simetria"]
+        and actual["simetria"].get("dieciseis_celdas", {})
+        .get("frecuencias") == {"-1": 128, "0": 192, "2": 64}
+        and actual["simetria"].get("veinticuatro_celdas", {})
+        .get("trivial") == 0))
+    comprobaciones.append(_comprobacion(
+        "r4d_no_psd",
+        actual is not None
+        and bloque.get("no_psd") == actual["no_psd"]
+        and actual["no_psd"]["sin_psd"] is True
+        and actual["no_psd"]["contraste"]["inercia"] == [2, 0, 4]))
+    comprobaciones.append(_comprobacion(
+        "r4d_leyes",
+        actual is not None
+        and bloque.get("leyes") == actual["leyes"]
+        and set(bloque.get("leyes", {})) == {
+            "H_UNI_103", "H_UNI_104", "H_UNI_105", "H_UNI_106",
+            "H_UNI_107"}))
+    comprobaciones.append(_comprobacion(
+        "r4d_cierre",
+        actual is not None
+        and actual["leyes"]["H_UNI_107"]["se_cumple"] is True
+        and actual["leyes"]["H_UNI_107"]["sin_float"] is True
+        and actual["leyes"]["H_UNI_107"]["sin_rutas_absolutas"] is True
+        and actual["leyes"]["H_UNI_107"]["fuera_de_alcance"]
+        == ["600-celdas", "120-celdas"]))
+    comprobaciones.append(_comprobacion(
+        "r4d_limites",
+        actual is not None
+        and bloque.get("limites") == actual["limites"]
+        and actual["limites"]["vertices_max"] == 24
+        and actual["limites"]["aristas_max"] == 96))
+    comprobaciones.append(_comprobacion(
+        "r4d_todas", actual is not None and bloque.get("todas") is True
+        and actual["todas"] is True))
+    return comprobaciones
+
+
+def _estructura_ape(bloque):
+    """Comprueba ``atlas_prestress_estructural`` (v0.24.0).
+
+    Recalcula desde cero los seis cierres ``H_UNI_108``-``H_UNI_113`` y
+    compara el bloque completo con el recibo; la igualdad detecta campos
+    alterados aunque el sello se haya rehecho.
+    """
+    if not isinstance(bloque, dict):
+        return [_comprobacion("ape_presente", False, None)]
+    comprobaciones = [_comprobacion("ape_presente", True)]
+    comprobaciones.append(_comprobacion(
+        "ape_claves",
+        set(bloque) == {"codim2", "bisagra", "k6_espectral", "conica",
+                        "escalera", "mecanismos", "leyes", "todas",
+                        "limites"},
+        sorted(bloque)))
+
+    from . import atlas_prestress_estructural as ape
+
+    try:
+        actual = ape.construir_atlas_prestress_estructural()
+    except (KeyError, TypeError, ValueError, IndexError, ZeroDivisionError):
+        actual = None
+    comprobaciones.append(_comprobacion(
+        "ape_codim2",
+        actual is not None
+        and bloque.get("codim2") == actual["codim2"]
+        and all(d["omega_igual_ggt"] and d["cuadrado_identidad"]
+                and d["proyector_idempotente"] and d["rango"] == 1
+                and d["autotensiones"] == 1
+                for d in actual["codim2"].values())
+        and actual["codim2"]["d4"]["norma_cuadrado"] == "14"))
+    comprobaciones.append(_comprobacion(
+        "ape_bisagra",
+        actual is not None
+        and bloque.get("bisagra") == actual["bisagra"]
+        and actual["bisagra"]["pares"]["2,3"]["grados_internos"] == 0
+        and all(d["grados_internos"] == 1
+                for clave, d in actual["bisagra"]["pares"].items()
+                if clave != "2,3")))
+    comprobaciones.append(_comprobacion(
+        "ape_k6",
+        actual is not None
+        and bloque.get("k6_espectral") == actual["k6_espectral"]
+        and actual["k6_espectral"]["descomposicion"] is True
+        and actual["k6_espectral"]["cuadrado_12"] is True
+        and actual["k6_espectral"]["traza"] == "24"
+        and actual["k6_espectral"]["rango"] == 2
+        and actual["k6_espectral"]["inercia"] == [2, 0, 4]
+        and actual["k6_espectral"]["rango_afin"] == 4))
+    comprobaciones.append(_comprobacion(
+        "ape_conica",
+        actual is not None
+        and bloque.get("conica") == actual["conica"]
+        and actual["conica"]["saturacion"]["inercia"] == [2, 1, 3]
+        and actual["conica"]["saturacion"]["menores_negativos"] == 35
+        and actual["conica"]["biparticiones"]["alterna_es_psd"] is True
+        and actual["conica"]["biparticiones"]["etiquetas_psd"]
+        == ["ABABAB"]))
+    comprobaciones.append(_comprobacion(
+        "ape_escalera",
+        actual is not None
+        and bloque.get("escalera") == actual["escalera"]
+        and actual["escalera"]["grados_internos"] == [3, 4, 7]
+        and actual["escalera"]["autotensiones"] == [0, 1, 4]
+        and actual["escalera"]["invariante_dof_menos_s"] is True))
+    comprobaciones.append(_comprobacion(
+        "ape_mecanismos",
+        actual is not None
+        and bloque.get("mecanismos") == actual["mecanismos"]
+        and len(actual["mecanismos"]) == 5
+        and all(d["dimension_interna"] == 1 and d["global"]
+                for d in actual["mecanismos"].values())))
+    comprobaciones.append(_comprobacion(
+        "ape_leyes",
+        actual is not None
+        and bloque.get("leyes") == actual["leyes"]
+        and set(bloque.get("leyes", {})) == {
+            "H_UNI_108", "H_UNI_109", "H_UNI_110", "H_UNI_111",
+            "H_UNI_112", "H_UNI_113"}))
+    comprobaciones.append(_comprobacion(
+        "ape_cierre",
+        actual is not None
+        and actual["leyes"]["H_UNI_113"]["se_cumple"] is True
+        and actual["leyes"]["H_UNI_113"]["sin_float"] is True
+        and actual["leyes"]["H_UNI_113"]["sin_rutas_absolutas"] is True
+        and actual["leyes"]["H_UNI_113"]["leyes_ok"] is True))
+    comprobaciones.append(_comprobacion(
+        "ape_limites",
+        actual is not None
+        and bloque.get("limites") == actual["limites"]
+        and actual["limites"]["leyes"] == 6
+        and actual["limites"]["dimensiones_codim2"] == 3
+        and actual["limites"]["biparticiones"] == 10
+        and actual["limites"]["casos_suprimidos"] == 5))
+    comprobaciones.append(_comprobacion(
+        "ape_todas", actual is not None and bloque.get("todas") is True
+        and actual["todas"] is True))
+    return comprobaciones
+
+
 def _estructura_rigidez_platonica(bloque):
     """Comprueba ``rigidez_grados_libertad_platonica`` (v0.21.0).
 
@@ -3407,6 +3589,10 @@ def verificar_estructura(recibo):
         recibo.get("laplaciano_rigidez_cauchy_dualidad")))
     comprobaciones.extend(_estructura_mcp(
         recibo.get("maxwell_calladine_prestress")))
+    comprobaciones.extend(_estructura_r4d(
+        recibo.get("rigidez_4d_simetria_no_psd")))
+    comprobaciones.extend(_estructura_ape(
+        recibo.get("atlas_prestress_estructural")))
 
     return {
         "ok": all(c["se_cumple"] for c in comprobaciones),
@@ -4822,6 +5008,135 @@ def self_test():
         check(nombre, bloque_mcp["leyes"][nombre]["se_cumple"])
     check("mcp_limites_siete", len(bloque_mcp["limites"]) == 7)
     check("mcp_todas", bloque_mcp["todas"])
+
+    # --- Rigidez 4D y teorema sin-PSD (v0.24.0) ------------------------
+    from . import rigidez_4d_simetria_no_psd as r4d
+
+    r4d_geometria = r4d.realizaciones_4d()
+    check("r4d_tres_politopos",
+          len(r4d_geometria) == 3
+          and len(r4d_geometria["teseracto"]["puntos"]) == 16
+          and len(r4d_geometria["teseracto"]["aristas"]) == 32
+          and len(r4d_geometria["dieciseis_celdas"]["puntos"]) == 8
+          and len(r4d_geometria["dieciseis_celdas"]["aristas"]) == 24
+          and len(r4d_geometria["veinticuatro_celdas"]["puntos"]) == 24
+          and len(r4d_geometria["veinticuatro_celdas"]["aristas"]) == 96)
+    bloque_r4d = r4d.construir_rigidez_4d_simetria_no_psd()
+    r4d_maxwell = bloque_r4d["maxwell"]
+    check("r4d_maxwell",
+          r4d_maxwell["dieciseis_celdas"]["rango"] == 22
+          and r4d_maxwell["dieciseis_celdas"]["autotensiones"] == 2
+          and r4d_maxwell["teseracto"]["grados_internos"] == 22
+          and r4d_maxwell["teseracto"]["autotensiones"] == 0
+          and r4d_maxwell["veinticuatro_celdas"]["rango"] == 86
+          and r4d_maxwell["veinticuatro_celdas"]["autotensiones"] == 10
+          and all(d["grados_internos"] - d["autotensiones"]
+                  == 4 * d["vertices"] - 10 - d["aristas"]
+                  for d in r4d_maxwell.values()))
+    r4d_tensiones = bloque_r4d["tensiones"]
+    check("r4d_tensiones",
+          r4d_tensiones["dieciseis_celdas"]["cota_rango"] == 3
+          and r4d_tensiones["dieciseis_celdas"]["rangos"] == [2, 2]
+          and r4d_tensiones["teseracto"]["cota_rango"] == 11
+          and r4d_tensiones["teseracto"]["rangos"] == []
+          and r4d_tensiones["veinticuatro_celdas"]["cota_rango"] == 19
+          and r4d_tensiones["veinticuatro_celdas"]["rangos"]
+          == [10, 10, 10, 8, 10, 14, 10, 10, 10, 16]
+          and all(d["anula_uno"] and d["anula_puntos"]
+                  and d["cota_respetada"] and d["simetria"]
+                  for d in r4d_tensiones.values()))
+    r4d_simetria = bloque_r4d["simetria"]
+    check("r4d_simetria",
+          r4d_simetria["dieciseis_celdas"]["frecuencias"]
+          == {"-1": 128, "0": 192, "2": 64}
+          and r4d_simetria["dieciseis_celdas"]["auto"] == 1
+          and r4d_simetria["dieciseis_celdas"]["trivial"] == 0
+          and r4d_simetria["veinticuatro_celdas"]["trivial"] == 0
+          and r4d_simetria["veinticuatro_celdas"]["lambda2"] == 1
+          and r4d_simetria["veinticuatro_celdas"]["std_det"] == 1
+          and r4d_simetria["dieciseis_celdas"]["caracteres_coinciden"] is False
+          and r4d_simetria["veinticuatro_celdas"]["caracteres_coinciden"] is True
+          and all(d["descomposicion_ok"] and d["preserva_aristas"]
+                  and d["ortogonal"] and d["promedio_nulo"]
+                  for d in r4d_simetria.values()))
+    check("r4d_no_psd",
+          bloque_r4d["no_psd"]["sin_psd"] is True
+          and bloque_r4d["no_psd"]["se_cumple"] is True
+          and set(bloque_r4d["no_psd"]["detalle"])
+          == {"dieciseis_celdas", "veinticuatro_celdas"}
+          and all(c["multiplicidad_trivial"] == 0
+                  and all(i[1] > 0 for i in c["inercias"])
+                  for c in bloque_r4d["no_psd"]["detalle"].values()))
+    for nombre in ("H_UNI_103", "H_UNI_104", "H_UNI_105", "H_UNI_106",
+                   "H_UNI_107"):
+        check(nombre, bloque_r4d["leyes"][nombre]["se_cumple"])
+    check("r4d_limites",
+          bloque_r4d["limites"]["vertices_max"] == 24
+          and bloque_r4d["limites"]["aristas_max"] == 96
+          and bloque_r4d["limites"]["autotensiones"] == 12)
+    check("r4d_todas", bloque_r4d["todas"])
+
+    # --- Atlas estructural del prestress (v0.24.0) ---------------------
+    from . import atlas_prestress_estructural as ape
+
+    bloque_ape = ape.construir_atlas_prestress_estructural()
+    check("ape_claves",
+          set(bloque_ape) == {"codim2", "bisagra", "k6_espectral", "conica",
+                              "escalera", "mecanismos", "leyes", "todas",
+                              "limites"})
+    check("ape_codim2",
+          set(bloque_ape["codim2"]) == {"d2", "d3", "d4"}
+          and all(d["omega_igual_ggt"] and d["cuadrado_identidad"]
+                  and d["proyector_idempotente"] and d["rango"] == 1
+                  and d["semidefinida"] and d["autotensiones"] == 1
+                  for d in bloque_ape["codim2"].values())
+          and bloque_ape["codim2"]["d2"]["norma_cuadrado"] == "4"
+          and bloque_ape["codim2"]["d3"]["norma_cuadrado"] == "8"
+          and bloque_ape["codim2"]["d4"]["norma_cuadrado"] == "14")
+    check("ape_bisagra",
+          bloque_ape["bisagra"]["arista_opuesta"] == "2,3"
+          and bloque_ape["bisagra"]["grados_internos_base"] == 1
+          and bloque_ape["bisagra"]["pares"]["2,3"]["grados_internos"] == 0
+          and all(d["grados_internos"] == 1
+                  for clave, d in bloque_ape["bisagra"]["pares"].items()
+                  if clave != "2,3"))
+    check("ape_k6",
+          bloque_ape["k6_espectral"]["descomposicion"] is True
+          and bloque_ape["k6_espectral"]["cuadrado_12"] is True
+          and bloque_ape["k6_espectral"]["traza"] == "24"
+          and bloque_ape["k6_espectral"]["rango"] == 2
+          and bloque_ape["k6_espectral"]["inercia"] == [2, 0, 4]
+          and bloque_ape["k6_espectral"]["anula_afin"] is True
+          and bloque_ape["k6_espectral"]["rango_afin"] == 4
+          and bloque_ape["k6_espectral"]["proyector_doceavos"] is True)
+    check("ape_conica",
+          bloque_ape["conica"]["saturacion"]["rango"] == 3
+          and bloque_ape["conica"]["saturacion"]["satura_cota"] is True
+          and bloque_ape["conica"]["saturacion"]["inercia"] == [2, 1, 3]
+          and bloque_ape["conica"]["saturacion"]["menores_negativos"] == 35
+          and bloque_ape["conica"]["reetiquetado"]["factor"] == "-2/3"
+          and bloque_ape["conica"]["biparticiones"]["total"] == 10
+          and bloque_ape["conica"]["biparticiones"]["etiquetas_psd"]
+          == ["ABABAB"])
+    check("ape_escalera",
+          bloque_ape["escalera"]["grados_internos"] == [3, 4, 7]
+          and bloque_ape["escalera"]["autotensiones"] == [0, 1, 4]
+          and bloque_ape["escalera"]["invariante_dof_menos_s"] is True)
+    check("ape_mecanismos",
+          len(bloque_ape["mecanismos"]) == 5
+          and all(d["dimension_interna"] == 1 and d["global"]
+                  for d in bloque_ape["mecanismos"].values())
+          and bloque_ape["mecanismos"]["dodecaedro_refuerzo_sin_arista"]
+          ["vertices_moviles"] == 19)
+    for nombre in ("H_UNI_108", "H_UNI_109", "H_UNI_110", "H_UNI_111",
+                   "H_UNI_112", "H_UNI_113"):
+        check(nombre, bloque_ape["leyes"][nombre]["se_cumple"])
+    check("ape_limites",
+          bloque_ape["limites"]["leyes"] == 6
+          and bloque_ape["limites"]["dimensiones_codim2"] == 3
+          and bloque_ape["limites"]["biparticiones"] == 10
+          and bloque_ape["limites"]["casos_suprimidos"] == 5)
+    check("ape_todas", bloque_ape["todas"])
 
     return {
         "ok": all(c["se_cumple"] for c in comprobaciones),

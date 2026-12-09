@@ -69,7 +69,7 @@ def _mutar(recibo):
     """Devuelve una copia alterada y **re-sellada**: el sello es valido para
     el cuerpo falso, de modo que solo el recomputo matematico lo detecta.
 
-    Se alteran veintitres capas: una lente primaria de ``v0.1.0``, un testigo del
+    Se alteran veinticinco capas: una lente primaria de ``v0.1.0``, un testigo del
     bloque ``orden_superior`` de ``v0.2.0``, la ``torre_obstruccion`` de
     ``v0.3.0``, la ``persistencia_consistencia`` de ``v0.4.0``, la
     ``dualidad_alexander`` de ``v0.5.0``, el bloque
@@ -90,7 +90,9 @@ def _mutar(recibo):
     ``morse_betti_determinante_dehn`` de ``v0.20.0``, el bloque
     ``rigidez_grados_libertad_platonica`` de ``v0.21.0`` y el bloque
     ``laplaciano_rigidez_cauchy_dualidad`` de ``v0.22.0`` y el bloque
-    ``maxwell_calladine_prestress`` de ``v0.23.0``.  El sello
+    ``maxwell_calladine_prestress`` de ``v0.23.0``, el bloque
+    ``rigidez_4d_simetria_no_psd`` de ``v0.24.0`` y el bloque
+    ``atlas_prestress_estructural`` de ``v0.24.0``.  El sello
     re-hecho es correcto, asi que la unica defensa posible es recalcular
     las matematicas.
     """
@@ -301,16 +303,40 @@ def _mutar(recibo):
                    "H_UNI_102"):
         mcp["leyes"][nombre]["se_cumple"] = False
     mcp["todas"] = False
+    r4d = copia["rigidez_4d_simetria_no_psd"]
+    r4d["maxwell"]["dieciseis_celdas"]["rango"] = 23
+    r4d["maxwell"]["teseracto"]["grados_internos"] = 21
+    r4d["tensiones"]["veinticuatro_celdas"]["rangos"] = [10] * 10
+    r4d["tensiones"]["dieciseis_celdas"]["cota_rango"] = 2
+    r4d["simetria"]["veinticuatro_celdas"]["trivial"] = 1
+    r4d["no_psd"]["sin_psd"] = False
+    r4d["no_psd"]["contraste"]["inercia"] = [3, 0, 3]
+    for nombre in ("H_UNI_103", "H_UNI_104", "H_UNI_105",
+                   "H_UNI_106", "H_UNI_107"):
+        r4d["leyes"][nombre]["se_cumple"] = False
+    r4d["todas"] = False
+    ape = copia["atlas_prestress_estructural"]
+    ape["codim2"]["d4"]["norma_cuadrado"] = "18"
+    ape["bisagra"]["pares"]["2,3"]["grados_internos"] = 1
+    ape["k6_espectral"]["rango"] = 3
+    ape["conica"]["saturacion"]["inercia"] = [3, 0, 3]
+    ape["escalera"]["grados_internos"] = [3, 3, 3]
+    ape["mecanismos"]["dodecaedro_refuerzo_sin_arista"][
+        "vertices_moviles"] = 0
+    for nombre in ("H_UNI_108", "H_UNI_109", "H_UNI_110", "H_UNI_111",
+                   "H_UNI_112", "H_UNI_113"):
+        ape["leyes"][nombre]["se_cumple"] = False
+    ape["todas"] = False
     return sellar(copia)
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(
         prog="puente.py",
-        description="Puente unificado de obstrucciones de frontera (v0.23.0).",
+        description="Puente unificado de obstrucciones de frontera (v0.24.0).",
     )
     parser.add_argument("--self-test", action="store_true",
-                        help="prueba las seis lentes, la torre, la persistencia, la dualidad, los joins, la homologia entera, Stanley-Reisner/Morse, Hochster/Morse/copa, Auslander-Terai/colapso/UCT, BEH/Gorenstein/Hodge, Kirchhoff/Froberg/Macaulay, Hodge/Forman/Reisner, Betti/calor/Ollivier/rigidez, el nucleo fraccionario, independencia/nervio/evasividad, ortogonal/dual/curvatura Moore-Penrose/polinomio-K/Morse-Betti/Dehn-Sommerville, rigidez/Laman/geometria platonica y Laplaciano de rigidez/Cauchy-Dehn/dualidad polar y Maxwell-Calladine/autotensiones/prestress")
+                        help="prueba las seis lentes, la torre, la persistencia, la dualidad, los joins, la homologia entera, Stanley-Reisner/Morse, Hochster/Morse/copa, Auslander-Terai/colapso/UCT, BEH/Gorenstein/Hodge, Kirchhoff/Froberg/Macaulay, Hodge/Forman/Reisner, Betti/calor/Ollivier/rigidez, el nucleo fraccionario, independencia/nervio/evasividad, ortogonal/dual/curvatura Moore-Penrose/polinomio-K/Morse-Betti/Dehn-Sommerville, rigidez/Laman/geometria platonica y Laplaciano de rigidez/Cauchy-Dehn/dualidad polar y Maxwell-Calladine/autotensiones/prestress, rigidez 4D/simetria/no-PSD y atlas estructural del prestress")
     parser.add_argument("--generar", nargs="?", const=NOMBRE_POR_DEFECTO,
                         default=None, metavar="RUTA",
                         help="genera el recibo sellado (por defecto %s)"

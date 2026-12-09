@@ -3426,9 +3426,17 @@ inercia (2,0,4),      espectro {12,12,0,0,0,0},
 luego `Ω ≥ 0`: hay certificado de prestress. Sus `63` menores principales son
 no negativos. El control negativo es la cónica. Su única autotensión tiene
 inercia `(2,1,3)`: es indefinida, y como el espacio de autotensiones es
-unidimensional, **ninguna** tensión de ese espacio es semidefinida; `35` de sus
-`63` menores principales son negativos. El contraste `K₆` semidefinido frente a
-cónica indefinida es el testigo cuantitativo del bloque.
+unidimensional, **ninguna** tensión de ese espacio es semidefinida. El
+recuento `35` de `63` menores principales negativos corresponde al orden
+canónico de vértices, que fija el representante de `ω`, y no es un
+invariante: `ω` y `−ω` son la misma autotensión, y con el cambio de signo los
+menores de orden impar cambian de signo, de modo que el recuento pasa de `35`
+a `17`; una escala positiva, en cambio, no lo altera. El invariante —por la
+ley de inercia de Sylvester— es que `Ω` es **indefinida** de rango `3` (la
+inercia pasa de `(2,1,3)` a `(1,2,3)`). Como `Ω` sólo depende de `(G, ω)` y
+no de las coordenadas, la indefinición es además independiente de la
+realización. El contraste `K₆` semidefinido frente a cónica indefinida es el
+testigo cuantitativo del bloque.
 
 El mismo contraste se lee en el rango, enlazando con la configuración
 `planos_paralelos` de `H_UNI_95`: rango `9`, `3` grados internos y `s = 0` frente
@@ -3450,9 +3458,310 @@ fracción o entrada de matriz alterada se detecta aunque el sello se rehaga. La
 compatibilidad con `v0.1.0`–`v0.22.0` se comprueba sección por sección contra el
 commit de `v0.22.0`.
 
----
+## 29. Rigidez en 4D, representación de tensiones, teorema sin-PSD y atlas estructural del prestress (`v0.24.0`)
 
-## 29. Determinismo y verificabilidad
+`v0.23.0` cerró el lado dual de la rigidez en `d = 3`. Este capítulo sube a
+`d = 4`, analiza la representación de tensiones bajo el grupo de simetría del
+politopo —lo que conduce a un teorema de inexistencia de autotensiones
+semidefinidas positivas— y cierra además la estructura fina de los
+certificados de `v0.23.0` en las siete piezas `A1`–`A7`. Todo es álgebra lineal
+exacta sobre `Q(√5)`; no se usa `float`, red, reloj ni rutas absolutas. Los
+`600`-celdas y `120`-celdas quedan fuera de alcance y no se afirma nada sobre
+ellos.
+
+### 29.1 La identidad de Maxwell–Calladine en 4D (`H_UNI_103`)
+
+Para un grafo `G` con `n` vértices, `m` aristas y puntos `p_i ∈ Q(√5)^4` que
+afínmente generan `R^4`, sea `R ∈ M_{m×4n}` la matriz de rigidez. El espacio de
+movimientos triviales infinitesimales tiene dimensión `4 + 6 = 10` (cuatro
+traslaciones y seis giros). Por el teorema del rango,
+
+```
+dim ker R = 4n − rang R = 10 + dof_int,      s = m − rang R,
+```
+
+de donde
+
+```
+dof_int − s = 4n − 10 − m.
+```
+
+Los tres politopos se realizan con coordenadas enteras exactas:
+
+```
+caso                  n    m    rango   internos   s
+16-celdas             8   24     22         0        2
+teseracto            16   32     32        22        0
+24-celdas            24   96     86         0       10
+```
+
+El `16`-celdas es `{±e_1,…,±e_4}` con aristas de distancia al cuadrado `2`;
+el `24`-celdas es `{(±1,±1,0,0)}` bajo permutaciones, también con aristas de
+norma al cuadrado `2`; el teseracto es `(±1)^4` con aristas de distancia de
+Hamming uno. En los tres casos el espacio trivial tiene rango exacto `10`.
+
+### 29.2 Matrices de tensiones y cota afín (`H_UNI_104`)
+
+Una autotensión `ω ∈ ker(Rᵀ)` cumple el equilibrio en cada vértice:
+
+```
+Σ_{j∼i} ω_{ij} (p_i − p_j) = 0.
+```
+
+Se define la matriz simétrica
+
+```
+Ω(ω)_{ii} = Σ_{j∼i} ω_{ij},      Ω(ω)_{ij} = −ω_{ij}   (i ≠ j).
+```
+
+El equilibrio implica, para cada dirección coordenada `k`,
+
+```
+(Ω(ω) p_k)_i = Σ_{j∼i} ω_{ij} (p_i − p_j)_k = 0,
+```
+
+y sumando las coordenadas, `Ω(ω) 1 = 0`. Como `1, p_1, …, p_4` son
+independientes (los puntos generan afínmente `R^4`), el núcleo contiene un
+espacio de dimensión al menos `5`, luego
+
+```
+rang Ω(ω) ≤ n − 5.
+```
+
+La cota es la afín `n − (dim_aff + 1)`, no un `n − 5` nominal: en 3D el mismo
+argumento da `n − (dim_aff + 1)` y `v0.23.0` ya mostró que la cónica coplanar
+la alcanza. Aquí los rangos de una base exacta son
+
+```
+caso          n   cota   rangos de la base
+16-celdas     8    3     2, 2
+teseracto    16   11     (sin autotensiones)
+24-celdas    24   19     10,10,10,8,10,14,10,10,10,16
+```
+
+Las diez matrices del `24`-celdas tienen inercia mixta —
+`(5,5,14)`, `(4,4,16)`, `(7,7,10)`, `(8,8,8)`— y ninguna es semidefinida.
+
+### 29.3 El carácter de la representación de tensiones (`H_UNI_105`)
+
+Sea `G` un subgrupo finito del grupo de simetría del politopo, actuando por
+matrices enteras ortogonales `M(g)`. (En el `16`-celdas se usa el grupo
+completo `B4`; en el `24`-celdas, el subgrupo `W(D4)` de signos de producto
+par, que basta para el teorema.) El espacio de aristas `E ≅ R^m` es una
+representación de permutación, y el espacio de desplazamientos es
+`V = R^4 ⊗ R^n`. La aplicación
+de rigidez `R: V → E` es `G`-equivariante, y el espacio de autotensiones es
+`S = ker(Rᵀ)`. Cuando `ker R` es exactamente el espacio de movimientos
+triviales `T` (es decir, `dof_int = 0`), se tiene
+
+```
+dim S = m − (4n − dim T) = m − 4n + 10.
+```
+
+El carácter de `S` se calcula por la sucesión exacta
+`0 → T → V → E → S → 0`:
+
+```
+χ_S(g) = χ_E(g) − χ_V(g) + χ_T(g).
+```
+
+Ahora bien, si `M = M(g)` y `F_v(g)` es el número de vértices fijados,
+
+```
+χ_E(g) = F_e(g),        (aristas fijadas como conjunto)
+χ_V(g) = tr(M)·F_v(g),  (carácter de M ⊗ P)
+χ_T(g) = tr(M) + (tr(M)² − tr(M²))/2,
+```
+
+porque `T = std ⊕ Λ²(std)`. Por tanto
+
+```
+χ_S(g) = F_e(g) − tr(M) F_v(g) + tr(M) + (tr(M)² − tr(M²))/2.
+```
+
+En la identidad, `F_e = m`, `F_v = n`, `tr M = 4`, `tr(M²) = 4`, y la fórmula
+da `m − 4n + 10 = s`, como debe ser.
+
+**El `16`-celdas.** Bajo `B4` (todas las matrices de permutación con signo,
+`|B4| = 384`), el carácter toma solo tres valores:
+
+```
+χ_S:   2 (64 veces),   −1 (128),   0 (192).
+```
+
+Por ortogonalidad de caracteres,
+
+```
+⟨χ_S, 1⟩ = (64·2 + 128·(−1))/384 = 0,
+⟨χ_S, χ_S⟩ = (64·4 + 128·1)/384 = 1,
+```
+
+luego `S` es irreducible de dimensión `2` y no contiene la trivial.
+
+**El `24`-celdas.** Bajo `W(D4)` (signos de producto par, `|W(D4)| = 192`),
+se comprueba la identidad de caracteres elemento a elemento:
+
+```
+χ_S = χ_{Λ²(std)} + χ_{std ⊗ det}.
+```
+
+Las multiplicidades son
+
+```
+⟨χ_S, χ_{Λ²(std)}⟩ = 1,     ⟨χ_S, χ_{std⊗det}⟩ = 1,
+```
+
+y las dimensiones suman `6 + 4 = 10 = dim S`. Como dos representaciones con el
+mismo carácter son isomorfas, esto certifica la descomposición exacta
+`S ≅ Λ²(std) ⊕ (std ⊗ det)`. El bloque también comprueba que cada elemento del
+grupo preserva el conjunto de aristas, que su matriz es ortogonal y que el
+promedio de Reynolds de la suma de la base es exactamente cero.
+
+### 29.4 El teorema sin-PSD (`H_UNI_106`)
+
+**Teorema.** Sea `G` un grupo finito que actúa ortogonalmente sobre un espacio
+real de matrices simétricas `S`. Si `S` no contiene la representación trivial
+de `G`, entonces `S` no contiene ninguna matriz semidefinida positiva no nula.
+
+**Demostración.** Sea `Ω ∈ S` semidefinida positiva. Su promedio de Reynolds
+
+```
+R(Ω) = |G|⁻¹ Σ_{g∈G} g·Ω
+```
+
+es una combinación convexa de conjugadas ortogonales de `Ω`. Cada conjugada
+`g·Ω = M(g) Ω M(g)ᵀ` es semidefinida positiva, luego `R(Ω)` también lo es.
+Por construcción `R(Ω)` es `G`-invariante y pertenece a `S`. Si `S` no tiene
+componente trivial, el subespacio de vectores invariantes de `S` es cero, así
+que `R(Ω) = 0`. La traza es invariante bajo conjugación ortogonal:
+
+```
+tr Ω = tr(g·Ω) = tr R(Ω) = 0.
+```
+
+Una matriz semidefinida positiva de traza nula es la matriz cero, porque su
+traza es la suma de sus valores propios no negativos. Por tanto `Ω = 0`. ∎
+
+El certificado numérico es `⟨χ_S, 1⟩ = 0`. En el `16`-celdas vale `0` por la
+tabla anterior; en el `24`-celdas, la identidad de caracteres y
+`⟨χ_{Λ²}, 1⟩ = ⟨χ_{std⊗det}, 1⟩ = 0` dan el mismo resultado. Como control
+positivo, en `v0.23.0` el `K6` tiene una autotensión uniforme invariante con
+`Ω = 6I + 6P − 2J`, de inercia `(2,0,4)`: allí la representación sí contiene
+la trivial y el teorema no se aplica.
+
+### 29.5 Cierre (`H_UNI_107`)
+
+El bloque `rigidez_4d_simetria_no_psd` es aditivo, determinista y exacto: no
+usa `float` ni rutas absolutas. Las cuentas sobre los `600`-celdas y
+`120`-celdas no se intentan; se declaran fuera de alcance para no afirmar nada
+que no esté certificado.
+
+### 29.6 El atlas estructural `A1`–`A7`
+
+La tabla de `17` casos de `v0.23.0` admitía siete afirmaciones estructurales,
+que este bloque convierte en teoremas exactos o en cálculos certificados. El
+bloque `atlas_prestress_estructural` las numera así:
+
+```
+A1  K_{d+2} en d = 2,3,4: la única autotensión es g (suma cero) y
+    Ω = g gᵀ = ‖g‖² P, proyector ortogonal de rango 1, Ω ⪰ 0.
+A2  K₆ (octaedro): Ω = 4(I + P_antip) − 2 A_oct, Ω² = 12 Ω, tr Ω = 24,
+    rango 2, inercia (2,0,4), Ω anula {1,x,y,z} y Ω/12 es proyector.
+A3  K₃,₃ cónica: rango 3 = 6 − 2 − 1 (satura la cota afín), indefinida
+    (2,1,3); el espacio de autotensiones es unidimensional y no PSD.
+A4  Reetiquetar dentro de una bipartición escala Ω por una constante
+    (aquí −2/3, signo incluido): el invariante es definida/indefinida.
+A5  De las 10 biparticiones de los 6 puntos de la cónica, exactamente la
+    alterna {0,2,4}|{1,3,5} produce prestress PSD.
+A6  Escalera K₃,₃ en 3D: (s,dof) = (0,3), (1,4), (4,7) y dof − s = 3.
+A7  Los cinco casos m = 3|V| − 7 tienen mecanismo interno de dimensión 1;
+    su representante canónico (ker R ∩ T^⊥) mueve más de la mitad de los
+    vértices. En K₄ − (0,1), anclar (2,3) deja dof_int = 0 y cualquier
+    otro par deja dof_int = 1: bisagra alrededor de la arista opuesta.
+```
+
+Las leyes `H_UNI_108`–`H_UNI_112` certifican `A1`–`A7` recomputando cada
+matriz desde las coordenadas; `H_UNI_113` cierra el bloque. Los recuentos
+completos son `3` dimensiones de codimensión dos, `10` biparticiones, `5`
+casos con una arista suprimida y `6` leyes.
+
+### 29.7 Los tres cierres: `H1`, `H3` y `H4`
+
+**`H1` (ley `H_UNI_108`, pieza `A1`).** Para `K_{d+2}` sobre `d+2` puntos
+afínmente independientes, la dependencia afín `g` (con `Σ g_i = 0`) define la
+autotensión `ω_{ij} = −g_i g_j`. Su matriz de tensiones es
+
+```
+Ω = g gᵀ = ‖g‖² P,      P = g gᵀ / ‖g‖²,      P² = P,      rango P = 1.
+```
+
+El certificado recorre `d = 2,3,4` con `‖g‖² = 4, 8, 14` y comprueba
+`Ω = g gᵀ`, `Ω² = ‖g‖² Ω`, `P² = P`, `rango Ω = 1`, `Ω ⪰ 0`, equilibrio en
+cada vértice y unicidad de la autotensión.
+
+**`H3` (ley `H_UNI_109`, pieza `A7`).** En `K₄` menos la arista `(0,1)` el
+mecanismo interno tiene dimensión `1`. Anclando cada uno de los seis pares de
+vértices se obtiene: el par `(2,3)` —la arista opuesta a la suprimida— deja
+`dof_int = 0`, y los otros cinco pares dejan `dof_int = 1`. Es una bisagra
+alrededor de la arista opuesta, no un mecanismo distribuido.
+
+**`H4` (ley `H_UNI_110`, pieza `A2`).** En el octaedro con `ω = 2` en las `12`
+aristas y `ω = −4` en las `3` diagonales,
+
+```
+Ω = 4(I₆ + P_antip) − 2 A_oct,      Ω² = 12 Ω,      tr Ω = 24,
+rango Ω = 2,      inercia (2,0,4),      Ω|span{1,x,y,z} = 0.
+```
+
+Sobre el complemento ortogonal de `span{1,x,y,z}` (dimensión `2`) actúa como
+`12 I`, luego `Ω/12` es proyector de rango `2` y `Ω` es semidefinida positiva.
+
+### 29.8 El mapa `B` y las hipótesis abiertas `H2`, `H5`
+
+Todos los certificados anteriores se leen a través del mismo mapa. Sea
+
+```
+B : (R^d)^n → R^m,      u = (u_1,…,u_n) ↦ ((p_i − p_j)·(u_i − u_j))_{ij∈E}
+```
+
+la incidencia orientada ponderada por las coordenadas; su matriz es la matriz
+de rigidez `R`. Entonces:
+
+```
+ker B = flexiones infinitesimales,      T ⊂ ker B (6 movimientos triviales),
+Bᵀω = 0  ⇔  Ω p_k = 0  (k = 1,…,d),
+```
+
+de modo que autotensión, equilibrio y mecanismo son tres lecturas del mismo
+mapa. El atlas fija el soporte canónico en `ker B ∩ T^⊥`, que es canónico
+porque el producto escalar sobre velocidades y `T` no dependen de la base.
+
+El mapa `B` deja dos preguntas que **no** se certifican en este bloque:
+
+```
+H2  ¿Es la cota de rango afín rango Ω ≤ n − (dim_aff + 1) exacta también
+    para realizaciones simétricas no genéricas, y la saturación de la cota
+    fuerza la existencia de un representante PSD tras promediar por el
+    grupo de simetría?
+H5  ¿Es el soporte canónico ker B ∩ T^⊥ un invariante completo de la clase
+    de rigidez, es decir, dos realizaciones con el mismo soporte son
+    equivalentes por una transformación que preserva la rigidez?
+```
+
+Ambas quedan abiertas: `H2` solo está comprobada caso a caso en la tabla de
+`17` casos, y `H5` solo se calcula para los cinco casos con una arista
+suprimida. No se usan como premisas de ningún teorema de este capítulo.
+
+### 29.9 Cierre (`H_UNI_113`)
+
+El bloque `atlas_prestress_estructural` es aditivo, determinista y exacto: no
+usa `float`, red, reloj ni rutas absolutas, y su verificador autónomo
+recomputa las seis leyes con sus propios medios. Cierra `H1`, `H3` y `H4` como
+teoremas exactos y deja `H2` y `H5` explícitamente abiertas. La compatibilidad
+con `v0.1.0`–`v0.23.0` se comprueba sección por sección contra el commit de
+`v0.23.0` (`9199d46`); las claves nuevas se añaden sin modificar las previas.
+
+## 30. Determinismo y verificabilidad
 
 
 
@@ -3472,7 +3781,7 @@ solo la biblioteca estándar.
 
 ---
 
-## 30. Resumen de magnitudes exactas
+## 31. Resumen de magnitudes exactas
 
 ```
 C_3:  det A = 2,  SNF (1,1,2),  torsión Z/2,  Δ = 1,

@@ -100,6 +100,18 @@ class _F5(object):
     def __lt__(self, otro):
         return _signo5(self - otro) < 0
 
+    def __le__(self, otro):
+        otro = otro if isinstance(otro, _F5) else _F5(otro)
+        return _signo5(self - otro) <= 0
+
+    def __gt__(self, otro):
+        otro = otro if isinstance(otro, _F5) else _F5(otro)
+        return _signo5(self - otro) > 0
+
+    def __ge__(self, otro):
+        otro = otro if isinstance(otro, _F5) else _F5(otro)
+        return _signo5(self - otro) >= 0
+
     def __repr__(self):
         return "_F5(%s, %s)" % (self.a, self.b)
 

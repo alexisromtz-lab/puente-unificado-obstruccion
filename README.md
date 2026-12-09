@@ -1,6 +1,6 @@
 # Puente Unificado de Obstrucciones de Frontera
 
-**v0.23.0** — una misma obstrucción de frontera, vista por seis lentes exactas,
+**v0.24.0** — una misma obstrucción de frontera, vista por seis lentes exactas,
 con sus correcciones de orden superior (copa, Massey y Möbius ternario), su
 geometría (el complejo de consistencia y la torre de la obstrucción), su
 **progresión** (la persistencia exacta de la filtración por tamaño de coalición),
@@ -54,7 +54,10 @@ internos`, la caída exacta de Cauchy–Dehn, el contraste dimensional `K₃,₃
 las matrices de Gram y la dualidad polar en `Q(√5)`, y su **lado dual de
 la rigidez**: la identidad de Maxwell–Calladine, las matrices de tensión
 `Ω(ω)`, la dualidad de Gale en `K₅` y el certificado de prestress
-semidefinito frente al control negativo de la cónica.
+semidefinito frente al control negativo de la cónica, más la **cuarta
+dimensión**: Maxwell–Calladine en el teseracto, el `16`-celdas y el
+`24`-celdas, la cota afín de las matrices de tensión, la descomposición
+exacta de su representación bajo `B4` y `W(D4)` y el teorema sin-PSD.
 
 Este repositorio es una *piedra de Rosetta ejecutable*: no afirma que seis teorías
 "se parezcan", sino que **calcula** un único sistema acoplado canónico y demuestra,
@@ -65,7 +68,7 @@ proyecciones del mismo hecho algebraico.
 - Cero `float`, cero red, cero reloj, cero dependencias externas.
 - Un recibo determinista `RECIBO_UNIFICADO_CORPUS.json` con sello SHA-256
   autorreferente y verificador autónomo independiente.
-- 1621 pruebas, `--self-test` con 783 comprobaciones, verificador autónomo con 1041.
+- 1726 pruebas, `--self-test` ampliado y verificador autónomo independiente.
 
 ---
 
@@ -1684,9 +1687,12 @@ rang Ω = 2 = n − 4,      inercia (2,0,4),      espectro {12,12,0,0,0,0},
 luego `Ω ≥ 0`: hay certificado de prestress. Sus `63` menores principales son
 no negativos. El control negativo es la cónica: su única autotensión tiene
 inercia `(2,1,3)`, es **indefinida**, y como el espacio es unidimensional
-ninguna tensión suya es semidefinida; `35` de sus `63` menores principales son
-negativos. El contraste `K₆` semidefinido frente a cónica indefinida es el
-testigo del bloque.
+ninguna tensión suya es semidefinida. El recuento `35` de `63` menores
+principales negativos se refiere al orden canónico de vértices y a la
+normalización fijada de `ω`; no es un invariante: al reordenar o reescalar
+cambia. Lo que sí es invariante —por la ley de inercia de Sylvester— es que
+`Ω` es **indefinida** (y su rango `3`). El contraste `K₆` semidefinido frente
+a cónica indefinida es el testigo del bloque.
 
 El mismo control se lee en el rango, enlazando con `H_UNI_95`: la realización
 `planos_paralelos` de `K₃,₃` tiene rango `9`, `3` grados internos y `s = 0`,
@@ -1706,9 +1712,144 @@ con sus propios medios —incluida la incidencia `B` y los menores principales�
 compara el diccionario completo: cualquier entero, fracción o entrada de matriz
 alterada se detecta aunque el sello se rehaga.
 
+## 24. Rigidez en 4D, simetría, teorema sin-PSD y atlas estructural (`v0.24.0`)
+
+`v0.23.0` cerró el lado dual de la rigidez en tres dimensiones. `v0.24.0`
+sube un piso sin un solo `float`: identidad de Maxwell–Calladine en 4D,
+matrices de tensiones con la cota afín, descomposición exacta de la
+representación de tensiones bajo el grupo de simetría y un **teorema sin-PSD**
+que prohíbe el prestress semidefinido en dos politopos. Los `600`-celdas y
+`120`-celdas quedan explícitamente fuera de alcance: no se afirma ninguna
+cuenta sobre ellos.
+
+**Maxwell–Calladine en 4D (`H_UNI_103`).** Los tres politopos son
+`dieciseis_celdas` (`±e_i`, `n = 8`), `teseracto` (`(±1)^4`, `n = 16`) y
+`veinticuatro_celdas` (`(±1,±1,0,0)`, `n = 24`). Con `d = 4`:
+
+```
+caso                  n    m    rango   internos   s
+16-celdas             8   24     22         0        2
+teseracto            16   32     32        22        0
+24-celdas            24   96     86         0       10
+```
+
+El teseracto es flexible (22 modos internos, sin autotensión); el `16`-celdas
+y el `24`-celdas son rígidos y albergan `2` y `10` autotensiones. Los tres
+cumplen `dof_int − s = 4n − 10 − m` y su espacio trivial tiene rango exacto
+`10` (cuatro traslaciones y seis giros).
+
+**Tensiones en 4D (`H_UNI_104`).** Para cada autotensión `ω` se construye
+
+```
+Ω(ω)_{ii} = Σ_{j∼i} ω_{ij},      Ω(ω)_{ij} = −ω_{ij}   (i ≠ j),
+```
+
+simétrica, con `Ω 1 = 0` y `Ω p_k = 0` para `k = 1,…,4`. Por tanto
+
+```
+rang Ω ≤ n − (dim_aff + 1) = n − 5.
+```
+
+La tabla certifica los rangos de una base:
+
+```
+caso          n   cota   rangos de la base
+16-celdas     8    3     2, 2
+teseracto    16   11     (sin autotensiones)
+24-celdas    24   19     10,10,10,8,10,14,10,10,10,16
+```
+
+Las inercias de las diez matrices del `24`-celdas son todas mixtas
+(`(5,5,14)`, `(4,4,16)`, `(7,7,10)`, `(8,8,8)`): ninguna es semidefinida.
+
+**Descomposición exacta de la representación (`H_UNI_105`).** El espacio de
+tensiones `S` no es un subespacio estable obvio, pero sí tiene carácter
+calculable bajo un subgrupo finito del grupo de simetría (el grupo completo
+`B4` para el `16`-celdas y el subgrupo `W(D4)` para el `24`-celdas). Si `M` es la matriz ortogonal entera de un elemento `g` del grupo y
+`F_v`, `F_e` son los vértices y aristas fijados como conjunto, entonces
+
+```
+χ_S(g) = F_e − tr(M)·F_v + tr(M) + (tr(M)² − tr(M²))/2,
+```
+
+porque el espacio de aristas aporta `F_e`, el espacio de desplazamientos
+`R^4 ⊗ R^n` aporta `tr(M)·F_v`, y los movimientos triviales infinitesimales
+(traslaciones más giros) aportan `χ_{std}(g) + χ_{Λ²(std)}(g) =
+tr(M) + (tr(M)² − tr(M²))/2`. La fórmula solo se usa donde
+`dof_int = 0`, y el bloque lo certifica con `formula_valida`.
+
+Para el `16`-celdas bajo `B4` (`|B4| = 384`):
+
+```
+χ_S:   2 (64 veces),   −1 (128),   0 (192)
+⟨χ_S, 1⟩ = 0,    ⟨χ_S, χ_S⟩ = 1,    dim S = 2,
+```
+
+es decir, `S` es **irreducible de dimensión 2** y no contiene la trivial.
+
+Para el `24`-celdas bajo `W(D4)` (`|W(D4)| = 192`) se verifica punto por punto
+en los `192` elementos la identidad de caracteres
+
+```
+χ_S = χ_{Λ²(std)} + χ_{std ⊗ det},
+```
+
+con multiplicidades `⟨χ_S, χ_{Λ²}⟩ = 1`, `⟨χ_S, χ_{std⊗det}⟩ = 1` y
+`dim S = 6 + 4 = 10`. Como los caracteres determinan el tipo de una
+representación, esto es un isomorfismo exacto, no una conjetura. Además se
+comprueba que cada matriz del grupo preserva el conjunto de aristas y es
+ortogonal, y que el promedio de Reynolds de la suma de la base es exactamente
+cero.
+
+**Teorema sin-PSD (`H_UNI_106`).** Sea `G` finito y actúe ortogonalmente sobre
+`S`. Si `S` no contiene la representación trivial, entonces **no existe una
+autotensión semidefinida positiva no nula**. Demostración: si `Ω ∈ S` es PSD,
+su promedio de Reynolds
+
+```
+R(Ω) = |G|⁻¹ Σ_g g·Ω
+```
+
+es PSD, está en `S` y es invariante. Como no hay componente trivial,
+`R(Ω) = 0`. La traza es invariante bajo conjugación ortogonal, luego
+`tr Ω = tr R(Ω) = 0`; una matriz PSD de traza nula es cero, así que `Ω = 0`.
+
+El certificado es `⟨χ_S, 1⟩ = 0`: en el `16`-celdas y en el `24`-celdas vale
+`0`, y de hecho todas las matrices de las bases tienen inercia con parte
+negativa no nula. El contraste con `v0.23.0` es el `K6`: allí `Ω` tiene inercia
+`(2,0,4)` y sí es semidefinida positiva: la autotensión uniforme de `K6` es
+invariante bajo su grupo de simetría y por eso sobrevive al promedio de
+Reynolds.
+
+**Cierre (`H_UNI_107`).** El bloque es aditivo y determinista, sin `float`,
+sin rutas absolutas, y los `600`-celdas y `120`-celdas quedan fuera de alcance.
+
+**Atlas estructural (`H_UNI_108`–`H_UNI_113`).** El mismo `v0.24.0` cierra la
+estructura de los certificados de `v0.23.0` en siete piezas:
+
+```
+A1  K_{d+2}: Ω = g gᵀ = ‖g‖² P, rango 1, PSD (d = 2,3,4; ‖g‖² = 4,8,14)
+A2  K₆: Ω = 4(I + P_antip) − 2 A_oct, Ω² = 12Ω, tr 24, rango 2, (2,0,4)
+A3  cónica K₃,₃: rango 3 (satura 6 − 2 − 1), indefinida (2,1,3)
+A4  reetiquetar la bipartición escala Ω por −2/3 (signo incluido)
+A5  de 10 biparticiones, solo la alterna ABABAB da prestress PSD
+A6  escalera K₃,₃ en 3D: (s,dof) = (0,3), (1,4), (4,7); dof − s = 3
+A7  bisagra K₄ − (0,1): anclar (2,3) deja dof_int 0; los otros 5, dof_int 1
+```
+
+`H1` (pieza `A1`), `H3` (pieza `A7`) y `H4` (pieza `A2`) quedan así cerrados
+como teoremas exactos. Todos se leen a través del mapa `B: (u_i) ↦
+((p_i − p_j)·(u_i − u_j))`, cuya matriz es la de rigidez: `ker B` son las
+flexiones y `Bᵀω = 0 ⇔ Ω p_k = 0`. Quedan **abiertas** `H2` (¿es exacta la
+cota de rango afín también en realizaciones simétricas no genéricas?) y `H5`
+(¿es el soporte canónico `ker B ∩ T^⊥` un invariante completo de la clase de
+rigidez?). El recuento `35` de menores negativos de la cónica depende del orden
+canónico y de la normalización de `ω`; el invariante es que `Ω` es indefinida
+de rango `3`.
+
 ---
 
-## 24. Hipótesis del puente
+## 25. Hipótesis del puente
 
 - **H_UNI_1 (misma familia):** las seis lentes se calculan sobre la misma matriz
   de incidencia y el mismo vector de holonomía.
@@ -1812,7 +1953,7 @@ verificador como en el autónomo.
 
 ---
 
-## 25. Grados de libertad
+## 26. Grados de libertad
 
 El sistema tiene `k` variables `x_i` y `k` restricciones. Para `C_3` el sistema es
 cuadrado con `det A = 2`, sin grados de libertad racionales: la solución es única
@@ -1825,7 +1966,7 @@ reaparece como clase topológica esencial de `K` (`dof_algebraico + dof_topologi
 
 ---
 
-## 26. Uso
+## 27. Uso
 
 ```bash
 # Pruebas
@@ -1851,7 +1992,7 @@ Dos emisiones consecutivas son **byte a byte idénticas** (`cmp` RC 0).
 
 ---
 
-## 27. Estructura
+## 28. Estructura
 
 ```
 puente.py                          lanzador de la CLI
@@ -1886,10 +2027,11 @@ src/puente_unificado/
   rigidez_grados_libertad_platonica.py  rigidez, Laman y geometria platonica H_UNI_89-93
   laplaciano_rigidez_cauchy_dualidad.py  Laplaciano, Cauchy-Dehn y dualidad polar H_UNI_94-97
   maxwell_calladine_prestress.py  Maxwell-Calladine, autotensiones y prestress H_UNI_98-102
+  rigidez_4d_simetria_no_psd.py  rigidez 4D, representacion de tensiones y sin-PSD H_UNI_103-107
   recibo.py           construcción y esquema del recibo
   verificador.py      verificación estructural y por recomputo
   cli.py              códigos de salida
-tests/                1621 pruebas exactas
+tests/                1726 pruebas exactas
 TEORIA_UNIFICADA.md   desarrollo matemático
 ```
 

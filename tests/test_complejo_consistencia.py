@@ -39,7 +39,7 @@ class Base(unittest.TestCase):
 
 class PruebasComplejo(Base):
     def test_version(self):
-        self.assertEqual(__version__, "0.23.0")
+        self.assertEqual(__version__, "0.24.0")
 
     def test_complejo_c3_f_vector(self):
         comp = cc.complejo_de_consistencia(self.c3)

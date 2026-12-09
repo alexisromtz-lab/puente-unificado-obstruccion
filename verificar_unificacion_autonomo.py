@@ -124,19 +124,33 @@ Comprueba, sin importar el paquete:
     certificado de prestress semidefinito de ``K6`` frente al
     control negativo de la conica, con las leyes
     ``H_UNI_98``-``H_UNI_102``.
+28. El bloque ``rigidez_4d_simetria_no_psd`` (v0.24.0): la
+    identidad de Maxwell-Calladine en cuatro dimensiones para el
+    teseracto, el ``16``-celdas y el ``24``-celdas, las matrices de
+    tensiones con la cota de rango afin, la descomposicion exacta
+    de la representacion bajo ``B4`` y ``W(D4)`` y el teorema
+    sin-PSD, con las leyes ``H_UNI_103``-``H_UNI_107``.
+29. El bloque ``atlas_prestress_estructural`` (v0.24.0): cierra como
+    teoremas exactos ``H1`` (``Omega = g g^T = ||g||^2 P`` en
+    ``K_{d+2}``), ``H3`` (la bisagra de la arista opuesta en ``K4``) y
+    ``H4`` (la descomposicion espectral de ``K6``), y fija la
+    estructura ``A1``-``A7`` de la conica, la escalera de degeneracion
+    y el soporte canonico de los mecanismos suprimidos, con las leyes
+    ``H_UNI_108``-``H_UNI_113``.
 
 No re-deriva las matematicas: eso lo hace ``puente.py --verificar``.  Este
 script prueba integridad, forma y coherencia interna con un unico archivo.
 """
 
 import hashlib
+import itertools
 import json
 import os
 import sys
 from fractions import Fraction
 
 ESQUEMA = "RECIBO_UNIFICADO_CORPUS"
-VERSION = "0.23.0"
+VERSION = "0.24.0"
 INSTANCIAS = ["arbol_abierto", "ciclo_3_frustrado", "ciclo_4_consistente"]
 LENTES = [
     "algebra_fp",
@@ -4217,6 +4231,747 @@ def _mcp_prestress():
         "contraste_h95": contraste,
     }
 
+def _r4d_punto(t):
+    return tuple(_R5(v) for v in t)
+
+
+def _r4d_vertices():
+    """Teseracto, 16-celdas y 24-celdas con sus aristas exactas."""
+    teseracto = []
+    for a in range(2):
+        for b in range(2):
+            for c in range(2):
+                for d in range(2):
+                    teseracto.append(_r4d_punto(
+                        (2 * a - 1, 2 * b - 1, 2 * c - 1, 2 * d - 1)))
+    aristas_t = []
+    for i in range(len(teseracto)):
+        for j in range(i + 1, len(teseracto)):
+            if sum(1 for k in range(4)
+                   if teseracto[i][k] != teseracto[j][k]) == 1:
+                aristas_t.append((i, j))
+    dieciseis = []
+    for k in range(4):
+        for signo in (1, -1):
+            coordenadas = [0] * 4
+            coordenadas[k] = signo
+            dieciseis.append(_r4d_punto(tuple(coordenadas)))
+    veinticuatro = []
+    for a in range(4):
+        for b in range(a + 1, 4):
+            for sa in (1, -1):
+                for sb in (1, -1):
+                    coordenadas = [0] * 4
+                    coordenadas[a] = sa
+                    coordenadas[b] = sb
+                    veinticuatro.append(_r4d_punto(tuple(coordenadas)))
+
+    def _aristas(vertices):
+        salida = []
+        for i in range(len(vertices)):
+            for j in range(i + 1, len(vertices)):
+                distancia = sum((vertices[i][k] - vertices[j][k])
+                                * (vertices[i][k] - vertices[j][k])
+                                for k in range(4))
+                if distancia == 2:
+                    salida.append((i, j))
+        return salida
+
+    return {
+        "teseracto": (teseracto, aristas_t),
+        "dieciseis_celdas": (dieciseis, _aristas(dieciseis)),
+        "veinticuatro_celdas": (veinticuatro, _aristas(veinticuatro)),
+    }
+
+
+def _r4d_trivial(puntos):
+    n = 4 * len(puntos)
+    salida = []
+    for d in range(4):
+        vector = [_CERO5] * n
+        for i in range(len(puntos)):
+            vector[4 * i + d] = _UNO5
+        salida.append(vector)
+    for a in range(4):
+        for b in range(a + 1, 4):
+            vector = [_CERO5] * n
+            for i in range(len(puntos)):
+                vector[4 * i + a] = -puntos[i][b]
+                vector[4 * i + b] = puntos[i][a]
+            salida.append(vector)
+    return salida
+
+
+def _r4d_analisis(puntos, aristas):
+    rigidez = _mcp_rigidez(puntos, aristas, 4)
+    n = len(puntos)
+    rango = int(_lrc_rango_filas(rigidez, 4 * n))
+    trivial = _r4d_trivial(puntos)
+    rango_trivial = int(_lrc_rango_filas(trivial, 4 * n))
+    grados_libres = int(4 * n - rango)
+    dof = int(4 * n - 10 - rango)
+    s = int(len(aristas) - rango)
+    return {
+        "vertices": n,
+        "aristas": len(aristas),
+        "dimension": 4,
+        "dimension_afin": int(_mcp_dimension_afin(puntos)),
+        "rango": rango,
+        "trivial": rango_trivial,
+        "grados_libres": grados_libres,
+        "grados_internos": dof,
+        "autotensiones": s,
+        "maxwell": bool(dof - s == 4 * n - 10 - len(aristas)),
+        "trivial_independiente": bool(rango_trivial == 10),
+    }
+
+
+def _r4d_tensiones():
+    salida = {}
+    for nombre, (puntos, aristas) in _r4d_vertices().items():
+        n = len(puntos)
+        base = _mcp_autotensiones(puntos, aristas, 4)
+        afin = int(_mcp_dimension_afin(puntos))
+        cota = n - (afin + 1)
+        rangos = []
+        inercias = []
+        anula_uno = True
+        anula_puntos = True
+        simetria = True
+        for omega in base:
+            matriz = _mcp_matriz_tensiones(n, aristas, omega)
+            rango = int(_lrc_rango_filas(matriz, n))
+            rangos.append(rango)
+            inercias.append(list(_mcp_inercia(matriz)))
+            if not all(x == _CERO5 for x in _mcp_multiplica(
+                    matriz, [_UNO5] * n)):
+                anula_uno = False
+            for k in range(4):
+                if not all(x == _CERO5 for x in _mcp_multiplica(
+                        matriz, [puntos[i][k] for i in range(n)])):
+                    anula_puntos = False
+            if not all(matriz[i][j] == matriz[j][i]
+                       for i in range(n) for j in range(n)):
+                simetria = False
+        salida[nombre] = {
+            "vertices": n,
+            "aristas": len(aristas),
+            "autotensiones": len(base),
+            "dimension_afin": afin,
+            "cota_rango": cota,
+            "rangos": rangos,
+            "inercias": inercias,
+            "anula_uno": bool(anula_uno),
+            "anula_puntos": bool(anula_puntos),
+            "cota_respetada": bool(all(r <= cota for r in rangos)),
+            "simetria": bool(simetria),
+        }
+    return salida
+
+
+def _r4d_permutaciones(n):
+    if n == 0:
+        return [()]
+    salida = []
+    for resto in _r4d_permutaciones(n - 1):
+        for posicion in range(n):
+            salida.append(resto[:posicion] + (n - 1,) + resto[posicion:])
+    return salida
+
+
+def _r4d_signos(n):
+    if n == 0:
+        return [()]
+    salida = []
+    for resto in _r4d_signos(n - 1):
+        salida.append(resto + (1,))
+        salida.append(resto + (-1,))
+    return salida
+
+
+def _r4d_grupo(nombre):
+    matrices = []
+    for sigma in _r4d_permutaciones(4):
+        for signos in _r4d_signos(4):
+            matriz = [[0] * 4 for _ in range(4)]
+            for i in range(4):
+                matriz[sigma[i]][i] = signos[i]
+            matrices.append((tuple(tuple(fila) for fila in matriz), signos))
+    if nombre == "B4":
+        return matrices
+    return [(m, s) for m, s in matrices
+            if s[0] * s[1] * s[2] * s[3] == 1]
+
+
+def _r4d_imagen(matriz, punto):
+    return tuple(sum(matriz[k][i] * punto[i] for i in range(4))
+                 for k in range(4))
+
+
+def _r4d_determinante(matriz):
+    if len(matriz) == 1:
+        return matriz[0][0]
+    total = 0
+    for j in range(len(matriz)):
+        menor = [fila[:j] + fila[j + 1:] for fila in matriz[1:]]
+        total += ((-1) ** j) * matriz[0][j] * _r4d_determinante(menor)
+    return total
+
+
+def _r4d_caracteres(puntos, aristas, base, nombre_grupo):
+    indice = {punto: i for i, punto in enumerate(puntos)}
+    adyacencia = {(min(i, j), max(i, j)) for i, j in aristas}
+    posicion = {(min(i, j), max(i, j)): e
+                for e, (i, j) in enumerate(aristas)}
+    combinacion = [sum((omega[e] for omega in base), _CERO5)
+                   for e in range(len(aristas))]
+    promedio = [_CERO5] * len(aristas)
+    orden = 0
+    suma = 0
+    suma_cuadrado = 0
+    suma_trivial = 0
+    suma_lambda2 = 0
+    suma_std_det = 0
+    frecuencias = {}
+    coincide = True
+    preserva = True
+    ortogonal = True
+    for matriz, signos in _r4d_grupo(nombre_grupo):
+        orden += 1
+        imagen = [_r4d_imagen(matriz, punto) for punto in puntos]
+        fijos_vertices = sum(1 for i in range(len(puntos))
+                             if imagen[i] == puntos[i])
+        fijos_aristas = 0
+        for i, j in aristas:
+            a = indice[imagen[i]]
+            b = indice[imagen[j]]
+            if (min(a, b), max(a, b)) not in adyacencia:
+                preserva = False
+            if (a == i and b == j) or (a == j and b == i):
+                fijos_aristas += 1
+        for k in range(4):
+            for l in range(4):
+                producto = sum(matriz[k][i] * matriz[l][i]
+                               for i in range(4))
+                if producto != (1 if k == l else 0):
+                    ortogonal = False
+        traza = sum(matriz[i][i] for i in range(4))
+        traza2 = sum(matriz[i][k] * matriz[k][i]
+                     for i in range(4) for k in range(4))
+        lambda2 = (traza * traza - traza2) // 2
+        std_det = traza * _r4d_determinante(matriz)
+        caracter = (fijos_aristas - traza * fijos_vertices
+                    + traza + lambda2)
+        if caracter != lambda2 + std_det:
+            coincide = False
+        if base:
+            salida = [_CERO5] * len(aristas)
+            for e, (i, j) in enumerate(aristas):
+                a = indice[imagen[i]]
+                b = indice[imagen[j]]
+                salida[posicion[(min(a, b), max(a, b))]] = combinacion[e]
+            promedio = [x + y for x, y in zip(promedio, salida)]
+        suma += caracter
+        suma_cuadrado += caracter * caracter
+        suma_trivial += caracter
+        suma_lambda2 += caracter * lambda2
+        suma_std_det += caracter * std_det
+        frecuencias[caracter] = frecuencias.get(caracter, 0) + 1
+    divisor = _R5(orden)
+    promedio = [x / divisor for x in promedio]
+    return {
+        "orden": orden,
+        "frecuencias": {str(k): frecuencias[k] for k in sorted(frecuencias)},
+        "trivial": int(suma_trivial // orden),
+        "auto": int(suma_cuadrado // orden),
+        "lambda2": int(suma_lambda2 // orden),
+        "std_det": int(suma_std_det // orden),
+        "coincide": bool(coincide),
+        "preserva": bool(preserva),
+        "ortogonal": bool(ortogonal),
+        "combinacion_no_nula": bool(any(x != _CERO5 for x in combinacion)),
+        "promedio_nulo": bool(all(x == _CERO5 for x in promedio)),
+    }
+
+
+def _r4d_simetria():
+    casos = _r4d_vertices()
+    tensiones = _r4d_tensiones()
+    salida = {}
+    for nombre, grupo in (("dieciseis_celdas", "B4"),
+                          ("veinticuatro_celdas", "W(D4)")):
+        puntos, aristas = casos[nombre]
+        base = _mcp_autotensiones(puntos, aristas, 4)
+        datos = _r4d_caracteres(puntos, aristas, base, grupo)
+        dim = tensiones[nombre]["autotensiones"]
+        if nombre == "dieciseis_celdas":
+            descomposicion = "irreducible_2"
+            correcta = bool(datos["auto"] == 1 and datos["lambda2"] == 0
+                            and datos["std_det"] == 0 and dim == 2)
+        else:
+            descomposicion = "Lambda2(std) + std(x)det"
+            correcta = bool(datos["coincide"] and datos["lambda2"] == 1
+                            and datos["std_det"] == 1 and datos["auto"] == 2
+                            and dim == 10)
+        salida[nombre] = {
+            "grupo": grupo,
+            "orden": datos["orden"],
+            "dimension": dim,
+            "grados_internos": tensiones[nombre]["vertices"] * 4 - 10
+                               - (tensiones[nombre]["aristas"] - dim),
+            "formula_valida": bool(
+                tensiones[nombre]["vertices"] * 4 - 10
+                - (tensiones[nombre]["aristas"] - dim) == 0),
+            "frecuencias": datos["frecuencias"],
+            "trivial": datos["trivial"],
+            "auto": datos["auto"],
+            "lambda2": datos["lambda2"],
+            "std_det": datos["std_det"],
+            "caracteres_coinciden": datos["coincide"],
+            "preserva_aristas": datos["preserva"],
+            "ortogonal": datos["ortogonal"],
+            "combinacion_no_nula": datos["combinacion_no_nula"],
+            "promedio_nulo": datos["promedio_nulo"],
+            "descomposicion": descomposicion,
+            "descomposicion_ok": bool(correcta),
+            "sin_trivial": bool(datos["trivial"] == 0),
+        }
+    return salida
+
+
+def _r4d_no_psd(simetria, tensiones):
+    casos = {}
+    for nombre in sorted(simetria):
+        casos[nombre] = {
+            "multiplicidad_trivial": simetria[nombre]["trivial"],
+            "autotensiones": tensiones[nombre]["autotensiones"],
+            "inercias": tensiones[nombre]["inercias"],
+            "sin_psd": bool(simetria[nombre]["trivial"] == 0),
+        }
+    return {
+        "nombre": "H_UNI_106",
+        "detalle": casos,
+        "sin_psd": bool(all(c["sin_psd"] for c in casos.values())),
+        "hipotesis": {
+            "grupo_finito": True,
+            "accion_ortogonal": bool(all(
+                c["ortogonal"] for c in simetria.values())),
+            "representacion_real": True,
+        },
+        "contraste": {
+            "caso": "k6",
+            "origen": "v0.23.0",
+            "inercia": [2, 0, 4],
+            "prestress_semidefinido": True,
+        },
+        "enunciado": (
+            "Si la representacion de tensiones S de una realizacion no "
+            "contiene la representacion trivial del grupo de simetria, "
+            "entonces S no contiene ninguna matriz semidefinida positiva "
+            "no nula: el promedio de Reynolds de una tal matriz seria una "
+            "autotension invariante no nula, que no existe."
+        ),
+        "demostracion": (
+            "Sea G finito y actue ortogonalmente sobre S. Si Omega en S es "
+            "semidefinido positivo, su promedio R(Omega) = |G|^-1 sum_g "
+            "g.Omega es semidefinido positivo, esta en S y es G-invariante. "
+            "Como S no contiene la representacion trivial, R(Omega) = 0. "
+            "La traza es invariante bajo conjugacion ortogonal, luego "
+            "tr Omega = tr R(Omega) = 0, y una matriz semidefinida positiva "
+            "de traza nula es cero. Por tanto Omega = 0."
+        ),
+        "se_cumple": bool(
+            all(c["sin_psd"] for c in casos.values())
+            and all(c["ortogonal"] for c in simetria.values())),
+    }
+
+# ---------------------------------------------------------------------------
+# Atlas estructural del prestress (v0.24.0): recomputo autonomo
+# ---------------------------------------------------------------------------
+
+_APE_CODIM2 = {
+    2: ([(0, 0), (1, 0), (0, 1), (1, 1)], [1, -1, -1, 1]),
+    3: ([(0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 1), (1, 1, 1)],
+        [2, -1, -1, -1, 1]),
+    4: ([(0, 0, 0, 0), (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0),
+         (0, 0, 0, 1), (1, 1, 1, 1)],
+        [3, -1, -1, -1, -1, 1]),
+}
+
+
+def _ape_completa(n):
+    return [(i, j) for i in range(n) for j in range(i + 1, n)]
+
+
+def _ape_identidad(n):
+    return [[_UNO5 if i == j else _CERO5 for j in range(n)]
+            for i in range(n)]
+
+
+def _ape_trivial(puntos, dimension):
+    """Traslaciones y giros infinitesimales (misma base que el modulo)."""
+    n = dimension * len(puntos)
+    salida = []
+    for k in range(dimension):
+        vector = [_CERO5] * n
+        for i in range(len(puntos)):
+            vector[dimension * i + k] = _UNO5
+        salida.append(vector)
+    for a in range(dimension):
+        for b in range(a + 1, dimension):
+            vector = [_CERO5] * n
+            for i in range(len(puntos)):
+                vector[dimension * i + a] = puntos[i][b]
+                vector[dimension * i + b] = -puntos[i][a]
+            salida.append(vector)
+    return salida
+
+
+def _ape_ratio(numerador, denominador):
+    factor = None
+    for i in range(len(numerador)):
+        for j in range(len(numerador)):
+            b = denominador[i][j]
+            a = numerador[i][j]
+            if b == _CERO5:
+                if a != _CERO5:
+                    return None
+                continue
+            valor = a / b
+            if factor is None:
+                factor = valor
+            elif valor != factor:
+                return None
+    return factor
+
+
+def _ape_codim2():
+    detalle = {}
+    for d in sorted(_APE_CODIM2):
+        coordenadas, g = _APE_CODIM2[d]
+        puntos = [_mcp_punto(p) for p in coordenadas]
+        n = d + 2
+        aristas = _ape_completa(n)
+        vector = [_R5(v) for v in g]
+        omega = [-vector[i] * vector[j] for (i, j) in aristas]
+        matriz = _mcp_matriz_tensiones(n, aristas, omega)
+        ggt = [[vector[i] * vector[j] for j in range(n)] for i in range(n)]
+        norma = sum((x * x for x in vector), _CERO5)
+        cuadrado = _mcp_producto(matriz, matriz)
+        proyector = [[matriz[i][j] / norma for j in range(n)]
+                     for i in range(n)]
+        proyector2 = _mcp_producto(proyector, proyector)
+        detalle["d%d" % d] = {
+            "dimension": d,
+            "vertices": n,
+            "aristas": len(aristas),
+            "g": _mcp_texto_vector(vector),
+            "suma_cero": bool(sum(vector, _CERO5) == _CERO5),
+            "norma_cuadrado": _rpd_texto(norma),
+            "dim_afin": int(_mcp_dimension_afin(puntos)),
+            "equilibrio": bool(_mcp_equilibrio(puntos, aristas, omega, d)),
+            "autotensiones": len(_mcp_autotensiones(puntos, aristas, d)),
+            "omega_igual_ggt": bool(all(
+                matriz[i][j] == ggt[i][j]
+                for i in range(n) for j in range(n))),
+            "cuadrado_identidad": bool(all(
+                cuadrado[i][j] == norma * matriz[i][j]
+                for i in range(n) for j in range(n))),
+            "proyector_idempotente": bool(all(
+                proyector2[i][j] == proyector[i][j]
+                for i in range(n) for j in range(n))),
+            "rango": int(_lrc_rango_filas(matriz, n)),
+            "inercia": list(_mcp_inercia(matriz)),
+            "semidefinida": bool(_mcp_semidefinida(matriz)),
+        }
+    return detalle
+
+
+def _ape_bisagra():
+    puntos, aristas, _ = _mcp_casos()["tetraedro_sin_arista"]
+    n = len(puntos)
+    total = 3 * n
+    rigidez = _mcp_rigidez(puntos, aristas, 3)
+    triviales = _ape_trivial(puntos, 3)
+    base = total - int(_lrc_rango_filas(rigidez, total)) - len(triviales)
+    pares = {}
+    for (u, v) in _ape_completa(n):
+        pines = []
+        for k in range(n):
+            if k in (u, v):
+                continue
+            for c in range(3):
+                fila = [_CERO5] * total
+                fila[3 * k + c] = _UNO5
+                pines.append(fila)
+        nucleo = total - int(_lrc_rango_filas(rigidez + pines, total))
+        columnas = []
+        for t in triviales:
+            columnas.append([sum((p[a] * t[a] for a in range(len(t))),
+                                 _CERO5) for p in pines])
+        filas = [[columnas[k][r] for k in range(len(triviales))]
+                 for r in range(len(pines))]
+        rango_zt = int(_lrc_rango_filas(filas, len(triviales)))
+        permitida = len(triviales) - rango_zt
+        internos = nucleo - permitida
+        pares["%d,%d" % (u, v)] = {
+            "nucleo": nucleo,
+            "trivial_permitida": permitida,
+            "grados_internos": internos,
+            "elimina_mecanismo": bool(internos == 0),
+        }
+    return {
+        "caso": "tetraedro_sin_arista",
+        "arista_suprimida": "0,1",
+        "arista_opuesta": "2,3",
+        "grados_internos_base": base,
+        "pares": pares,
+        "se_cumple": bool(base == 1
+                          and pares["2,3"]["grados_internos"] == 0
+                          and all(p["grados_internos"] == 1
+                                  for clave, p in pares.items()
+                                  if clave != "2,3")),
+    }
+
+
+def _ape_k6():
+    puntos, aristas, _ = _mcp_casos()["k6"]
+    largas = {(0, 1), (2, 3), (4, 5)}
+    omega = [-_R5(4) if par in largas else _R5(2) for par in aristas]
+    matriz = _mcp_matriz_tensiones(6, aristas, omega)
+    identidad = _ape_identidad(6)
+    adyacencia = [[_CERO5] * 6 for _ in range(6)]
+    antipoda = [[_CERO5] * 6 for _ in range(6)]
+    for (i, j) in aristas:
+        if (i, j) in largas:
+            antipoda[i][j] = _UNO5
+            antipoda[j][i] = _UNO5
+        else:
+            adyacencia[i][j] = _UNO5
+            adyacencia[j][i] = _UNO5
+    combinacion = [[
+        4 * (identidad[i][j] + antipoda[i][j]) - 2 * adyacencia[i][j]
+        for j in range(6)] for i in range(6)]
+    cuadrado = _mcp_producto(matriz, matriz)
+    proyector = [[matriz[i][j] / 12 for j in range(6)] for i in range(6)]
+    proyector2 = _mcp_producto(proyector, proyector)
+    afin = [[_UNO5] * 6] + [[p[k] for p in puntos] for k in range(3)]
+    return {
+        "vertices": 6,
+        "aristas": len(aristas),
+        "omega_arista": "2",
+        "omega_diagonal": "-4",
+        "descomposicion": bool(all(
+            matriz[i][j] == combinacion[i][j]
+            for i in range(6) for j in range(6))),
+        "cuadrado_12": bool(all(
+            cuadrado[i][j] == 12 * matriz[i][j]
+            for i in range(6) for j in range(6))),
+        "traza": _rpd_texto(_mcp_traza(matriz)),
+        "rango": int(_lrc_rango_filas(matriz, 6)),
+        "inercia": list(_mcp_inercia(matriz)),
+        "semidefinida": bool(_mcp_semidefinida(matriz)),
+        "anula_afin": bool(all(
+            all(x == _CERO5 for x in _mcp_multiplica(matriz, v))
+            for v in afin)),
+        "rango_afin": int(_lrc_rango_filas(afin, 6)),
+        "proyector_doceavos": bool(all(
+            proyector2[i][j] == proyector[i][j]
+            for i in range(6) for j in range(6))),
+    }
+
+
+def _ape_conica_saturacion():
+    puntos, aristas, _ = _mcp_casos()["k33_conica"]
+    base = _mcp_autotensiones(puntos, aristas, 3)
+    omega = base[0]
+    matriz = _mcp_matriz_tensiones(6, aristas, omega)
+    afin = int(_mcp_dimension_afin(puntos))
+    cota = 6 - (afin + 1)
+    rango = int(_lrc_rango_filas(matriz, 6))
+    positivos, negativos, ceros = _mcp_inercia(matriz)
+    cuadrado = _mcp_producto(matriz, matriz)
+    ratios = set()
+    for i in range(6):
+        for j in range(6):
+            if matriz[i][j] != _CERO5:
+                ratios.add(cuadrado[i][j] / matriz[i][j])
+    return {
+        "autotensiones": len(base),
+        "dim_afin": afin,
+        "cota_rango": cota,
+        "rango": rango,
+        "satura_cota": bool(rango == cota),
+        "inercia": [positivos, negativos, ceros],
+        "indefinida": bool(negativos > 0),
+        "menores_negativos": sum(
+            1 for x in _mcp_menores_principales(matriz)
+            if x < _CERO5),
+        "proyector_escalar": bool(len(ratios) == 1),
+        "razones_cuadrado": len(ratios),
+        "omega": _mcp_texto_vector(omega),
+    }
+
+
+def _ape_conica_reetiquetado():
+    puntos, aristas, _ = _mcp_casos()["k33_conica"]
+    base = _mcp_autotensiones(puntos, aristas, 3)
+    matriz = _mcp_matriz_tensiones(6, aristas, base[0])
+    orden = [0, 2, 1, 3, 4, 5]
+    permutados = [puntos[i] for i in orden]
+    base2 = _mcp_autotensiones(permutados, aristas, 3)
+    matriz2 = _mcp_matriz_tensiones(6, aristas, base2[0])
+    conjugada = [[matriz[orden[i]][orden[j]] for j in range(6)]
+                 for i in range(6)]
+    factor = _ape_ratio(matriz2, conjugada)
+    p1, n1, c1 = _mcp_inercia(matriz)
+    p2, n2, c2 = _mcp_inercia(matriz2)
+    return {
+        "orden": orden,
+        "factor": None if factor is None else _rpd_texto(factor),
+        "factor_constante": bool(factor is not None),
+        "inercia_original": [p1, n1, c1],
+        "inercia_reetiquetada": [p2, n2, c2],
+        "definida_estable": bool((n1 == 0) == (n2 == 0)),
+    }
+
+
+def _ape_conica_biparticiones():
+    puntos, _, _ = _mcp_casos()["k33_conica"]
+    detalle = {}
+    psd = []
+    for combinacion in _mcp_combinaciones(range(6), 3):
+        A = tuple(combinacion)
+        if 0 not in A:
+            continue
+        B = tuple(i for i in range(6) if i not in A)
+        aristas = [(a, b) for a in A for b in B]
+        base = _mcp_autotensiones(puntos, aristas, 3)
+        etiqueta = "".join("A" if i in A else "B" for i in range(6))
+        if not base:
+            detalle[etiqueta] = {"autotensiones": 0, "psd": False}
+            continue
+        matriz = _mcp_matriz_tensiones(6, aristas, base[0])
+        positiva = bool(_mcp_semidefinida(matriz))
+        positivos, negativos, ceros = _mcp_inercia(matriz)
+        detalle[etiqueta] = {
+            "autotensiones": len(base),
+            "inercia": [positivos, negativos, ceros],
+            "rango": int(_lrc_rango_filas(matriz, 6)),
+            "psd": positiva,
+        }
+        if positiva:
+            psd.append(etiqueta)
+    return {
+        "total": len(detalle),
+        "psd": len(psd),
+        "etiquetas_psd": sorted(psd),
+        "alterna": "ABABAB",
+        "alterna_es_psd": bool(psd == ["ABABAB"]),
+        "detalle": detalle,
+    }
+
+
+def _ape_conica():
+    return {
+        "saturacion": _ape_conica_saturacion(),
+        "reetiquetado": _ape_conica_reetiquetado(),
+        "biparticiones": _ape_conica_biparticiones(),
+    }
+
+
+def _ape_escalera():
+    k33 = [(i, 3 + j) for i in range(3) for j in range(3)]
+    generico = _mcp_casos()["k33_generico"][0]
+    conica = _mcp_casos()["k33_conica"][0]
+    colineal = [_mcp_punto((t, 0, 0)) for t in range(6)]
+    realizaciones = {
+        "generico": generico,
+        "conica": conica,
+        "colineal": colineal,
+    }
+    detalle = {}
+    for nombre, puntos in realizaciones.items():
+        rigidez = _mcp_rigidez(puntos, k33, 3)
+        rango = int(_lrc_rango_filas(rigidez, 18))
+        grados = 18 - 6 - rango
+        autos = len(k33) - rango
+        detalle[nombre] = {
+            "rango": rango,
+            "grados_internos": grados,
+            "autotensiones": autos,
+            "dof_menos_s": grados - autos,
+            "dim_afin": int(_mcp_dimension_afin(puntos)),
+        }
+    return {
+        "detalle": detalle,
+        "grados_internos": [d["grados_internos"]
+                            for d in detalle.values()],
+        "autotensiones": [d["autotensiones"] for d in detalle.values()],
+        "invariante_dof_menos_s": bool(
+            all(d["dof_menos_s"] == 3 for d in detalle.values())),
+        "escalera_3_4_7": bool(
+            [d["grados_internos"] for d in detalle.values()] == [3, 4, 7]),
+        "es_0_1_4": bool(
+            [d["autotensiones"] for d in detalle.values()] == [0, 1, 4]),
+        "valores": [[d["grados_internos"], d["autotensiones"]]
+                    for d in detalle.values()],
+    }
+
+
+def _ape_mecanismos():
+    nombres = ("tetraedro_sin_arista", "octaedro_sin_arista",
+               "icosaedro_sin_arista", "cubo_refuerzo_sin_arista",
+               "dodecaedro_refuerzo_sin_arista")
+    casos = _mcp_casos()
+    detalle = {}
+    for nombre in nombres:
+        puntos, aristas, _ = casos[nombre]
+        n = len(puntos)
+        rigidez = _mcp_rigidez(puntos, aristas, 3)
+        triviales = _ape_trivial(puntos, 3)
+        internos = _lrc_nucleo(rigidez + triviales, 3 * n)
+        soporte = []
+        for i in range(n):
+            if any(internos[0][3 * i + c] != _CERO5 for c in range(3)):
+                soporte.append(i)
+        fijos = [i for i in range(n) if i not in soporte]
+        detalle[nombre] = {
+            "vertices": n,
+            "aristas": len(aristas),
+            "dimension_interna": len(internos),
+            "soporte_canonico": soporte,
+            "vertices_moviles": len(soporte),
+            "vertices_fijos": fijos,
+            "global": bool(2 * len(soporte) > n),
+        }
+    return detalle
+
+
+def _ape_datos():
+    codim = _ape_codim2()
+    bisagra = _ape_bisagra()
+    k6 = _ape_k6()
+    conica = _ape_conica()
+    escalera = _ape_escalera()
+    mecanismos = _ape_mecanismos()
+    return {
+        "codim2": codim,
+        "bisagra": bisagra,
+        "k6_espectral": k6,
+        "conica": conica,
+        "escalera": escalera,
+        "mecanismos": mecanismos,
+        "limites": {
+            "dimensiones_codim2": len(codim),
+            "biparticiones": conica["biparticiones"]["total"],
+            "casos_suprimidos": len(mecanismos),
+            "leyes": 6,
+        },
+    }
+
+
+
 def verificar(recibo):
     comprobaciones = []
 
@@ -6550,6 +7305,203 @@ def verificar(recibo):
     check("mcp_limites", isinstance(mcp.get("limites"), dict)
           and len(mcp.get("limites", {})) == 7)
     check("mcp_todas", mcp.get("todas") is True)
+
+    # --- Rigidez 4D, representacion y teorema sin-PSD (v0.24.0) --------
+    r4d = recibo.get("rigidez_4d_simetria_no_psd", {})
+    check("r4d_presente", isinstance(r4d, dict) and bool(r4d))
+    check("r4d_claves",
+          set(r4d) == {"maxwell", "tensiones", "simetria", "no_psd",
+                       "leyes", "todas", "limites"}, sorted(r4d))
+    r4d_maxwell = r4d.get("maxwell", {})
+    r4d_vertices = _r4d_vertices()
+    r4d_maxwell_auto = {
+        nombre: _r4d_analisis(puntos, aristas)
+        for nombre, (puntos, aristas) in r4d_vertices.items()}
+    check("r4d_maxwell", r4d_maxwell == r4d_maxwell_auto,
+          sorted(r4d_maxwell))
+    check("r4d_tres_casos", len(r4d_maxwell) == 3, len(r4d_maxwell))
+    check("r4d_maxwell_identidad", all(
+        d.get("grados_internos", 0) - d.get("autotensiones", 0)
+        == 4 * d.get("vertices", 0) - 10 - d.get("aristas", 0)
+        for d in r4d_maxwell.values()))
+    check("r4d_maxwell_testigos",
+          r4d_maxwell.get("dieciseis_celdas", {}).get("vertices") == 8
+          and r4d_maxwell.get("dieciseis_celdas", {}).get("aristas") == 24
+          and r4d_maxwell.get("dieciseis_celdas", {}).get("rango") == 22
+          and r4d_maxwell.get("dieciseis_celdas", {})
+          .get("autotensiones") == 2
+          and r4d_maxwell.get("teseracto", {}).get("rango") == 32
+          and r4d_maxwell.get("teseracto", {}).get("grados_internos") == 22
+          and r4d_maxwell.get("veinticuatro_celdas", {}).get("aristas") == 96
+          and r4d_maxwell.get("veinticuatro_celdas", {}).get("rango") == 86
+          and r4d_maxwell.get("veinticuatro_celdas", {})
+          .get("autotensiones") == 10)
+    r4d_tensiones = r4d.get("tensiones", {})
+    r4d_tensiones_auto = _r4d_tensiones()
+    check("r4d_tensiones", r4d_tensiones == r4d_tensiones_auto,
+          sorted(r4d_tensiones))
+    check("r4d_cota_afin",
+          r4d_tensiones.get("dieciseis_celdas", {}).get("cota_rango") == 3
+          and r4d_tensiones.get("dieciseis_celdas", {}).get("rangos")
+          == [2, 2]
+          and r4d_tensiones.get("teseracto", {}).get("cota_rango") == 11
+          and r4d_tensiones.get("teseracto", {}).get("rangos") == []
+          and r4d_tensiones.get("veinticuatro_celdas", {})
+          .get("cota_rango") == 19
+          and r4d_tensiones.get("veinticuatro_celdas", {}).get("rangos")
+          == [10, 10, 10, 8, 10, 14, 10, 10, 10, 16])
+    check("r4d_tensiones_anula", all(
+        d.get("anula_uno") is True and d.get("anula_puntos") is True
+        and d.get("cota_respetada") is True and d.get("simetria") is True
+        for d in r4d_tensiones.values()))
+    r4d_simetria = r4d.get("simetria", {})
+    r4d_simetria_auto = _r4d_simetria()
+    check("r4d_simetria", r4d_simetria == r4d_simetria_auto,
+          sorted(r4d_simetria))
+    check("r4d_caracteres_16",
+          r4d_simetria.get("dieciseis_celdas", {}).get("frecuencias")
+          == {"-1": 128, "0": 192, "2": 64}
+          and r4d_simetria.get("dieciseis_celdas", {}).get("orden") == 384
+          and r4d_simetria.get("dieciseis_celdas", {}).get("trivial") == 0
+          and r4d_simetria.get("dieciseis_celdas", {}).get("auto") == 1
+          and r4d_simetria.get("dieciseis_celdas", {})
+          .get("descomposicion") == "irreducible_2")
+    check("r4d_caracteres_24",
+          r4d_simetria.get("veinticuatro_celdas", {}).get("orden") == 192
+          and r4d_simetria.get("veinticuatro_celdas", {}).get("trivial") == 0
+          and r4d_simetria.get("veinticuatro_celdas", {}).get("auto") == 2
+          and r4d_simetria.get("veinticuatro_celdas", {}).get("lambda2") == 1
+          and r4d_simetria.get("veinticuatro_celdas", {}).get("std_det") == 1
+          and r4d_simetria.get("veinticuatro_celdas", {})
+          .get("caracteres_coinciden") is True)
+    check("r4d_promedio_reynolds", all(
+        d.get("combinacion_no_nula") is True
+        and d.get("promedio_nulo") is True
+        and d.get("sin_trivial") is True
+        and d.get("formula_valida") is True
+        for d in r4d_simetria.values()))
+    r4d_no_psd = r4d.get("no_psd", {})
+    check("r4d_no_psd",
+          r4d_no_psd == _r4d_no_psd(r4d_simetria_auto, r4d_tensiones_auto))
+    check("r4d_no_psd_dos_casos",
+          set(r4d_no_psd.get("detalle", {}))
+          == {"dieciseis_celdas", "veinticuatro_celdas"}
+          and all(c.get("sin_psd") is True
+                  and c.get("multiplicidad_trivial") == 0
+                  for c in r4d_no_psd.get("detalle", {}).values()))
+    check("r4d_contraste",
+          r4d_no_psd.get("contraste", {}).get("caso") == "k6"
+          and r4d_no_psd.get("contraste", {}).get("inercia") == [2, 0, 4]
+          and r4d_no_psd.get("contraste", {})
+          .get("prestress_semidefinido") is True)
+    r4d_leyes = r4d.get("leyes", {})
+    r4d_nombres = ("H_UNI_103", "H_UNI_104", "H_UNI_105", "H_UNI_106",
+                   "H_UNI_107")
+    check("r4d_leyes_claves", set(r4d_leyes) == set(r4d_nombres),
+          sorted(r4d_leyes))
+    for nombre in r4d_nombres:
+        ley = r4d_leyes.get(nombre, {})
+        check("%s: r4d_se_cumple" % nombre,
+              ley.get("se_cumple") is True and ley.get("nombre") == nombre)
+    check("r4d_leyes_recomputo",
+          r4d_leyes.get("H_UNI_103", {}).get("detalle") == r4d_maxwell_auto
+          and r4d_leyes.get("H_UNI_104", {}).get("detalle")
+          == r4d_tensiones_auto
+          and r4d_leyes.get("H_UNI_105", {}).get("detalle")
+          == r4d_simetria_auto)
+    check("r4d_cierre",
+          r4d_leyes.get("H_UNI_107", {}).get("sin_float") is True
+          and r4d_leyes.get("H_UNI_107", {}).get("sin_rutas_absolutas")
+          is True
+          and r4d_leyes.get("H_UNI_107", {}).get("leyes_ok") is True
+          and r4d_leyes.get("H_UNI_107", {}).get("fuera_de_alcance")
+          == ["600-celdas", "120-celdas"])
+    check("r4d_limites",
+          r4d.get("limites") == {
+              "realizaciones": 3, "autotensiones": 12,
+              "casos_sin_psd": 2, "leyes": 5,
+              "vertices_max": 24, "aristas_max": 96})
+    check("r4d_todas", r4d.get("todas") is True)
+
+    ape = recibo.get("atlas_prestress_estructural", {})
+    check("ape_presente", isinstance(ape, dict) and bool(ape))
+    check("ape_claves",
+          set(ape) == {"codim2", "bisagra", "k6_espectral", "conica",
+                       "escalera", "mecanismos", "leyes", "todas",
+                       "limites"}, sorted(ape))
+    ape_auto = _ape_datos()
+    check("ape_codim2", ape.get("codim2") == ape_auto["codim2"])
+    check("ape_codim2_testigos",
+          set(ape_auto["codim2"]) == {"d2", "d3", "d4"}
+          and ape_auto["codim2"]["d4"]["norma_cuadrado"] == "14"
+          and all(d["omega_igual_ggt"] and d["cuadrado_identidad"]
+                  and d["proyector_idempotente"] and d["rango"] == 1
+                  and d["autotensiones"] == 1 and d["semidefinida"]
+                  for d in ape_auto["codim2"].values()))
+    check("ape_bisagra", ape.get("bisagra") == ape_auto["bisagra"])
+    check("ape_bisagra_testigo",
+          ape_auto["bisagra"]["arista_opuesta"] == "2,3"
+          and ape_auto["bisagra"]["pares"]["2,3"]["grados_internos"] == 0
+          and all(d["grados_internos"] == 1
+                  for clave, d in ape_auto["bisagra"]["pares"].items()
+                  if clave != "2,3"))
+    check("ape_k6", ape.get("k6_espectral") == ape_auto["k6_espectral"])
+    check("ape_k6_testigo",
+          ape_auto["k6_espectral"]["descomposicion"] is True
+          and ape_auto["k6_espectral"]["cuadrado_12"] is True
+          and ape_auto["k6_espectral"]["traza"] == "24"
+          and ape_auto["k6_espectral"]["rango"] == 2
+          and ape_auto["k6_espectral"]["inercia"] == [2, 0, 4]
+          and ape_auto["k6_espectral"]["rango_afin"] == 4)
+    check("ape_conica", ape.get("conica") == ape_auto["conica"])
+    check("ape_conica_testigo",
+          ape_auto["conica"]["saturacion"]["inercia"] == [2, 1, 3]
+          and ape_auto["conica"]["saturacion"]["menores_negativos"] == 35
+          and ape_auto["conica"]["reetiquetado"]["factor"] == "-2/3"
+          and ape_auto["conica"]["biparticiones"]["alterna_es_psd"] is True
+          and ape_auto["conica"]["biparticiones"]["etiquetas_psd"]
+          == ["ABABAB"])
+    check("ape_escalera", ape.get("escalera") == ape_auto["escalera"])
+    check("ape_escalera_testigo",
+          ape_auto["escalera"]["grados_internos"] == [3, 4, 7]
+          and ape_auto["escalera"]["autotensiones"] == [0, 1, 4]
+          and ape_auto["escalera"]["invariante_dof_menos_s"] is True)
+    check("ape_mecanismos", ape.get("mecanismos") == ape_auto["mecanismos"])
+    check("ape_mecanismos_testigo",
+          len(ape_auto["mecanismos"]) == 5
+          and all(d["dimension_interna"] == 1 and d["global"]
+                  for d in ape_auto["mecanismos"].values())
+          and ape_auto["mecanismos"]["dodecaedro_refuerzo_sin_arista"]
+          ["vertices_moviles"] == 19)
+    apr_leyes = ape.get("leyes", {})
+    ape_nombres = ("H_UNI_108", "H_UNI_109", "H_UNI_110", "H_UNI_111",
+                   "H_UNI_112", "H_UNI_113")
+    check("ape_leyes_claves", set(apr_leyes) == set(ape_nombres),
+          sorted(apr_leyes))
+    for nombre in ape_nombres:
+        ley = apr_leyes.get(nombre, {})
+        check("%s: ape_se_cumple" % nombre,
+              ley.get("se_cumple") is True and ley.get("nombre") == nombre)
+    check("ape_leyes_recomputo",
+          apr_leyes.get("H_UNI_108", {}).get("detalle")
+          == ape_auto["codim2"]
+          and apr_leyes.get("H_UNI_109", {}).get("detalle")
+          == ape_auto["bisagra"]
+          and apr_leyes.get("H_UNI_110", {}).get("detalle")
+          == ape_auto["k6_espectral"]
+          and apr_leyes.get("H_UNI_111", {}).get("detalle")
+          == ape_auto["conica"]
+          and apr_leyes.get("H_UNI_112", {}).get("escalera")
+          == ape_auto["escalera"]
+          and apr_leyes.get("H_UNI_112", {}).get("mecanismos")
+          == ape_auto["mecanismos"])
+    check("ape_cierre",
+          apr_leyes.get("H_UNI_113", {}).get("sin_float") is True
+          and apr_leyes.get("H_UNI_113", {}).get("sin_rutas_absolutas")
+          is True
+          and apr_leyes.get("H_UNI_113", {}).get("leyes_ok") is True)
+    check("ape_limites", ape.get("limites") == ape_auto["limites"])
+    check("ape_todas", ape.get("todas") is True)
 
     consistencia = recibo.get("consistencia", {})
     afirmaciones = consistencia.get("afirmaciones", [])

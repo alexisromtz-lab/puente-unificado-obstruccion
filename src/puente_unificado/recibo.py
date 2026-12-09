@@ -181,12 +181,27 @@ sobre doce casos, la matriz de tensiones ``Omega(omega)`` con
 con ``Omega = g g^T >= 0`` y el certificado de prestress de ``K6``
 ``Omega^2 = 12 Omega``, ``tr Omega = 24``, frente al control
 negativo de la conica ``H_UNI_98``-``H_UNI_102``.
+El bloque ``rigidez_4d_simetria_no_psd`` (v0.24.0) sube a cuatro
+dimensiones la identidad de Maxwell-Calladine sobre el teseracto,
+el ``16``-celdas y el ``24``-celdas, calcula las matrices de
+tensiones con la cota de rango afin ``n - (dim_aff + 1)``,
+descompone el caracter de la representacion bajo ``B4`` y
+``W(D4)`` y certifica el teorema sin-PSD: si no hay componente
+trivial, no existe autotension semidefinida positiva no nula
+``H_UNI_103``-``H_UNI_107``.
+El bloque ``atlas_prestress_estructural`` (v0.24.0) cierra como
+teoremas exactos las hipotesis ``H1``, ``H3`` y ``H4`` del atlas: el
+proyector de rango ``1`` de ``K_{d+2}``, la bisagra de la arista
+opuesta en ``K4`` y la descomposicion espectral de ``K6``, y fija la
+estructura ``A1``-``A7`` de la conica, la escalera de degeneracion y
+los mecanismos suprimidos ``H_UNI_108``-``H_UNI_113``.
 """
 
 from . import __version__
 from . import algebra_fp, bellman_exacto, cohomologia_stokes, frontera_entera
 from . import (
     alexander,
+    atlas_prestress_estructural,
     auslander_terai,
     beh_hodge,
     betti_calor_ollivier_rigidez,
@@ -207,6 +222,7 @@ from . import (
     persistencia,
     laplaciano_rigidez_cauchy_dualidad,
     maxwell_calladine_prestress,
+    rigidez_4d_simetria_no_psd,
     rigidez_grados_libertad_platonica,
     torsion,
 )
@@ -525,6 +541,12 @@ def construir_recibo():
             .construir_maxwell_calladine_prestress(
                 laplaciano_rigidez_cauchy_dualidad
                 .analisis_laplaciano()),
+        "rigidez_4d_simetria_no_psd":
+            rigidez_4d_simetria_no_psd
+            .construir_rigidez_4d_simetria_no_psd(),
+        "atlas_prestress_estructural":
+            atlas_prestress_estructural
+            .construir_atlas_prestress_estructural(),
     }
     cuerpo["consistencia"] = _consistencia(instancias)
     return sellar(cuerpo)
