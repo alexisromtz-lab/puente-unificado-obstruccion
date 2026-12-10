@@ -4243,6 +4243,106 @@ def _estructura_cn(bloque):
     return comprobaciones
 
 
+def _estructura_gi(bloque):
+    """Comprueba ``galois_icosiano`` (v0.33.0).
+
+    Recalcula desde cero ``H_UNI_149``-``H_UNI_151`` -- la involucion de
+    Galois ``sigma(p, r) = (p + r, -r)``, la torre ``L > L ^ sigma(L) >
+    2 Z^8`` leida en ``F_2^8`` y el cruce con las clases de norma -- y
+    compara el bloque completo con el recibo.
+    """
+    if not isinstance(bloque, dict):
+        return [_comprobacion("gi_presente", False, None)]
+    comprobaciones = [_comprobacion("gi_presente", True)]
+    comprobaciones.append(_comprobacion(
+        "gi_claves",
+        set(bloque) == {"involucion", "torre", "clases_norma", "leyes",
+                        "todas", "limites"},
+        sorted(bloque)))
+
+    from . import galois_icosiano as gi
+    from .exacto import a_jsonable
+
+    bloque = a_jsonable(bloque)
+    try:
+        actual = a_jsonable(gi.construir_galois_icosiano())
+    except (KeyError, TypeError, ValueError, IndexError,
+            ZeroDivisionError, ArithmeticError):
+        actual = None
+    if actual is None:
+        return comprobaciones + [_comprobacion("gi_recomputo", False, None)]
+
+    involucion = actual["involucion"]
+    comprobaciones.append(_comprobacion(
+        "gi_involucion",
+        bloque.get("involucion") == involucion
+        and involucion["determinante"] in (1, -1)
+        and involucion["involucion"] is True
+        and involucion["preserva_2z8"] is True
+        and involucion["invariantes_sigma_l"] == [1, 1, 1, 1, 2, 2, 2, 2]
+        and involucion["indice_sigma_l"] == 16
+        and involucion["det_gram_sigma_l"] == 256
+        and involucion["det_forma_sigma_l"] == 1
+        and involucion["par_sigma_l"] is True
+        and involucion["definida_positiva"] is True
+        and involucion["norma_minima_sigma_l"] == 4
+        and involucion["raices_sigma_l"] == 240))
+
+    torre = actual["torre"]
+    comprobaciones.append(_comprobacion(
+        "gi_torre",
+        bloque.get("torre") == torre
+        and torre["dim_l"] == 4
+        and torre["dim_sigma_l"] == 4
+        and torre["dim_interseccion"] == 2
+        and torre["dim_suma"] == 6
+        and torre["indice_l"] == 16
+        and torre["indice_suma"] == 4
+        and torre["indice_interseccion"] == 64
+        and torre["indice_l_interseccion"] == 4
+        and torre["orden_pegado"] == 16
+        and torre["estructura_pegado"] == "(Z/2)^4"
+        and torre["interseccion_ortogonal_suma"] is True
+        and torre["forma_rango"] == 4
+        and torre["forma_no_degenerada"] is True))
+
+    clases = actual["clases_norma"]
+    comprobaciones.append(_comprobacion(
+        "gi_clases_norma",
+        bloque.get("clases_norma") == clases
+        and clases["cota"] == 20
+        and clases["cosets_pegado"] == [[0, 0, 0, 0], [0, 1, 0, 1],
+                                        [1, 0, 1, 0], [1, 1, 1, 1]]
+        and clases["cosets_en_activo"] == 4
+        and clases["cosets_subconjunto_activo"] is True
+        and clases["subgrupo_activo_orden"] == 8
+        and clases["theta_l"][4] == 240
+        and clases["theta_l"][20] == 30240
+        and clases["theta_interseccion"][4] == 48
+        and clases["norma_minima_interseccion"] == 4
+        and clases["norma_minima_suma"] == 2))
+
+    for nombre in ("H_UNI_149", "H_UNI_150", "H_UNI_151"):
+        ley = actual["leyes"][nombre]
+        comprobaciones.append(_comprobacion(
+            nombre,
+            bloque.get("leyes", {}).get(nombre) == ley
+            and ley["se_cumple"] is True
+            and ley["sin_float"] is True
+            and ley["sin_rutas_absolutas"] is True))
+    comprobaciones.append(_comprobacion(
+        "gi_limites",
+        bloque.get("limites") == actual["limites"]
+        and actual["limites"] == {
+            "dimension": 8, "cota": 20, "indice_l": 16,
+            "indice_interseccion": 64, "indice_suma": 4,
+            "orden_pegado": 16, "raices_sigma_l": 240, "leyes": 3}))
+    comprobaciones.append(_comprobacion(
+        "gi_todas",
+        actual["todas"] is True and bloque.get("todas") is True))
+    return comprobaciones
+
+
 def _estructura_gv(bloque):
     """Comprueba ``gale_veronese`` (v0.26.0).
 
@@ -4621,6 +4721,8 @@ def verificar_estructura(recibo):
         recibo.get("icosianos_e8")))
     comprobaciones.extend(_estructura_cn(
         recibo.get("clases_por_norma")))
+    comprobaciones.extend(_estructura_gi(
+        recibo.get("galois_icosiano")))
 
     return {
         "ok": all(c["se_cumple"] for c in comprobaciones),
@@ -6596,7 +6698,68 @@ def self_test():
               "nivel_20_total": 143136, "leyes": 1})
     check("cn_todas", bloque_cn["todas"])
 
-    # --- Indice progresivo (v0.32.0, H_UNI_148) ------------------------
+    # --- Galois icosiano (v0.33.0) -------------------------------------
+    from . import galois_icosiano as gi
+
+    bloque_gi = gi.construir_galois_icosiano()
+    check("gi_claves",
+          set(bloque_gi) == {"involucion", "torre", "clases_norma",
+                             "leyes", "todas", "limites"})
+    inv_gi = bloque_gi["involucion"]
+    check("gi_involucion",
+          inv_gi["determinante"] in (1, -1)
+          and inv_gi["involucion"] is True
+          and inv_gi["preserva_2z8"] is True
+          and inv_gi["invariantes_sigma_l"] == [1, 1, 1, 1, 2, 2, 2, 2]
+          and inv_gi["indice_sigma_l"] == 16
+          and inv_gi["det_gram_sigma_l"] == 256
+          and inv_gi["det_forma_sigma_l"] == 1
+          and inv_gi["par_sigma_l"] is True
+          and inv_gi["definida_positiva"] is True
+          and inv_gi["norma_minima_sigma_l"] == 4
+          and inv_gi["raices_sigma_l"] == 240
+          and inv_gi["normas_imagen_raices"] == {"4": 120, "8": 120})
+    torre_gi = bloque_gi["torre"]
+    check("gi_torre",
+          torre_gi["dim_l"] == 4
+          and torre_gi["dim_sigma_l"] == 4
+          and torre_gi["dim_interseccion"] == 2
+          and torre_gi["dim_suma"] == 6
+          and torre_gi["indice_l"] == 16
+          and torre_gi["indice_suma"] == 4
+          and torre_gi["indice_interseccion"] == 64
+          and torre_gi["indice_l_interseccion"] == 4
+          and torre_gi["orden_pegado"] == 16
+          and torre_gi["estructura_pegado"] == "(Z/2)^4"
+          and torre_gi["interseccion_ortogonal_suma"] is True
+          and torre_gi["forma_rango"] == 4
+          and torre_gi["forma_no_degenerada"] is True)
+    clases_gi = bloque_gi["clases_norma"]
+    check("gi_clases_norma",
+          clases_gi["cota"] == 20
+          and clases_gi["cosets_pegado"] == [[0, 0, 0, 0], [0, 1, 0, 1],
+                                             [1, 0, 1, 0], [1, 1, 1, 1]]
+          and clases_gi["cosets_en_activo"] == 4
+          and clases_gi["cosets_subconjunto_activo"] is True
+          and clases_gi["subgrupo_activo_orden"] == 8
+          and clases_gi["theta_l"] == [1, 0, 0, 0, 240, 0, 0, 0, 2160, 0,
+                                       0, 0, 6720, 0, 0, 0, 17520, 0, 0, 0,
+                                       30240]
+          and clases_gi["theta_interseccion"][4] == 48
+          and clases_gi["norma_minima_interseccion"] == 4
+          and clases_gi["norma_minima_suma"] == 2)
+    for nombre in ("H_UNI_149", "H_UNI_150", "H_UNI_151"):
+        ley = bloque_gi["leyes"][nombre]
+        check(nombre, ley["se_cumple"] and ley["sin_float"]
+              and ley["sin_rutas_absolutas"])
+    check("gi_limites",
+          bloque_gi["limites"] == {
+              "dimension": 8, "cota": 20, "indice_l": 16,
+              "indice_interseccion": 64, "indice_suma": 4,
+              "orden_pegado": 16, "raices_sigma_l": 240, "leyes": 3})
+    check("gi_todas", bloque_gi["todas"])
+
+    # --- Indice progresivo (v0.33.0, H_UNI_149-151) --------------------
     import json
     import os
 
@@ -6604,12 +6767,12 @@ def self_test():
 
     base = epg.estructura()
     check("indice_estructura",
-          base["versiones"] == ["v0.%d.0" % i for i in range(1, 33)]
-          and base["leyes"] == ["H_UNI_%d" % i for i in range(1, 149)]
-          and base["conteos"]["versiones"] == 32
-          and base["conteos"]["leyes"] == 148
+          base["versiones"] == ["v0.%d.0" % i for i in range(1, 34)]
+          and base["leyes"] == ["H_UNI_%d" % i for i in range(1, 152)]
+          and base["conteos"]["versiones"] == 33
+          and base["conteos"]["leyes"] == 151
           and base["conteos"]["fundacionales"] == 4
-          and base["conteos"]["teoremas"] == 144)
+          and base["conteos"]["teoremas"] == 147)
     raiz = os.path.dirname(os.path.dirname(os.path.dirname(
         os.path.abspath(__file__))))
     ruta_indice = os.path.join(raiz, "ESTADO_PROGRESIVO_PUENTE.json")
@@ -6636,7 +6799,7 @@ def self_test():
                             "fundacionales"))
           and all(conteos_disco.get(clave) == valor
                   for clave, valor in base["conteos"].items())
-          and conteos_disco.get("leyes_verificadas") == 148
+          and conteos_disco.get("leyes_verificadas") == 151
           and disco.get("conteos", {}).get("sin_duplicados") is True
           and disco.get("conteos", {}).get("sin_huecos") is True)
     check("indice_sin_float", not contiene_float(disco))

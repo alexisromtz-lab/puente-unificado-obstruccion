@@ -228,6 +228,16 @@ El reparto es exacto para ``1 <= n <= 96`` (``4k`` da las ocho clases pares,
 ``4k+2`` las siete no nulas y ``n`` impar el coset impar), con
 ``r_8(4k) = theta_E8(4k) + 7 b_k`` y el nivel ``20`` en
 ``30240 + 7 * 16128 = 143136 = r_8(20)`` ``H_UNI_148``.
+El bloque ``galois_icosiano`` (v0.33.0) lee la conjugacion ``sqrt 5 -> -sqrt 5``
+como ``sigma(p, r) = (p + r, -r)`` sobre la red: ``sigma`` es una involucion
+unimodular que preserva ``2 Z^8`` y lleva ``L`` a otra copia ``sigma(L)`` de
+``E8`` (invariantes de Smith ``(1,1,1,1,2,2,2,2)``, indice ``16``, ``G/2``
+par unimodular y ``240`` minimos de norma ``4``).  Leida en ``F_2^8``, la torre
+``L > L ^ sigma(L) > 2 Z^8`` da ``[L : L ^ sigma(L)] = 4``,
+``[Z^8 : L ^ sigma(L)] = 64``, ``[Z^8 : L + sigma(L)] = 4`` y un grupo de
+pegado ``(Z/2)^4`` de orden ``16`` con forma bilineal no degenerada; los ``4``
+cosets caen en el subgrupo par y la dinamica de ``v0.32.0`` da las series de
+``L ^ sigma(L)`` y ``L + sigma(L)`` hasta nivel ``20`` ``H_UNI_149``-``H_UNI_151``.
 """
 
 from . import __version__
@@ -245,6 +255,7 @@ from . import (
     estratos_gauge_afin,
     gale_afin_circuitos,
     gale_veronese,
+    galois_icosiano,
     hodge_forman_reisner,
     hochster_morse,
     icosianos_e8,
@@ -605,6 +616,8 @@ def _cuerpo_recibo():
             icosianos_e8.construir_icosianos_e8(),
         "clases_por_norma":
             clases_por_norma.construir_clases_por_norma(),
+        "galois_icosiano":
+            galois_icosiano.construir_galois_icosiano(),
     }
     cuerpo["consistencia"] = _consistencia(instancias)
     return sellar(cuerpo)

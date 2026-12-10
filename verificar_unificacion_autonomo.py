@@ -180,7 +180,7 @@ import sys
 from fractions import Fraction
 
 ESQUEMA = "RECIBO_UNIFICADO_CORPUS"
-VERSION = "0.32.0"
+VERSION = "0.33.0"
 INSTANCIAS = ["arbol_abierto", "ciclo_3_frustrado", "ciclo_4_consistente"]
 LENTES = [
     "algebra_fp",
@@ -10357,6 +10357,454 @@ def _cn_datos():
     return bloque
 
 
+# ---------------------------------------------------------------------------
+# Galois icosiano (v0.33.0): recomputo autonomo de H_UNI_149-151
+# ---------------------------------------------------------------------------
+
+_GI_MEMO = {}
+_GI_DIM = 8
+_GI_COTA = 20
+
+
+def _gi_sigma(d):
+    salida = []
+    for j in range(4):
+        x, y = d[2 * j], d[2 * j + 1]
+        salida.extend((x + y, -y))
+    return tuple(salida)
+
+
+def _gi_base_estandar():
+    return [[1 if i == k else 0 for k in range(_GI_DIM)]
+            for i in range(_GI_DIM)]
+
+
+def _gi_sigma_matriz():
+    columnas = [_gi_sigma(tuple(e)) for e in _gi_base_estandar()]
+    return [[columnas[j][i] for j in range(_GI_DIM)]
+            for i in range(_GI_DIM)]
+
+
+def _gi_vector(mascara):
+    return tuple((mascara >> k) & 1 for k in range(_GI_DIM))
+
+
+def _gi_prod2(a, b):
+    return sum(((a >> k) & 1) * ((b >> k) & 1)
+               for k in range(_GI_DIM)) % 2
+
+
+def _gi_rango2(filas, columnas):
+    matriz = [[int(valor) % 2 for valor in fila] for fila in filas]
+    pivotes = []
+    r = 0
+    for c in range(columnas):
+        piv = None
+        for i in range(r, len(matriz)):
+            if matriz[i][c]:
+                piv = i
+                break
+        if piv is None:
+            continue
+        matriz[r], matriz[piv] = matriz[piv], matriz[r]
+        for i in range(r + 1, len(matriz)):
+            if matriz[i][c]:
+                matriz[i] = [(a - b) % 2
+                             for a, b in zip(matriz[i], matriz[r])]
+        pivotes.append(c)
+        r += 1
+        if r == len(matriz):
+            break
+    return pivotes
+
+
+def _gi_span(generadores):
+    conjunto = {0}
+    for g in generadores:
+        conjunto |= {s ^ g for s in list(conjunto)}
+    return conjunto
+
+
+def _gi_base_de(subespacio):
+    base = []
+    actual = {0}
+    for v in sorted(subespacio):
+        if v not in actual:
+            base.append(v)
+            actual = _gi_span(base)
+    return base
+
+
+def _gi_base_cociente(suma, interseccion):
+    generadores = list(_gi_base_de(interseccion))
+    actual = _gi_span(generadores)
+    base = []
+    for v in sorted(suma):
+        if v not in actual:
+            base.append(v)
+            generadores.append(v)
+            actual = _gi_span(generadores)
+    return base
+
+
+def _gi_det(A):
+    n = len(A)
+    if n == 0:
+        return 1
+    M = [[Fraction(valor) for valor in fila] for fila in A]
+    det = Fraction(1)
+    for c in range(n):
+        piv = None
+        for i in range(c, n):
+            if M[i][c] != 0:
+                piv = i
+                break
+        if piv is None:
+            return 0
+        if piv != c:
+            M[c], M[piv] = M[piv], M[c]
+            det = -det
+        det *= M[c][c]
+        inv = M[c][c]
+        for i in range(c + 1, n):
+            if M[i][c] != 0:
+                f = M[i][c] / inv
+                M[i] = [a - f * b for a, b in zip(M[i], M[c])]
+    if det.denominator != 1:
+        raise ArithmeticError("determinante no entero")
+    return int(det)
+
+
+def _gi_red():
+    if "red" in _GI_MEMO:
+        return _GI_MEMO["red"]
+    vertices = _ri_grupo()["vertices"]
+    unidades = sorted({_ie_dobles(v) for v in vertices})
+    dobladas = sorted({_ie_dobles(tuple(valor * _RI_PHI for valor in v))
+                       for v in vertices})
+    raices = sorted(set(unidades) | set(dobladas))
+    _GI_MEMO["red"] = {"raices": raices,
+                       "clasificador": _ie_clasificador(raices)}
+    return _GI_MEMO["red"]
+
+
+def _gi_subespacios():
+    if "subespacios" in _GI_MEMO:
+        return _GI_MEMO["subespacios"]
+    red = _gi_red()
+    clase = red["clasificador"]["clase"]
+    cero = red["clasificador"]["cero"]
+    l = frozenset(m for m in range(2 ** _GI_DIM)
+                  if clase(_gi_vector(m)) == cero)
+    sigma_l = frozenset(m for m in range(2 ** _GI_DIM)
+                        if clase(_gi_sigma(_gi_vector(m))) == cero)
+    interseccion = frozenset(l & sigma_l)
+    suma = frozenset(_gi_span(sorted(l) + sorted(sigma_l)))
+    datos = {
+        "l": l,
+        "sigma_l": sigma_l,
+        "interseccion": interseccion,
+        "suma": suma,
+        "base_cociente": _gi_base_cociente(suma, interseccion),
+        "ortogonal": all(_gi_prod2(a, b) == 0
+                         for a in interseccion for b in suma),
+    }
+    _GI_MEMO["subespacios"] = datos
+    return datos
+
+
+def _gi_theta(subespacio, cota=_GI_COTA):
+    aceptadas = frozenset(subespacio)
+    estados = {(0, 0): 1}
+    for k in range(_GI_DIM):
+        nuevo = {}
+        for (suma, mascara), cuantos in estados.items():
+            tope = 0
+            while (tope + 1) * (tope + 1) <= cota - suma:
+                tope += 1
+            for x in range(-tope, tope + 1):
+                clave = (suma + x * x, mascara | ((x & 1) << k))
+                nuevo[clave] = nuevo.get(clave, 0) + cuantos
+        estados = nuevo
+    serie = []
+    for n in range(cota + 1):
+        serie.append(sum(cuantos for (nivel, mascara), cuantos
+                         in estados.items()
+                         if nivel == n and mascara in aceptadas))
+    return serie
+
+
+def _gi_gram_sigma(raices):
+    imagenes = [_gi_sigma(r) for r in raices]
+    pivotes = _gi_rango2([list(v) for v in imagenes], _GI_DIM)
+    seleccion = []
+    for vector in imagenes:
+        if len(_gi_rango2([list(v) for v in seleccion] + [list(vector)],
+                          _GI_DIM)) > len(seleccion):
+            seleccion.append(list(vector))
+        if len(seleccion) == len(pivotes):
+            break
+    base = [tuple(v) for v in seleccion]
+    for c in range(_GI_DIM):
+        if c not in pivotes:
+            base.append(tuple(2 if k == c else 0 for k in range(_GI_DIM)))
+    gram = [[sum(a * b for a, b in zip(x, y)) for y in base] for x in base]
+    mitad = [[valor // 2 for valor in fila] for fila in gram]
+    menores = all(_gi_det([fila[:k] for fila in mitad[:k]]) > 0
+                  for k in range(1, _GI_DIM + 1))
+    return {
+        "gram": gram,
+        "det_gram": _gi_det(gram),
+        "par": all(valor % 2 == 0 for fila in gram for valor in fila),
+        "det_forma": _gi_det(mitad),
+        "definida_positiva": bool(menores),
+    }
+
+
+def _gi_datos():
+    """Recomputa ``H_UNI_149``-``H_UNI_151`` sin importar el paquete."""
+    if "datos" in _GI_MEMO:
+        return _GI_MEMO["datos"]
+    red = _gi_red()
+    raices = red["raices"]
+    clase = red["clasificador"]["clase"]
+    cero = red["clasificador"]["cero"]
+    clasif_sigma = _ie_clasificador([_gi_sigma(r) for r in raices])
+    subespacios = _gi_subespacios()
+    l = subespacios["l"]
+    sigma_l = subespacios["sigma_l"]
+    interseccion = subespacios["interseccion"]
+    suma = subespacios["suma"]
+
+    matriz = _gi_sigma_matriz()
+    determinante = _gi_det(matriz)
+    involucion = all(_gi_sigma(_gi_sigma(tuple(e))) == tuple(e)
+                     for e in _gi_base_estandar())
+    preserva_dos = all(all(c % 2 == 0 for c in
+                           _gi_sigma(tuple(2 * x for x in e)))
+                       for e in _gi_base_estandar())
+
+    normas = {}
+    for r in raices:
+        n = sum(x * x for x in _gi_sigma(r))
+        normas[n] = normas.get(n, 0) + 1
+    gram_sigma = _gi_gram_sigma(raices)
+
+    bola4 = _ie_bola(4)
+    norma_minima = None
+    for vector in sorted(bola4, key=lambda v: sum(x * x for x in v)):
+        norma = sum(x * x for x in vector)
+        if norma == 0:
+            continue
+        if clase(_gi_sigma(vector)) == cero:
+            norma_minima = norma
+            break
+    raices_sigma = sum(1 for vector in bola4
+                       if sum(x * x for x in vector) == 4
+                       and clase(_gi_sigma(vector)) == cero)
+
+    dim_l = len(_gi_base_de(l))
+    dim_sigma_l = len(_gi_base_de(sigma_l))
+    dim_interseccion = len(_gi_base_de(interseccion))
+    dim_suma = len(_gi_base_de(suma))
+    indice_l = 2 ** (_GI_DIM - dim_l)
+    indice_sigma_l = clasif_sigma["indice"]
+    indice_suma = 2 ** (_GI_DIM - dim_suma)
+    indice_interseccion = 2 ** (_GI_DIM - dim_interseccion)
+    base_cociente = subespacios["base_cociente"]
+    forma = [[_gi_prod2(a, b) for b in base_cociente]
+             for a in base_cociente]
+    rango_forma = len(_gi_rango2(forma, len(forma)))
+
+    todas_clases = sorted(set(red["clasificador"]["por_paridad"].values()))
+    activo = [c for c in todas_clases if sum(c) % 2 == 0]
+    cosets = sorted({clase(_gi_vector(m)) for m in suma})
+
+    theta_l = _gi_theta(l)
+    theta_interseccion = _gi_theta(interseccion)
+    theta_suma = _gi_theta(suma)
+
+    def primera_norma(serie):
+        for n in range(1, len(serie)):
+            if serie[n]:
+                return n
+        return None
+
+    inv_l = list(clasif_sigma["invariantes"])
+    subespacios_datos = {
+        "l": len(l),
+        "sigma_l": len(sigma_l),
+        "interseccion": len(interseccion),
+        "suma": len(suma),
+    }
+    forma_datos = [list(fila) for fila in forma]
+    cosets_datos = [list(c) for c in cosets]
+
+    bloque = {
+        "involucion": {
+            "matriz": [list(fila) for fila in matriz],
+            "determinante": determinante,
+            "involucion": bool(involucion),
+            "preserva_2z8": bool(preserva_dos),
+            "invariantes_sigma_l": inv_l,
+            "indice_sigma_l": indice_sigma_l,
+            "gram_sigma_l": [list(fila) for fila in gram_sigma["gram"]],
+            "det_gram_sigma_l": gram_sigma["det_gram"],
+            "det_forma_sigma_l": gram_sigma["det_forma"],
+            "par_sigma_l": gram_sigma["par"],
+            "definida_positiva": gram_sigma["definida_positiva"],
+            "normas_imagen_raices": {str(k): v for k, v in
+                                     sorted(normas.items())},
+            "norma_minima_sigma_l": norma_minima,
+            "raices_sigma_l": raices_sigma,
+        },
+        "torre": {
+            "dim_l": dim_l,
+            "dim_sigma_l": dim_sigma_l,
+            "dim_interseccion": dim_interseccion,
+            "dim_suma": dim_suma,
+            "indice_l": indice_l,
+            "indice_suma": indice_suma,
+            "indice_interseccion": indice_interseccion,
+            "indice_l_interseccion": indice_interseccion // indice_l,
+            "orden_pegado": indice_interseccion // indice_suma,
+            "estructura_pegado": "(Z/2)^%d" % (dim_suma - dim_interseccion),
+            "interseccion_ortogonal_suma": subespacios["ortogonal"],
+            "forma_bilineal": forma_datos,
+            "forma_rango": rango_forma,
+            "forma_no_degenerada": bool(rango_forma == len(forma)
+                                        and len(forma) == dim_suma
+                                        - dim_interseccion),
+            "subespacios": subespacios_datos,
+        },
+        "clases_norma": {
+            "cota": _GI_COTA,
+            "nivel_20": _GI_COTA,
+            "cosets_pegado": cosets_datos,
+            "cosets_en_activo": len(set(cosets) & set(activo)),
+            "subgrupo_activo_orden": len(activo),
+            "cosets_subconjunto_activo": set(cosets) <= set(activo),
+            "theta_l": theta_l,
+            "theta_interseccion": theta_interseccion,
+            "theta_suma": theta_suma,
+            "norma_minima_interseccion": primera_norma(theta_interseccion),
+            "norma_minima_suma": primera_norma(theta_suma),
+            "puntos_l": sum(theta_l),
+            "puntos_interseccion": sum(theta_interseccion),
+            "puntos_suma": sum(theta_suma),
+        },
+        "leyes": {
+            "H_UNI_149": {
+                "nombre": "H_UNI_149",
+                "identificacion": "sigma(L) = E8",
+                "detalle": {
+                    "matriz": [list(fila) for fila in matriz],
+                    "determinante": determinante,
+                    "involucion": bool(involucion),
+                    "preserva_2z8": bool(preserva_dos),
+                    "invariantes_sigma_l": list(inv_l),
+                    "indice_sigma_l": indice_sigma_l,
+                    "det_gram_sigma_l": gram_sigma["det_gram"],
+                    "det_forma_sigma_l": gram_sigma["det_forma"],
+                    "par_sigma_l": gram_sigma["par"],
+                    "definida_positiva": gram_sigma["definida_positiva"],
+                    "normas_imagen_raices": {str(k): v for k, v in
+                                             sorted(normas.items())},
+                    "norma_minima_sigma_l": norma_minima,
+                    "raices_sigma_l": raices_sigma,
+                },
+                "se_cumple": bool(
+                    determinante in (1, -1) and involucion and preserva_dos
+                    and inv_l == [1, 1, 1, 1, 2, 2, 2, 2]
+                    and indice_sigma_l == 16
+                    and gram_sigma["det_gram"] == 256
+                    and gram_sigma["det_forma"] == 1
+                    and gram_sigma["par"] is True
+                    and gram_sigma["definida_positiva"] is True
+                    and norma_minima == 4 and raices_sigma == 240),
+            },
+            "H_UNI_150": {
+                "nombre": "H_UNI_150",
+                "identificacion":
+                    "(L + sigma(L)) / (L ^ sigma(L)) = (Z/2)^4",
+                "detalle": {
+                    "dim_l": dim_l,
+                    "dim_sigma_l": dim_sigma_l,
+                    "dim_interseccion": dim_interseccion,
+                    "dim_suma": dim_suma,
+                    "indice_l": indice_l,
+                    "indice_suma": indice_suma,
+                    "indice_interseccion": indice_interseccion,
+                    "indice_l_interseccion":
+                        indice_interseccion // indice_l,
+                    "orden_pegado": indice_interseccion // indice_suma,
+                    "estructura_pegado": "(Z/2)^%d"
+                        % (dim_suma - dim_interseccion),
+                    "interseccion_ortogonal_suma": subespacios["ortogonal"],
+                    "forma_bilineal": forma_datos,
+                    "forma_rango": rango_forma,
+                    "forma_no_degenerada": bool(
+                        rango_forma == len(forma) and len(forma)
+                        == dim_suma - dim_interseccion),
+                    "subespacios": subespacios_datos,
+                },
+                "se_cumple": bool(
+                    dim_l == 4 and dim_sigma_l == 4
+                    and dim_interseccion == 2 and dim_suma == 6
+                    and indice_l == 16 and indice_suma == 4
+                    and indice_interseccion == 64
+                    and indice_interseccion // indice_l == 4
+                    and indice_interseccion // indice_suma == 16
+                    and subespacios["ortogonal"] is True
+                    and rango_forma == 4),
+            },
+            "H_UNI_151": {
+                "nombre": "H_UNI_151",
+                "identificacion":
+                    "cosets de (L + sigma(L)) / L dentro de Z^8 / L",
+                "detalle": {
+                    "cota": _GI_COTA,
+                    "niveles": list(range(_GI_COTA + 1)),
+                    "cosets_pegado": cosets_datos,
+                    "cosets_en_activo": len(set(cosets) & set(activo)),
+                    "subgrupo_activo_orden": len(activo),
+                    "cosets_subconjunto_activo": set(cosets) <= set(activo),
+                    "theta_l": theta_l,
+                    "theta_interseccion": theta_interseccion,
+                    "theta_suma": theta_suma,
+                    "norma_minima_interseccion":
+                        primera_norma(theta_interseccion),
+                    "norma_minima_suma": primera_norma(theta_suma),
+                    "puntos_l": sum(theta_l),
+                    "puntos_interseccion": sum(theta_interseccion),
+                    "puntos_suma": sum(theta_suma),
+                },
+                "se_cumple": bool(
+                    _GI_COTA == 20 and len(cosets) == 4
+                    and set(cosets) <= set(activo)
+                    and len(set(cosets) & set(activo)) == 4
+                    and len(activo) == 8
+                    and primera_norma(theta_interseccion) == 4
+                    and primera_norma(theta_suma) == 2),
+            },
+        },
+        "limites": {
+            "dimension": _GI_DIM,
+            "cota": _GI_COTA,
+            "indice_l": indice_l,
+            "indice_interseccion": indice_interseccion,
+            "indice_suma": indice_suma,
+            "orden_pegado": indice_interseccion // indice_suma,
+            "raices_sigma_l": raices_sigma,
+            "leyes": 3,
+        },
+    }
+    bloque["todas"] = bool(all(ley["se_cumple"]
+                               for ley in bloque["leyes"].values()))
+    _GI_MEMO["datos"] = bloque
+    return bloque
+
+
 def _indice_comprobaciones(recibo, indice):
     """Comprueba el indice progresivo ``ESTADO_PROGRESIVO_PUENTE.json``."""
     comprobaciones = []
@@ -10364,8 +10812,8 @@ def _indice_comprobaciones(recibo, indice):
     def check(nombre, ok, detalle=None):
         comprobaciones.append((nombre, bool(ok), detalle))
 
-    versiones = ["v0.%d.0" % i for i in range(1, 33)]
-    leyes = ["H_UNI_%d" % i for i in range(1, 149)]
+    versiones = ["v0.%d.0" % i for i in range(1, 34)]
+    leyes = ["H_UNI_%d" % i for i in range(1, 152)]
     check("indice_esquema",
           indice.get("esquema") == "ESTADO_PROGRESIVO_PUENTE")
     check("indice_version", indice.get("version") == VERSION)
@@ -10373,11 +10821,11 @@ def _indice_comprobaciones(recibo, indice):
     check("indice_leyes", indice.get("leyes") == leyes)
     conteos = indice.get("conteos", {})
     check("indice_conteos",
-          conteos.get("versiones") == 32
-          and conteos.get("leyes") == 148
+          conteos.get("versiones") == 33
+          and conteos.get("leyes") == 151
           and conteos.get("fundacionales") == 4
-          and conteos.get("teoremas") == 144
-          and conteos.get("leyes_verificadas") == 148
+          and conteos.get("teoremas") == 147
+          and conteos.get("leyes_verificadas") == 151
           and conteos.get("sin_duplicados") is True
           and conteos.get("sin_huecos") is True)
     bloques = indice.get("bloques", {})
@@ -10387,7 +10835,7 @@ def _indice_comprobaciones(recibo, indice):
     planas = [ley for version in versiones
               for ley in por_version.get(version, [])]
     check("indice_reparto_completo",
-          len(planas) == 148 and len(set(planas)) == 148
+          len(planas) == 151 and len(set(planas)) == 151
           and set(planas) == set(leyes))
     coincide = True
     for version, claves in bloques.items():
@@ -10490,7 +10938,17 @@ def _indice_comprobaciones(recibo, indice):
         "theta_e8_nivel_20": 30240,
         "b_nivel_20": 16128,
         "r8_nivel_20": 143136,
-        "bloque_ultimo": "clases_por_norma"})
+        "galois_indice_sigma_l": 16,
+        "galois_det_gram_sigma_l": 256,
+        "galois_raices_sigma_l": 240,
+        "galois_dim_interseccion": 2,
+        "galois_dim_suma": 6,
+        "galois_indice_interseccion": 64,
+        "galois_indice_suma": 4,
+        "galois_orden_pegado": 16,
+        "galois_cota": 20,
+        "galois_theta_interseccion_nivel_4": 48,
+        "bloque_ultimo": "galois_icosiano"})
     check("indice_sin_float", not _tiene_float(indice))
     check("indice_sin_rutas", not _tiene_ruta(indice))
     return comprobaciones
@@ -13583,6 +14041,51 @@ def verificar(recibo, indice=None):
         "puntos_cota": 353210705, "nivel_20_por_clase": 16128,
         "nivel_20_total": 143136, "leyes": 1})
     check("cn_todas", cn.get("todas") is True)
+
+    gi = recibo.get("galois_icosiano", {})
+    check("gi_presente", isinstance(gi, dict) and bool(gi))
+    check("gi_claves",
+          set(gi) == {"involucion", "torre", "clases_norma", "leyes",
+                      "todas", "limites"},
+          sorted(gi))
+    gi_auto = _gac_jsonable(_gi_datos())
+    for clave in ("involucion", "torre", "clases_norma", "limites"):
+        check("gi_%s" % clave,
+              _gac_jsonable(_datos_ley(gi.get(clave, {})))
+              == gi_auto[clave])
+    gi_leyes = gi.get("leyes", {})
+    gi_nombres = ("H_UNI_149", "H_UNI_150", "H_UNI_151")
+    check("gi_leyes_claves", set(gi_leyes) == set(gi_nombres),
+          sorted(gi_leyes))
+    for nombre in gi_nombres:
+        ley = gi_leyes.get(nombre, {})
+        check("%s: gi_se_cumple" % nombre,
+              ley.get("se_cumple") is True and ley.get("nombre") == nombre
+              and ley.get("sin_float") is True
+              and ley.get("sin_rutas_absolutas") is True)
+        check("%s: gi_datos" % nombre,
+              _gac_jsonable(_datos_ley(ley))
+              == _gac_jsonable(_datos_ley(gi_auto["leyes"][nombre])))
+    check("gi_149_testigo",
+          gi_auto["leyes"]["H_UNI_149"]["detalle"]["raices_sigma_l"] == 240
+          and gi_auto["leyes"]["H_UNI_149"]["detalle"]["det_gram_sigma_l"]
+          == 256
+          and gi_auto["leyes"]["H_UNI_149"]["detalle"]["det_forma_sigma_l"]
+          == 1)
+    check("gi_150_testigo",
+          gi_auto["leyes"]["H_UNI_150"]["detalle"]["orden_pegado"] == 16
+          and gi_auto["leyes"]["H_UNI_150"]["detalle"]["indice_interseccion"]
+          == 64)
+    check("gi_151_testigo",
+          gi_auto["leyes"]["H_UNI_151"]["detalle"]["theta_interseccion"][4]
+          == 48
+          and gi_auto["leyes"]["H_UNI_151"]["detalle"]["theta_l"][20]
+          == 30240)
+    check("gi_limites_testigo", gi.get("limites") == {
+        "dimension": 8, "cota": 20, "indice_l": 16,
+        "indice_interseccion": 64, "indice_suma": 4,
+        "orden_pegado": 16, "raices_sigma_l": 240, "leyes": 3})
+    check("gi_todas", gi.get("todas") is True)
 
     consistencia = recibo.get("consistencia", {})
     afirmaciones = consistencia.get("afirmaciones", [])

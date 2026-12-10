@@ -1,8 +1,8 @@
-"""Indice progresivo del corpus (``v0.32.0``, ``H_UNI_148``).
+"""Indice progresivo del corpus (``v0.33.0``, ``H_UNI_149``-``H_UNI_151``).
 
 El indice ``ESTADO_PROGRESIVO_PUENTE.json`` publica, de forma determinista,
-la lista de versiones ``v0.1.0``-``v0.32.0``, la lista completa de leyes
-``H_UNI_1``-``H_UNI_148``, el reparto de leyes por version y los conteos e
+la lista de versiones ``v0.1.0``-``v0.33.0``, la lista completa de leyes
+``H_UNI_1``-``H_UNI_151``, el reparto de leyes por version y los conteos e
 invariantes clave del corpus.  Se construye desde el recibo (solo nombres y
 estructura, nunca valores de sello) y no contiene ``float``, red, reloj ni
 rutas absolutas.
@@ -11,8 +11,8 @@ rutas absolutas.
 from . import __version__
 
 ESQUEMA = "ESTADO_PROGRESIVO_PUENTE"
-VERSIONES = tuple("v0.%d.0" % i for i in range(1, 33))
-LEYES = tuple("H_UNI_%d" % i for i in range(1, 149))
+VERSIONES = tuple("v0.%d.0" % i for i in range(1, 34))
+LEYES = tuple("H_UNI_%d" % i for i in range(1, 152))
 FUNDACIONALES = tuple("H_UNI_%d" % i for i in range(1, 5))
 
 #: Reparto aditivo: version -> claves de primer nivel del recibo.
@@ -50,6 +50,7 @@ BLOQUES = {
     "v0.30.0": ("representacion_icosiana",),
     "v0.31.0": ("icosianos_e8",),
     "v0.32.0": ("clases_por_norma",),
+    "v0.33.0": ("galois_icosiano",),
 }
 
 #: Invariantes exactos del bloque ``v0.28.0`` (constantes del corpus).
@@ -140,7 +141,17 @@ INVARIANTES = {
     "theta_e8_nivel_20": 30240,
     "b_nivel_20": 16128,
     "r8_nivel_20": 143136,
-    "bloque_ultimo": "clases_por_norma",
+    "galois_indice_sigma_l": 16,
+    "galois_det_gram_sigma_l": 256,
+    "galois_raices_sigma_l": 240,
+    "galois_dim_interseccion": 2,
+    "galois_dim_suma": 6,
+    "galois_indice_interseccion": 64,
+    "galois_indice_suma": 4,
+    "galois_orden_pegado": 16,
+    "galois_cota": 20,
+    "galois_theta_interseccion_nivel_4": 48,
+    "bloque_ultimo": "galois_icosiano",
 }
 
 
