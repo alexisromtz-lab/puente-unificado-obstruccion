@@ -109,8 +109,9 @@ def _mutar(recibo):
     de ``v0.26.0``, el bloque ``gale_afin_circuitos`` de ``v0.27.0``, el
     bloque ``sesenta_celdas_y_cables`` de ``v0.28.0``, el bloque
     ``puente_matroidal`` de ``v0.29.0``, el bloque
-    ``representacion_icosiana`` de ``v0.30.0`` y el bloque
-    ``icosianos_e8`` de ``v0.31.0``.
+    ``representacion_icosiana`` de ``v0.30.0``, el bloque
+    ``icosianos_e8`` de ``v0.31.0`` y el bloque ``clases_por_norma`` de
+    ``v0.32.0``.
     El sello
     re-hecho es correcto, asi que la unica defensa posible es recalcular
     las matematicas.
@@ -422,10 +423,10 @@ def _mutar(recibo):
 def main(argv=None):
     parser = argparse.ArgumentParser(
         prog="puente.py",
-        description="Puente unificado de obstrucciones de frontera (v0.31.0).",
+        description="Puente unificado de obstrucciones de frontera (v0.32.0).",
     )
     parser.add_argument("--self-test", action="store_true",
-                        help="prueba las seis lentes, la torre, la persistencia, la dualidad, los joins, la homologia entera, Stanley-Reisner/Morse, Hochster/Morse/copa, Auslander-Terai/colapso/UCT, BEH/Gorenstein/Hodge, Kirchhoff/Froberg/Macaulay, Hodge/Forman/Reisner, Betti/calor/Ollivier/rigidez, el nucleo fraccionario, independencia/nervio/evasividad, ortogonal/dual/curvatura Moore-Penrose/polinomio-K/Morse-Betti/Dehn-Sommerville, rigidez/Laman/geometria platonica y Laplaciano de rigidez/Cauchy-Dehn/dualidad polar y Maxwell-Calladine/autotensiones/prestress, rigidez 4D/simetria/no-PSD atlas estructural del prestress, estratos afin/escalar/gauge, dualidad de Gale-Veronese, capa afin/Gale/circuitos cierre de las 600-celdas, cota universal y cables, puente matroidal/doble banana, representacion icosiana/raices de E8 y serie theta icosiana/W(H4)")
+                        help="prueba las seis lentes, la torre, la persistencia, la dualidad, los joins, la homologia entera, Stanley-Reisner/Morse, Hochster/Morse/copa, Auslander-Terai/colapso/UCT, BEH/Gorenstein/Hodge, Kirchhoff/Froberg/Macaulay, Hodge/Forman/Reisner, Betti/calor/Ollivier/rigidez, el nucleo fraccionario, independencia/nervio/evasividad, ortogonal/dual/curvatura Moore-Penrose/polinomio-K/Morse-Betti/Dehn-Sommerville, rigidez/Laman/geometria platonica y Laplaciano de rigidez/Cauchy-Dehn/dualidad polar y Maxwell-Calladine/autotensiones/prestress, rigidez 4D/simetria/no-PSD atlas estructural del prestress, estratos afin/escalar/gauge, dualidad de Gale-Veronese, capa afin/Gale/circuitos cierre de las 600-celdas, cota universal y cables, puente matroidal/doble banana, representacion icosiana/raices de E8, serie theta icosiana/W(H4) y clases por norma/acoplamiento con la paridad")
     parser.add_argument("--generar", nargs="?", const=NOMBRE_POR_DEFECTO,
                         default=None, metavar="RUTA",
                         help="genera el recibo sellado (por defecto %s)"

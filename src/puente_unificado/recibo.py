@@ -220,6 +220,14 @@ complejo regular de ``f``-vector ``(120, 720, 1200, 600)`` y Euler ``0``; y
 el grupo de simetria de ``H4`` actua sobre las unidades con imagen ``7200`` y
 nucleo ``2``, de orden ``14400 = 2*12*20*30`` por los exponentes
 ``1, 11, 19, 29`` ``H_UNI_145``-``H_UNI_147``.
+El bloque ``clases_por_norma`` (v0.32.0) cierra la pregunta que ``v0.31.0``
+dejo abierta: como ``2 Z^8 <= L`` la clase solo depende de la paridad, el mapa
+es ``F_2``-lineal y la suma de los cuatro digitos de la clase es la suma de
+coordenadas modulo ``2``; luego el peso de la clase lee la paridad de la norma.
+El reparto es exacto para ``1 <= n <= 96`` (``4k`` da las ocho clases pares,
+``4k+2`` las siete no nulas y ``n`` impar el coset impar), con
+``r_8(4k) = theta_E8(4k) + 7 b_k`` y el nivel ``20`` en
+``30240 + 7 * 16128 = 143136 = r_8(20)`` ``H_UNI_148``.
 """
 
 from . import __version__
@@ -232,6 +240,7 @@ from . import (
     beh_hodge,
     betti_calor_ollivier_rigidez,
     cohomologia_entera,
+    clases_por_norma,
     complejo_consistencia,
     estratos_gauge_afin,
     gale_afin_circuitos,
@@ -594,6 +603,8 @@ def _cuerpo_recibo():
             representacion_icosiana.construir_representacion_icosiana(),
         "icosianos_e8":
             icosianos_e8.construir_icosianos_e8(),
+        "clases_por_norma":
+            clases_por_norma.construir_clases_por_norma(),
     }
     cuerpo["consistencia"] = _consistencia(instancias)
     return sellar(cuerpo)

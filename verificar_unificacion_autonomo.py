@@ -180,7 +180,7 @@ import sys
 from fractions import Fraction
 
 ESQUEMA = "RECIBO_UNIFICADO_CORPUS"
-VERSION = "0.31.0"
+VERSION = "0.32.0"
 INSTANCIAS = ["arbol_abierto", "ciclo_3_frustrado", "ciclo_4_consistente"]
 LENTES = [
     "algebra_fp",
@@ -10114,6 +10114,249 @@ def _ie_datos():
     }
 
 
+# ---------------------------------------------------------------------------
+# Clases por norma (v0.32.0): recomputo autonomo de H_UNI_148
+# ---------------------------------------------------------------------------
+
+_CN_MEMO = {}
+_CN_COTA = 96
+_CN_NIVELES = (4, 8, 12, 16, 20)
+_CN_THETA_20 = 30240
+_CN_B_5 = 16128
+_CN_R8_20 = 143136
+
+
+def _cn_sigma3(n):
+    """``sigma_3(n) = sum_{d | n} d^3``."""
+    total = 0
+    for d in range(1, n + 1):
+        if n % d == 0:
+            total += d ** 3
+    return total
+
+
+def _cn_clasificacion():
+    """Clases de ``Z^8 / L``, subgrupo par y funcional de paridad."""
+    if "clasificacion" in _CN_MEMO:
+        return _CN_MEMO["clasificacion"]
+    vertices = _ri_grupo()["vertices"]
+    unidades = sorted({_ie_dobles(v) for v in vertices})
+    dobladas = sorted({_ie_dobles(tuple(valor * _RI_PHI for valor in v))
+                       for v in vertices})
+    raices = sorted(set(unidades) | set(dobladas))
+    clasificador = _ie_clasificador(raices)
+    cero = clasificador["cero"]
+    paridad = clasificador["por_paridad"]
+    clases = sorted(set(paridad.values()))
+    subgrupo = [c for c in clases if sum(c) % 2 == 0]
+    coset = [c for c in clases if sum(c) % 2 == 1]
+    cerrado = all(
+        tuple((a[j] + b[j]) % 2 for j in range(len(a))) in subgrupo
+        for a in subgrupo for b in subgrupo)
+    columnas = [paridad[1 << i] for i in range(_IE_DIM)]
+    lineal = True
+    acopla = True
+    for mascara in range(2 ** _IE_DIM):
+        bits = [(mascara >> k) & 1 for k in range(_IE_DIM)]
+        suma = tuple(
+            sum(columnas[k][j] for k in range(_IE_DIM) if bits[k]) % 2
+            for j in range(len(cero)))
+        if suma != paridad[mascara]:
+            lineal = False
+        if sum(suma) % 2 != sum(bits) % 2:
+            acopla = False
+    datos = {
+        "clases": len(clases),
+        "invariantes": list(clasificador["invariantes"]),
+        "cero": cero,
+        "paridad": paridad,
+        "subgrupo": subgrupo,
+        "coset": coset,
+        "cerrado": bool(cerrado),
+        "lineal": bool(lineal),
+        "acopla": bool(acopla),
+        "probadas": 2 ** _IE_DIM,
+    }
+    _CN_MEMO["clasificacion"] = datos
+    return datos
+
+
+def _cn_conteo():
+    """Cuenta ``u in Z^8`` por ``(norma, clase)`` con cota ``96``."""
+    if "conteo" in _CN_MEMO:
+        return _CN_MEMO["conteo"]
+    paridad = _cn_clasificacion()["paridad"]
+    estados = {(0, 0): 1}
+    for k in range(_IE_DIM):
+        nuevo = {}
+        for (suma, mascara), cuantos in estados.items():
+            tope = 0
+            while (tope + 1) * (tope + 1) <= _CN_COTA - suma:
+                tope += 1
+            for x in range(-tope, tope + 1):
+                clave = (suma + x * x, mascara | ((x & 1) << k))
+                nuevo[clave] = nuevo.get(clave, 0) + cuantos
+        estados = nuevo
+    conteo = {}
+    for (suma, mascara), cuantos in estados.items():
+        clave = (suma, paridad[mascara])
+        conteo[clave] = conteo.get(clave, 0) + cuantos
+    _CN_MEMO["conteo"] = conteo
+    return conteo
+
+
+def _cn_datos():
+    """Recomputa ``H_UNI_148`` sin importar el paquete."""
+    if "datos" in _CN_MEMO:
+        return _CN_MEMO["datos"]
+    clas = _cn_clasificacion()
+    conteo = _cn_conteo()
+    cero = clas["cero"]
+    subgrupo = clas["subgrupo"]
+    coset = clas["coset"]
+    clases = sorted(set(clas["paridad"].values()))
+
+    def esperado(n):
+        if n == 0:
+            return {cero}
+        if n % 4 == 0:
+            return set(subgrupo)
+        if n % 2 == 0:
+            return set(subgrupo) - {cero}
+        return set(coset)
+
+    soporte_ok = True
+    constante_ok = True
+    for n in range(_CN_COTA + 1):
+        activas = {c for c in clases if conteo.get((n, c), 0)}
+        if activas != esperado(n):
+            soporte_ok = False
+            continue
+        if len({conteo[(n, c)] for c in activas if c != cero}) > 1:
+            constante_ok = False
+
+    theta_ok = True
+    identidad_ok = True
+    formula_ok = True
+    for n in range(1, _CN_COTA + 1):
+        total = sum(cuenta for (nivel, _), cuenta in conteo.items()
+                    if nivel == n)
+        if total != _ie_r8(n):
+            formula_ok = False
+        if n % 4 == 0:
+            theta = 240 * _cn_sigma3(n // 4)
+            if conteo.get((n, cero), 0) != theta:
+                theta_ok = False
+            resto = total - theta
+            if resto % 7 or any(conteo.get((n, c), 0) != resto // 7
+                                for c in subgrupo if c != cero):
+                identidad_ok = False
+        elif n % 2 == 0:
+            if total % 7 or any(conteo.get((n, c), 0) != total // 7
+                                for c in subgrupo if c != cero):
+                identidad_ok = False
+        else:
+            if total % 8 or any(conteo.get((n, c), 0) != total // 8
+                                for c in coset):
+                identidad_ok = False
+
+    niveles = {}
+    for n in _CN_NIVELES:
+        activas = [c for c in clases if conteo.get((n, c), 0)]
+        no_cero = [c for c in activas if c != cero]
+        niveles[str(n)] = {
+            "clases": len(activas),
+            "clase_cero": conteo.get((n, cero), 0),
+            "por_clase": (conteo[(n, no_cero[0])] if no_cero else 0),
+            "r8": _ie_r8(n),
+            "theta": (240 * _cn_sigma3(n // 4) if n % 4 == 0 else 0),
+        }
+
+    nivel_20 = {
+        "theta": _CN_THETA_20,
+        "por_clase": _CN_B_5,
+        "total": _CN_R8_20,
+        "clases": len(subgrupo),
+        "coset": sum(conteo.get((20, c), 0) for c in coset),
+        "identidad": 7 * _CN_B_5 + _CN_THETA_20 == _CN_R8_20,
+    }
+
+    ok = bool(
+        clas["clases"] == 16
+        and clas["invariantes"] == [1, 1, 1, 1, 2, 2, 2, 2]
+        and clas["lineal"] is True
+        and clas["acopla"] is True
+        and clas["probadas"] == 256
+        and len(subgrupo) == 8 and len(coset) == 8
+        and clas["cerrado"] is True
+        and soporte_ok and constante_ok
+        and theta_ok and identidad_ok and formula_ok
+        and nivel_20["theta"] == _CN_THETA_20
+        and nivel_20["por_clase"] == _CN_B_5
+        and nivel_20["total"] == _CN_R8_20
+        and nivel_20["coset"] == 0
+        and nivel_20["identidad"] is True)
+
+    acoplamiento = {
+        "clases": clas["clases"],
+        "indice": clas["clases"],
+        "invariantes": list(clas["invariantes"]),
+        "funcional_lineal": clas["lineal"],
+        "acoplamiento": clas["acopla"],
+        "paridades_probadas": clas["probadas"],
+        "subgrupo": [list(c) for c in subgrupo],
+        "coset": [list(c) for c in coset],
+        "subgrupo_orden": len(subgrupo),
+        "subgrupo_indice": clas["clases"] // len(subgrupo),
+        "subgrupo_cerrado": clas["cerrado"],
+    }
+    reparto = {
+        "cota": _CN_COTA,
+        "niveles_verificados": _CN_COTA,
+        "puntos_cota": sum(conteo.values()),
+        "soporte_por_nivel": bool(soporte_ok),
+        "conteo_constante": bool(constante_ok),
+        "theta_clase_cero": bool(theta_ok),
+        "identidades": bool(identidad_ok),
+        "r8_formula": bool(formula_ok),
+        "niveles": niveles,
+        "nivel_20": nivel_20,
+    }
+    bloque = {
+        "acoplamiento": acoplamiento,
+        "reparto": reparto,
+        "leyes": {
+            "H_UNI_148": {
+                "detalle": {
+                    "subgrupo": [list(c) for c in subgrupo],
+                    "subgrupo_orden": len(subgrupo),
+                    "subgrupo_indice": clas["clases"] // len(subgrupo),
+                    "coset": [list(c) for c in coset],
+                    "cota": _CN_COTA,
+                    "niveles_verificados": _CN_COTA,
+                    "puntos_cota": sum(conteo.values()),
+                    "niveles": dict(niveles),
+                    "nivel_20": dict(nivel_20),
+                    "formula": "r8(4k) = 240 sigma3(k) + 7 b_k",
+                },
+                "se_cumple": ok,
+            },
+        },
+        "todas": ok,
+        "limites": {
+            "clases": clas["clases"],
+            "subgrupo_orden": len(subgrupo),
+            "cota": _CN_COTA,
+            "puntos_cota": sum(conteo.values()),
+            "nivel_20_por_clase": _CN_B_5,
+            "nivel_20_total": _CN_R8_20,
+            "leyes": 1,
+        },
+    }
+    _CN_MEMO["datos"] = bloque
+    return bloque
+
+
 def _indice_comprobaciones(recibo, indice):
     """Comprueba el indice progresivo ``ESTADO_PROGRESIVO_PUENTE.json``."""
     comprobaciones = []
@@ -10121,8 +10364,8 @@ def _indice_comprobaciones(recibo, indice):
     def check(nombre, ok, detalle=None):
         comprobaciones.append((nombre, bool(ok), detalle))
 
-    versiones = ["v0.%d.0" % i for i in range(1, 32)]
-    leyes = ["H_UNI_%d" % i for i in range(1, 148)]
+    versiones = ["v0.%d.0" % i for i in range(1, 33)]
+    leyes = ["H_UNI_%d" % i for i in range(1, 149)]
     check("indice_esquema",
           indice.get("esquema") == "ESTADO_PROGRESIVO_PUENTE")
     check("indice_version", indice.get("version") == VERSION)
@@ -10130,11 +10373,11 @@ def _indice_comprobaciones(recibo, indice):
     check("indice_leyes", indice.get("leyes") == leyes)
     conteos = indice.get("conteos", {})
     check("indice_conteos",
-          conteos.get("versiones") == 31
-          and conteos.get("leyes") == 147
+          conteos.get("versiones") == 32
+          and conteos.get("leyes") == 148
           and conteos.get("fundacionales") == 4
-          and conteos.get("teoremas") == 143
-          and conteos.get("leyes_verificadas") == 147
+          and conteos.get("teoremas") == 144
+          and conteos.get("leyes_verificadas") == 148
           and conteos.get("sin_duplicados") is True
           and conteos.get("sin_huecos") is True)
     bloques = indice.get("bloques", {})
@@ -10144,7 +10387,7 @@ def _indice_comprobaciones(recibo, indice):
     planas = [ley for version in versiones
               for ley in por_version.get(version, [])]
     check("indice_reparto_completo",
-          len(planas) == 147 and len(set(planas)) == 147
+          len(planas) == 148 and len(set(planas)) == 148
           and set(planas) == set(leyes))
     coincide = True
     for version, claves in bloques.items():
@@ -10239,7 +10482,15 @@ def _indice_comprobaciones(recibo, indice):
         "nucleo_W_H4": 2,
         "exponentes_H4": [1, 11, 19, 29],
         "puntos_bola_theta": 306049,
-        "bloque_ultimo": "icosianos_e8"})
+        "clases_por_norma": 16,
+        "subgrupo_clases_par": 8,
+        "indice_subgrupo_clases": 2,
+        "cota_clases_por_norma": 96,
+        "puntos_cota_clases_por_norma": 353210705,
+        "theta_e8_nivel_20": 30240,
+        "b_nivel_20": 16128,
+        "r8_nivel_20": 143136,
+        "bloque_ultimo": "clases_por_norma"})
     check("indice_sin_float", not _tiene_float(indice))
     check("indice_sin_rutas", not _tiene_ruta(indice))
     return comprobaciones
@@ -13301,6 +13552,37 @@ def verificar(recibo, indice=None):
         "aristas": 720, "triangulos": 1200, "tetraedros": 600,
         "celdas_por_arista": 5, "orden_W_H4": 14400, "leyes": 3})
     check("ie_todas", ie.get("todas") is True)
+
+    cn = recibo.get("clases_por_norma", {})
+    check("cn_presente", isinstance(cn, dict) and bool(cn))
+    check("cn_claves",
+          set(cn) == {"acoplamiento", "reparto", "leyes", "todas",
+                      "limites"},
+          sorted(cn))
+    cn_auto = _gac_jsonable(_cn_datos())
+    for clave in ("acoplamiento", "reparto", "limites"):
+        check("cn_%s" % clave,
+              _gac_jsonable(_datos_ley(cn.get(clave, {}))) == cn_auto[clave])
+    cn_leyes = cn.get("leyes", {})
+    check("cn_leyes_claves", set(cn_leyes) == {"H_UNI_148"}, sorted(cn_leyes))
+    ley_cn = cn_leyes.get("H_UNI_148", {})
+    check("H_UNI_148: cn_se_cumple",
+          ley_cn.get("se_cumple") is True
+          and ley_cn.get("nombre") == "H_UNI_148"
+          and ley_cn.get("sin_float") is True
+          and ley_cn.get("sin_rutas_absolutas") is True)
+    check("cn_ley_H_UNI_148_datos",
+          _gac_jsonable(_datos_ley(ley_cn))
+          == _gac_jsonable(_datos_ley(cn_auto["leyes"]["H_UNI_148"])))
+    check("cn_148_testigo",
+          cn_auto["leyes"]["H_UNI_148"]["detalle"]["subgrupo_orden"] == 8
+          and cn_auto["leyes"]["H_UNI_148"]["detalle"]["nivel_20"]["total"]
+          == 143136)
+    check("cn_limites_testigo", cn.get("limites") == {
+        "clases": 16, "subgrupo_orden": 8, "cota": 96,
+        "puntos_cota": 353210705, "nivel_20_por_clase": 16128,
+        "nivel_20_total": 143136, "leyes": 1})
+    check("cn_todas", cn.get("todas") is True)
 
     consistencia = recibo.get("consistencia", {})
     afirmaciones = consistencia.get("afirmaciones", [])

@@ -4158,6 +4158,91 @@ def _estructura_ie(bloque):
     return comprobaciones
 
 
+def _estructura_cn(bloque):
+    """Comprueba ``clases_por_norma`` (v0.32.0).
+
+    Recalcula desde cero ``H_UNI_148`` -- el acoplamiento ``F_2``-lineal
+    entre la clase en ``Z^8/L`` y la paridad de la norma, y el reparto exacto
+    de ``r_8`` por clases hasta ``n = 96`` -- y compara el bloque completo con
+    el recibo.
+    """
+    if not isinstance(bloque, dict):
+        return [_comprobacion("cn_presente", False, None)]
+    comprobaciones = [_comprobacion("cn_presente", True)]
+    comprobaciones.append(_comprobacion(
+        "cn_claves",
+        set(bloque) == {"acoplamiento", "reparto", "leyes", "todas",
+                        "limites"},
+        sorted(bloque)))
+
+    from . import clases_por_norma as cn
+    from .exacto import a_jsonable
+
+    bloque = a_jsonable(bloque)
+    try:
+        actual = a_jsonable(cn.construir_clases_por_norma())
+    except (KeyError, TypeError, ValueError, IndexError,
+            ZeroDivisionError, ArithmeticError):
+        actual = None
+    if actual is None:
+        return comprobaciones + [_comprobacion("cn_recomputo", False, None)]
+
+    acoplamiento = actual["acoplamiento"]
+    comprobaciones.append(_comprobacion(
+        "cn_acoplamiento",
+        bloque.get("acoplamiento") == acoplamiento
+        and acoplamiento["clases"] == 16
+        and acoplamiento["indice"] == 16
+        and acoplamiento["invariantes"] == [1, 1, 1, 1, 2, 2, 2, 2]
+        and acoplamiento["funcional_lineal"] is True
+        and acoplamiento["acoplamiento"] is True
+        and acoplamiento["paridades_probadas"] == 256
+        and acoplamiento["subgrupo_orden"] == 8
+        and acoplamiento["subgrupo_indice"] == 2
+        and acoplamiento["subgrupo_cerrado"] is True
+        and len(acoplamiento["subgrupo"]) == 8
+        and len(acoplamiento["coset"]) == 8))
+
+    reparto = actual["reparto"]
+    comprobaciones.append(_comprobacion(
+        "cn_reparto",
+        bloque.get("reparto") == reparto
+        and reparto["cota"] == 96
+        and reparto["niveles_verificados"] == 96
+        and reparto["soporte_por_nivel"] is True
+        and reparto["conteo_constante"] is True
+        and reparto["theta_clase_cero"] is True
+        and reparto["identidades"] is True
+        and reparto["r8_formula"] is True
+        and reparto["niveles"]["20"] == {
+            "clases": 8, "clase_cero": 30240, "por_clase": 16128,
+            "r8": 143136, "theta": 30240}
+        and reparto["nivel_20"]["theta"] == 30240
+        and reparto["nivel_20"]["por_clase"] == 16128
+        and reparto["nivel_20"]["total"] == 143136
+        and reparto["nivel_20"]["coset"] == 0))
+
+    nombre = "H_UNI_148"
+    ley = actual["leyes"][nombre]
+    comprobaciones.append(_comprobacion(
+        nombre,
+        bloque.get("leyes", {}).get(nombre) == ley
+        and ley["se_cumple"] is True
+        and ley["sin_float"] is True
+        and ley["sin_rutas_absolutas"] is True))
+    comprobaciones.append(_comprobacion(
+        "cn_limites",
+        bloque.get("limites") == actual["limites"]
+        and actual["limites"] == {
+            "clases": 16, "subgrupo_orden": 8, "cota": 96,
+            "puntos_cota": 353210705, "nivel_20_por_clase": 16128,
+            "nivel_20_total": 143136, "leyes": 1}))
+    comprobaciones.append(_comprobacion(
+        "cn_todas",
+        actual["todas"] is True and bloque.get("todas") is True))
+    return comprobaciones
+
+
 def _estructura_gv(bloque):
     """Comprueba ``gale_veronese`` (v0.26.0).
 
@@ -4534,6 +4619,8 @@ def verificar_estructura(recibo):
         recibo.get("representacion_icosiana")))
     comprobaciones.extend(_estructura_ie(
         recibo.get("icosianos_e8")))
+    comprobaciones.extend(_estructura_cn(
+        recibo.get("clases_por_norma")))
 
     return {
         "ok": all(c["se_cumple"] for c in comprobaciones),
@@ -6458,7 +6545,58 @@ def self_test():
               "puntos_bola": 306049, "leyes": 3})
     check("ie_todas", bloque_ie["todas"])
 
-    # --- Indice progresivo (v0.31.0, H_UNI_147) ------------------------
+    # --- Clases por norma (v0.32.0) ------------------------------------
+    from . import clases_por_norma as cn
+
+    bloque_cn = cn.construir_clases_por_norma()
+    check("cn_claves",
+          set(bloque_cn) == {"acoplamiento", "reparto", "leyes", "todas",
+                             "limites"})
+    acopla_cn = bloque_cn["acoplamiento"]
+    check("cn_acoplamiento",
+          acopla_cn["clases"] == 16
+          and acopla_cn["indice"] == 16
+          and acopla_cn["invariantes"] == [1, 1, 1, 1, 2, 2, 2, 2]
+          and acopla_cn["funcional_lineal"] is True
+          and acopla_cn["acoplamiento"] is True
+          and acopla_cn["paridades_probadas"] == 256
+          and acopla_cn["subgrupo_orden"] == 8
+          and acopla_cn["subgrupo_indice"] == 2
+          and acopla_cn["subgrupo_cerrado"] is True
+          and len(acopla_cn["subgrupo"]) == 8
+          and len(acopla_cn["coset"]) == 8)
+    reparto_cn = bloque_cn["reparto"]
+    check("cn_reparto",
+          reparto_cn["cota"] == 96
+          and reparto_cn["niveles_verificados"] == 96
+          and reparto_cn["soporte_por_nivel"] is True
+          and reparto_cn["conteo_constante"] is True
+          and reparto_cn["theta_clase_cero"] is True
+          and reparto_cn["identidades"] is True
+          and reparto_cn["r8_formula"] is True
+          and reparto_cn["puntos_cota"] == 353210705)
+    check("cn_niveles",
+          reparto_cn["niveles"]["4"] == {
+              "clases": 8, "clase_cero": 240, "por_clase": 128,
+              "r8": 1136, "theta": 240}
+          and reparto_cn["niveles"]["20"] == {
+              "clases": 8, "clase_cero": 30240, "por_clase": 16128,
+              "r8": 143136, "theta": 30240})
+    check("cn_nivel_20",
+          reparto_cn["nivel_20"] == {
+              "theta": 30240, "por_clase": 16128, "total": 143136,
+              "clases": 8, "coset": 0, "identidad": True})
+    ley_cn = bloque_cn["leyes"]["H_UNI_148"]
+    check("H_UNI_148", ley_cn["se_cumple"] and ley_cn["sin_float"]
+          and ley_cn["sin_rutas_absolutas"])
+    check("cn_limites",
+          bloque_cn["limites"] == {
+              "clases": 16, "subgrupo_orden": 8, "cota": 96,
+              "puntos_cota": 353210705, "nivel_20_por_clase": 16128,
+              "nivel_20_total": 143136, "leyes": 1})
+    check("cn_todas", bloque_cn["todas"])
+
+    # --- Indice progresivo (v0.32.0, H_UNI_148) ------------------------
     import json
     import os
 
@@ -6466,12 +6604,12 @@ def self_test():
 
     base = epg.estructura()
     check("indice_estructura",
-          base["versiones"] == ["v0.%d.0" % i for i in range(1, 32)]
-          and base["leyes"] == ["H_UNI_%d" % i for i in range(1, 148)]
-          and base["conteos"]["versiones"] == 31
-          and base["conteos"]["leyes"] == 147
+          base["versiones"] == ["v0.%d.0" % i for i in range(1, 33)]
+          and base["leyes"] == ["H_UNI_%d" % i for i in range(1, 149)]
+          and base["conteos"]["versiones"] == 32
+          and base["conteos"]["leyes"] == 148
           and base["conteos"]["fundacionales"] == 4
-          and base["conteos"]["teoremas"] == 143)
+          and base["conteos"]["teoremas"] == 144)
     raiz = os.path.dirname(os.path.dirname(os.path.dirname(
         os.path.abspath(__file__))))
     ruta_indice = os.path.join(raiz, "ESTADO_PROGRESIVO_PUENTE.json")
@@ -6498,7 +6636,7 @@ def self_test():
                             "fundacionales"))
           and all(conteos_disco.get(clave) == valor
                   for clave, valor in base["conteos"].items())
-          and conteos_disco.get("leyes_verificadas") == 147
+          and conteos_disco.get("leyes_verificadas") == 148
           and disco.get("conteos", {}).get("sin_duplicados") is True
           and disco.get("conteos", {}).get("sin_huecos") is True)
     check("indice_sin_float", not contiene_float(disco))
