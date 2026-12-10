@@ -150,7 +150,7 @@ import sys
 from fractions import Fraction
 
 ESQUEMA = "RECIBO_UNIFICADO_CORPUS"
-VERSION = "0.26.0"
+VERSION = "0.27.0"
 INSTANCIAS = ["arbol_abierto", "ciclo_3_frustrado", "ciclo_4_consistente"]
 LENTES = [
     "algebra_fp",
@@ -5985,6 +5985,1260 @@ def _gv_datos():
     return json.loads(json.dumps(datos))
 
 
+# ---------------------------------------------------------------------------
+# v0.27.0: capa afin, Gale y circuitos
+# ---------------------------------------------------------------------------
+
+import copy
+import math
+
+_CERO = Fraction(0)
+_UNO = Fraction(1)
+_CACHE = {}
+
+
+def _gac_combinar(n, k):
+    if k < 0 or k > n:
+        return 0
+    return math.comb(n, k)
+
+
+def _gac_rref(filas):
+    matriz = [[x if isinstance(x, Fraction) else Fraction(x) for x in fila]
+              for fila in filas]
+    n_columnas = len(matriz[0]) if matriz else 0
+    pivotes = []
+    fila_actual = 0
+    for columna in range(n_columnas):
+        pivote = None
+        for i in range(fila_actual, len(matriz)):
+            if matriz[i][columna] != 0:
+                pivote = i
+                break
+        if pivote is None:
+            continue
+        matriz[fila_actual], matriz[pivote] = (matriz[pivote],
+                                               matriz[fila_actual])
+        inverso = matriz[fila_actual][columna]
+        matriz[fila_actual] = [x / inverso for x in matriz[fila_actual]]
+        for i in range(len(matriz)):
+            if i != fila_actual and matriz[i][columna] != 0:
+                factor = matriz[i][columna]
+                matriz[i] = [a - factor * b for a, b in
+                             zip(matriz[i], matriz[fila_actual])]
+        pivotes.append(columna)
+        fila_actual += 1
+        if fila_actual == len(matriz):
+            break
+    return matriz, pivotes, len(pivotes)
+
+
+# ---------------------------------------------------------------------------
+# Algebra exacta sobre Q
+# ---------------------------------------------------------------------------
+
+def _gac__traspuesta(matriz):
+    return [list(fila) for fila in zip(*matriz)]
+
+
+def _gac__producto(a, b):
+    if not a or not b:
+        return []
+    columnas = _gac__traspuesta(b)
+    return [[sum((x * y for x, y in zip(fila, columna)), _CERO)
+             for columna in columnas] for fila in a]
+
+
+def _gac__rango(filas):
+    if not filas:
+        return 0
+    return _gac_rref(filas)[2]
+
+
+def _gac__nucleo(filas, n_columnas):
+    matriz, pivotes, _ = _gac_rref(filas)
+    base = []
+    for libre in range(n_columnas):
+        if libre in pivotes:
+            continue
+        vector = [_CERO] * n_columnas
+        vector[libre] = _UNO
+        for fila, columna in enumerate(pivotes):
+            vector[columna] = -matriz[fila][libre]
+        base.append(vector)
+    return base
+
+
+def _gac__inversa(matriz):
+    n = len(matriz)
+    aumentada = [[Fraction(matriz[i][j]) for j in range(n)]
+                 + [Fraction(1) if i == j else Fraction(0) for j in range(n)]
+                 for i in range(n)]
+    reducida, pivotes, _ = _gac_rref(aumentada)
+    if pivotes[:n] != list(range(n)):
+        raise ValueError("matriz singular")
+    return [fila[n:] for fila in reducida]
+
+
+def _gac__determinante(matriz):
+    n = len(matriz)
+    m = [[Fraction(x) for x in fila] for fila in matriz]
+    det = _UNO
+    for columna in range(n):
+        pivote = None
+        for i in range(columna, n):
+            if m[i][columna] != 0:
+                pivote = i
+                break
+        if pivote is None:
+            return _CERO
+        if pivote != columna:
+            m[columna], m[pivote] = m[pivote], m[columna]
+            det = -det
+        det *= m[columna][columna]
+        inverso = m[columna][columna]
+        for i in range(columna + 1, n):
+            if m[i][columna] != 0:
+                factor = m[i][columna] / inverso
+                m[i] = [x - factor * y for x, y in zip(m[i], m[columna])]
+    return det
+
+
+def _gac__inercia(matriz):
+    """``(positivos, negativos, ceros)`` por congruencias de Sylvester."""
+    n = len(matriz)
+    m = [[Fraction(matriz[i][j]) for j in range(n)] for i in range(n)]
+    positivos = negativos = ceros = 0
+    i = 0
+    while i < n:
+        pivote = None
+        for r in range(i, n):
+            if m[r][r] != 0:
+                pivote = r
+                break
+        if pivote is None:
+            pareja = None
+            for r in range(i, n):
+                for c in range(r + 1, n):
+                    if m[r][c] != 0:
+                        pareja = (r, c)
+                        break
+                if pareja:
+                    break
+            if pareja is None:
+                ceros += n - i
+                break
+            r, c = pareja
+            m[c] = [a + b for a, b in zip(m[c], m[r])]
+            for k in range(n):
+                m[k][c] = m[k][c] + m[k][r]
+            pivote = c
+        if pivote != i:
+            m[i], m[pivote] = m[pivote], m[i]
+            for k in range(n):
+                m[k][i], m[k][pivote] = m[k][pivote], m[k][i]
+        d = m[i][i]
+        for r in range(i + 1, n):
+            if m[r][i] != 0:
+                f = m[r][i] / d
+                m[r] = [a - f * b for a, b in zip(m[r], m[i])]
+                for k in range(n):
+                    m[k][r] = m[k][r] - f * m[k][i]
+        if d > 0:
+            positivos += 1
+        else:
+            negativos += 1
+        i += 1
+    return positivos, negativos, ceros
+
+
+# ---------------------------------------------------------------------------
+# Configuraciones del banco
+# ---------------------------------------------------------------------------
+
+def _gac__octaedro(d):
+    return [tuple(Fraction(1) if t == i else Fraction(0) for t in range(d))
+            for i in range(d)] + \
+           [tuple(Fraction(-1) if t == i else Fraction(0) for t in range(d))
+            for i in range(d)]
+
+
+def _gac__cubo(d):
+    return [tuple(Fraction(1 if (mascara >> t) & 1 else -1)
+                  for t in range(d)) for mascara in range(1 << d)]
+
+
+def _gac__celda24():
+    vistos = set()
+    salida = []
+    for a in range(4):
+        for b in range(4):
+            if a == b:
+                continue
+            for sa in (-1, 1):
+                for sb in (-1, 1):
+                    vector = [0, 0, 0, 0]
+                    vector[a] = sa
+                    vector[b] = sb
+                    clave = tuple(vector)
+                    if clave not in vistos:
+                        vistos.add(clave)
+                        salida.append(tuple(Fraction(x) for x in clave))
+    return salida
+
+
+def _gac__rejilla():
+    return [tuple(Fraction(x) for x in p)
+            for p in ((0, 0), (1, 0), (2, 0), (0, 1), (1, 1), (3, 2))]
+
+
+def _gac__aristas_por_distancia(puntos, cuadrado):
+    salida = []
+    for i in range(len(puntos)):
+        for j in range(i + 1, len(puntos)):
+            distancia = sum((puntos[i][t] - puntos[j][t]) ** 2
+                            for t in range(len(puntos[i])))
+            if distancia == cuadrado:
+                salida.append((i, j))
+    return salida
+
+
+def _gac__aristas_hipercubo(firmas):
+    salida = []
+    for i in range(len(firmas)):
+        for j in range(i + 1, len(firmas)):
+            if sum(1 for a, b in zip(firmas[i], firmas[j])
+                   if a != b) == 1:
+                salida.append((i, j))
+    return salida
+
+
+def _gac__homogeneas(puntos):
+    return [list(p) + [_UNO] for p in puntos]
+
+
+def _gac__gale(puntos):
+    """``A`` homogenea, base canonica ``G`` de ``ker(A^T)`` y rango afin."""
+    n = len(puntos)
+    d = len(puntos[0])
+    a = _gac__homogeneas(puntos)
+    base = _gac__nucleo(_gac__traspuesta(a), n)
+    g = [[base[j][i] for j in range(len(base))] for i in range(n)]
+    return a, g, len(base), _gac__rango(a) - 1
+
+
+def _gac__omega(g, psi):
+    return _gac__producto(_gac__producto(g, psi), _gac__traspuesta(g))
+
+
+def _gac__psi(g, omega):
+    gt = _gac__traspuesta(g)
+    gt_g = _gac__producto(gt, g)
+    inversa = _gac__inversa(gt_g)
+    return _gac__producto(_gac__producto(_gac__producto(_gac__producto(inversa, gt), omega), g),
+                     inversa)
+
+
+def _gac__aplicar(puntos, matriz):
+    """Imagen homogenea; ``None`` si algun punto cae en el infinito."""
+    salida = []
+    for punto in puntos:
+        p = list(punto) + [_UNO]
+        q = [sum((Fraction(matriz[i][j]) * p[j] for j in range(len(p))),
+                 _CERO) for i in range(len(p))]
+        if q[-1] == 0:
+            return None
+        salida.append(tuple(x / q[-1] for x in q[:-1]))
+    return salida
+
+
+def _gac__proyectiva(puntos, matriz):
+    """Imagen por una proyectividad **invertible** (``det != 0``)."""
+    if _gac__determinante(matriz) == 0:
+        return None
+    return _gac__aplicar(puntos, matriz)
+
+
+# Matrices proyectivas deterministas (det != 0).  La ultima fila lleva una
+# traslacion grande para que ningun punto del banco caiga en el infinito.
+_TRANSFORMADAS = {
+    2: (
+        ((1, 0, 1), (0, 1, 2), (1, 1, 10)),
+        ((2, -1, 1), (1, 1, 0), (1, 2, 12)),
+        ((1, 2, 0), (0, 1, 1), (2, -1, 15)),
+    ),
+    3: (
+        ((1, 2, 0, 1), (0, 1, 0, 2), (1, 1, 1, 0), (1, 1, 1, 20)),
+        ((2, -1, 1, 0), (1, 1, 0, 1), (0, 1, 1, 0), (1, 2, 1, 25)),
+        ((0, 1, 0, 1), (2, 0, -1, 0), (1, 2, 1, 1), (1, 0, 1, 30)),
+    ),
+}
+
+# Certificado singular: colapsa K3,3 a la recta y = 1 sin identificar puntos.
+_SINGULAR_K33 = ((2, -1, 0), (0, 0, 1), (0, 0, 1))
+
+
+# ---------------------------------------------------------------------------
+# Datos de un marco: las dos vias (Phi y R)
+# ---------------------------------------------------------------------------
+
+def _gac__clave(puntos, aristas, dim):
+    return (tuple(tuple(Fraction(x) for x in p) for p in puntos),
+            tuple(sorted(set((min(i, j), max(i, j)) for i, j in aristas))),
+            dim)
+
+
+def _gac__datos(puntos, aristas, dim):
+    """``s``, ``dof``, ``M``, ``|Ebar|`` y rangos por ``Phi`` y por ``R``."""
+    clave = _gac__clave(puntos, aristas, dim)
+    if clave in _CACHE:
+        return copy.deepcopy(_CACHE[clave])
+    n = len(puntos)
+    a = _gac__homogeneas(puntos)
+    todos = [(i, j) for i in range(n) for j in range(i + 1, n)]
+    e = sorted(set((min(i, j), max(i, j)) for i, j in aristas))
+    conjunto = set(e)
+    ebar = [par for par in todos if par not in conjunto]
+
+    base = _gac__nucleo(_gac__traspuesta(a), n)
+    k = len(base)
+    g = [[base[j][i] for j in range(k)] for i in range(n)]
+    pares = [(x, y) for x in range(k) for y in range(x, k)]
+    indice = {par: pos for pos, par in enumerate(pares)}
+    m = len(pares)
+
+    filas = []
+    for (i, j) in ebar:
+        fila = [_CERO] * m
+        for (x, y) in pares:
+            if x == y:
+                fila[indice[(x, y)]] = g[i][x] * g[j][x]
+            else:
+                fila[indice[(x, y)]] = (g[i][x] * g[j][y]
+                                        + g[i][y] * g[j][x])
+        filas.append(fila)
+    rango_phi = _gac__rango(filas)
+
+    rigidez = []
+    for (i, j) in e:
+        fila = [_CERO] * (dim * n)
+        for t in range(dim):
+            fila[dim * i + t] = puntos[i][t] - puntos[j][t]
+            fila[dim * j + t] = puntos[j][t] - puntos[i][t]
+        rigidez.append(fila)
+    rango_r = _gac__rango(rigidez)
+
+    big_n = dim * n - dim * (dim + 1) // 2
+    r_afin = _gac__rango(a) - 1
+    return {
+        "n": n, "d": dim, "E": len(e), "Ebar": len(ebar), "k": k, "M": m,
+        "rankPhi": rango_phi, "rankR": rango_r,
+        "s": m - rango_phi, "dof": len(ebar) - rango_phi, "N": big_n,
+        "dof_R": big_n - rango_r, "r": r_afin,
+    }
+
+
+def _gac__defecto(datos):
+    return (_gac_combinar(datos["n"] - datos["r"], 2)
+            - _gac_combinar(datos["n"] - datos["d"], 2))
+
+
+# ---------------------------------------------------------------------------
+# Banco de configuraciones
+# ---------------------------------------------------------------------------
+
+def _gac__casos_duales():
+    o3 = _gac__octaedro(3)
+    ae3 = _gac__aristas_por_distancia(o3, 2)
+    c3 = _gac__cubo(3)
+    c4 = _gac__cubo(4)
+    x4 = _gac__octaedro(4)
+    k24 = _gac__celda24()
+    s5 = [tuple(Fraction(1) if t == i else Fraction(0) for t in range(4))
+          for i in range(4)] + [tuple(Fraction(0) for _ in range(4))]
+    k4 = [tuple(Fraction(x) for x in p)
+          for p in ((0, 0), (1, 0), (0, 1), (1, 1))]
+    t4 = [(i, j) for i in range(4) for j in range(i + 1, 4)]
+    k5 = [tuple(Fraction(x) for x in p)
+          for p in ((0, 0), (1, 0), (0, 1), (1, 1), (2, 3))]
+    t5 = [(i, j) for i in range(5) for j in range(i + 1, 5)]
+    rejilla = [tuple(Fraction(x) for x in p)
+               for p in ((0, 0, 0), (1, 0, 0), (0, 1, 0), (1, 1, 0),
+                         (0, 0, 1), (1, 0, 1), (0, 1, 1), (1, 1, 1),
+                         (2, 3, 5))]
+    todos9 = [(i, j) for i in range(9) for j in range(i + 1, 9)]
+    return (
+        ("octaedro", o3, ae3, 3),
+        ("octaedro_menos_arista", o3,
+         [arista for arista in ae3 if arista != (0, 2)], 3),
+        ("octaedro_menos_arista_mas_cuerda", o3,
+         [arista for arista in ae3 if arista != (0, 2)] + [(0, 3)], 3),
+        ("cubo", c3, _gac__aristas_hipercubo(c3), 3),
+        ("tesseract", c4, _gac__aristas_hipercubo(c4), 4),
+        ("celda16", x4, _gac__aristas_por_distancia(x4, 2), 4),
+        ("celda24", k24, _gac__aristas_por_distancia(k24, 2), 4),
+        ("simplex4", s5, t5, 4),
+        ("k4_plano", k4, t4, 2),
+        ("k4_menos_arista", k4, t4[:-1], 2),
+        ("k5_plano", k5, t5, 2),
+        ("k5_menos_arista", k5, t5[:-1], 2),
+        ("rejilla3x3", rejilla, todos9, 3),
+        ("k5_mas_pendiente", k5 + [tuple(Fraction(x) for x in (3, 1))],
+         t5 + [(0, 5)], 2),
+    )
+
+
+def _gac__casos_defecto():
+    o3 = _gac__octaedro(3)
+    c3 = _gac__cubo(3)
+    c4 = _gac__cubo(4)
+    x4 = _gac__octaedro(4)
+    k24 = _gac__celda24()
+    k4 = [tuple(Fraction(x) for x in p)
+          for p in ((0, 0), (1, 0), (0, 1), (1, 1))]
+    t4 = [(i, j) for i in range(4) for j in range(i + 1, 4)]
+    k5 = [tuple(Fraction(x) for x in p)
+          for p in ((0, 0), (1, 0), (0, 1), (1, 1), (2, 3))]
+    t5 = [(i, j) for i in range(5) for j in range(i + 1, 5)]
+    col5 = [tuple(Fraction(t) for t in (x, 0, 0)) for x in (1, 2, 3, 4, 5)]
+    col4 = [tuple(Fraction(t) for t in (x, 0, 0)) for x in (1, 2, 3, 4)]
+    col3 = [tuple(Fraction(t) for t in (x, 0, 0)) for x in (1, 2, 3)]
+    t3 = [(i, j) for i in range(3) for j in range(i + 1, 3)]
+    plano4 = [tuple(Fraction(x) for x in p)
+              for p in ((0, 0, 0), (1, 0, 0), (0, 1, 0), (1, 1, 0))]
+    plano8 = [tuple(Fraction(x) for x in p) for p in
+              [(a, b, 0) for a in (0, 1) for b in (0, 1)]
+              + [(a, b, 0) for a in (2, 3) for b in (0, 1)]]
+    t8 = [(i, j) for i in range(8) for j in range(i + 1, 8)]
+    hiper8 = [tuple(Fraction(x) for x in p) for p in
+              [(a, b, c, 0) for a in (0, 1) for b in (0, 1)
+               for c in (0, 1)]]
+    t2 = [tuple(Fraction(x) for x in p) for p in ((0, 0), (1, 0), (0, 1))]
+    et2 = [(0, 1), (0, 2), (1, 2)]
+    t2deg = [tuple(Fraction(x) for x in p) for p in ((0, 0), (1, 1), (2, 2))]
+    t2col = [tuple(Fraction(x) for x in p) for p in ((0, 0), (0, 1), (0, 2))]
+    pg, eg = _gac__pegar(t2, et2, t2deg, et2)
+    pg2, eg2 = _gac__pegar(t2col, et2, t2deg, et2)
+    t3d = [tuple(Fraction(1) if i == j else Fraction(0) for j in range(3))
+           for i in range(4)]
+    e3 = [(i, j) for i in range(4) for j in range(i + 1, 4)]
+    t3pl = [tuple(Fraction(x) for x in p)
+            for p in ((0, 0, 0), (1, 0, 0), (0, 1, 0), (1, 1, 0))]
+    pg3, eg3 = _gac__pegar(t3d, e3, t3pl, e3)
+    k4p = [tuple(Fraction(x) for x in p)
+           for p in ((0, 0, 0), (1, 0, 0), (0, 1, 0), (1, 1, 0))]
+    k4p2 = [tuple(Fraction(x) for x in p)
+            for p in ((0, 0, 0), (2, 0, 0), (0, 2, 0), (2, 2, 0))]
+    pg4, eg4 = _gac__pegar(k4p, e3, k4p2, e3)
+    return (
+        ("octaedro_r3", o3, _gac__aristas_por_distancia(o3, 2), 3),
+        ("cubo_r3", c3, _gac__aristas_hipercubo(c3), 3),
+        ("tesseract_r4", c4, _gac__aristas_hipercubo(c4), 4),
+        ("celda16_r4", x4, _gac__aristas_por_distancia(x4, 2), 4),
+        ("celda24_r4", k24, _gac__aristas_por_distancia(k24, 2), 4),
+        ("k4_plano_r2", k4, t4, 2),
+        ("k5_plano_r2", k5, t5, 2),
+        ("colineales5_r3", col5, t5, 3),
+        ("colineales4_r3", col4, t4, 3),
+        ("colineales3_r3", col3, t3, 3),
+        ("coplanares4_r3", plano4, t4, 3),
+        ("coplanares8_r3", plano8, t8, 3),
+        ("hiperplano8_r4", hiper8, t8, 4),
+        ("triangulo_mas_colineal", pg, eg, 2),
+        ("dos_triangulos_colineales", pg2, eg2, 2),
+        ("tetra_mas_tetra_plano", pg3, eg3, 3),
+        ("k4plano_mas_k4plano", pg4, eg4, 3),
+    )
+
+
+def _gac__casos_pegado():
+    t3 = [tuple(Fraction(1) if i == j else Fraction(0) for j in range(3))
+          for i in range(4)]
+    e3 = [(i, j) for i in range(4) for j in range(i + 1, 4)]
+    k4 = [tuple(Fraction(x) for x in p)
+          for p in ((0, 0), (1, 0), (0, 1), (1, 1))]
+    t4 = [(i, j) for i in range(4) for j in range(i + 1, 4)]
+    c3 = _gac__cubo(3)
+    c4 = _gac__cubo(4)
+    x4 = _gac__octaedro(4)
+    t2 = [tuple(Fraction(x) for x in p) for p in ((0, 0), (1, 0), (0, 1))]
+    et2 = [(0, 1), (0, 2), (1, 2)]
+    t2deg = [tuple(Fraction(x) for x in p) for p in ((0, 0), (1, 1), (2, 2))]
+    t2col = [tuple(Fraction(x) for x in p) for p in ((0, 0), (0, 1), (0, 2))]
+    t3pl = [tuple(Fraction(x) for x in p)
+            for p in ((0, 0, 0), (1, 0, 0), (0, 1, 0), (1, 1, 0))]
+    k4p = [tuple(Fraction(x) for x in p)
+           for p in ((0, 0, 0), (1, 0, 0), (0, 1, 0), (1, 1, 0))]
+    k4p2 = [tuple(Fraction(x) for x in p)
+            for p in ((0, 0, 0), (2, 0, 0), (0, 2, 0), (2, 2, 0))]
+    return (
+        ("tetra_tetra", t3, e3, t3, e3, 3),
+        ("k4_k4_plano", k4, t4, k4, t4, 2),
+        ("cubo_cubo", c3, _gac__aristas_hipercubo(c3), c3,
+         _gac__aristas_hipercubo(c3), 3),
+        ("tesseract_celda16", c4, _gac__aristas_hipercubo(c4), x4,
+         _gac__aristas_por_distancia(x4, 2), 4),
+        ("triangulo_colineal", t2, et2, t2deg, et2, 2),
+        ("dos_colineales", t2col, et2, t2deg, et2, 2),
+        ("tetra_tetra_plano", t3, e3, t3pl, e3, 3),
+        ("k4plano_k4plano", k4p, e3, k4p2, e3, 3),
+        ("dos_tetraedros_arista", None, None, None, None, 3),
+    )
+
+
+def _gac__pegar(pa, ea, pb, eb, ia=0, ib=0):
+    delta = [pa[ia][t] - pb[ib][t] for t in range(len(pa[ia]))]
+    puntos = list(pa) + [tuple(pb[j][t] + delta[t]
+                              for t in range(len(delta)))
+                         for j in range(len(pb)) if j != ib]
+    indice = {}
+    contador = len(pa)
+    for j in range(len(pb)):
+        if j == ib:
+            indice[j] = ia
+        else:
+            indice[j] = contador
+            contador += 1
+    aristas = list(ea) + [(indice[i], indice[j]) for i, j in eb]
+    return puntos, sorted(set((min(i, j), max(i, j))
+                              for i, j in aristas if i != j))
+
+
+# ---------------------------------------------------------------------------
+# H_UNI_125: factorizacion de Gale
+# ---------------------------------------------------------------------------
+
+def _gac_forma_gale():
+    """Censo de ``Psi`` en ``{-1,0,1}``: unicidad, rango, inercia y psd."""
+    casos = {}
+    ok = True
+    for nombre, puntos in (("octaedro_r3", _gac__octaedro(3)),
+                           ("rejilla_r2", _gac__rejilla())):
+        n = len(puntos)
+        _, g, k, d = _gac__gale(puntos)
+        pares = [(x, y) for x in range(k) for y in range(x, k)]
+        censo = 0
+        inercia_ok = psd_ok = rango_ok = unicidad_ok = anula_ok = 0
+        for valores in itertools.product((-1, 0, 1), repeat=len(pares)):
+            psi = [[_CERO] * k for _ in range(k)]
+            for (x, y), valor in zip(pares, valores):
+                psi[x][y] = Fraction(valor)
+                psi[y][x] = Fraction(valor)
+            omega = _gac__omega(g, psi)
+            censo += 1
+            inercia_ok += int((_gac__inercia(omega)
+                               == (_gac__inercia(psi)[0], _gac__inercia(psi)[1],
+                                   _gac__inercia(psi)[2] + (n - k))))
+            psd_ok += int((_gac__inercia(psi)[0] == 0) == (_gac__inercia(omega)[0] == 0))
+            rango_ok += int((_gac__inercia(psi)[0] + _gac__inercia(psi)[1])
+                            == (_gac__inercia(omega)[0] + _gac__inercia(omega)[1]))
+            unicidad_ok += int(_gac__psi(g, omega) == psi)
+            anula_ok += int(all(x == 0 for fila in _gac__producto(omega, _gac__homogeneas(puntos))
+                                for x in fila))
+        bien = (inercia_ok == psd_ok == rango_ok == unicidad_ok
+                == anula_ok == censo)
+        ok = ok and bien
+        casos[nombre] = {
+            "n": n, "d": d, "k": k, "censo": censo,
+            "inercia": inercia_ok, "psd": psd_ok, "rango": rango_ok,
+            "unicidad": unicidad_ok, "anula_coordenadas": anula_ok,
+            "se_cumple": bool(bien),
+        }
+    return {
+        "configuraciones": casos,
+        "censo_total": sum(c["censo"] for c in casos.values()),
+        "se_cumple": bool(ok),
+        "enunciado": (
+            "Con k = n-d-1, todo Omega = G Psi G^T es tension; Psi es unica "
+            "por (G^T G)^-1 G^T Omega G (G^T G)^-1; Omega >= 0 sii Psi >= 0; "
+            "rango Omega = rango Psi e inercia Omega = inercia Psi + "
+            "(n-k, 0, 0). Censos 27 y 729."),
+    }
+
+
+# ---------------------------------------------------------------------------
+# H_UNI_126 / H_UNI_127: rango uno y circuitos
+# ---------------------------------------------------------------------------
+
+def _gac_rango_uno():
+    """Rango uno implica soporte clique; el reciproco es falso."""
+    puntos = _gac__octaedro(3)
+    n = len(puntos)
+    _, g, k, _ = _gac__gale(puntos)
+    casos = []
+    ok = True
+    for direccion in ((1, 0), (1, 1), (2, -1), (0, 1)):
+        psi = [[Fraction(direccion[x] * direccion[y])
+                for y in range(k)] for x in range(k)]
+        omega = _gac__omega(g, psi)
+        vector = [sum((g[i][j] * Fraction(direccion[j])
+                       for j in range(k)), _CERO) for i in range(n)]
+        factoriza = all(omega[i][j] == vector[i] * vector[j]
+                        for i in range(n) for j in range(n))
+        soporte = [i for i in range(n) if vector[i] != 0]
+        dim_afin = _gac__rango([list(puntos[i]) + [_UNO]
+                           for i in soporte]) - 1
+        dentro = all(omega[i][j] != 0 for i in soporte
+                     for j in soporte if i < j)
+        fuera = all(omega[i][j] == 0 for i in range(n)
+                    for j in range(i + 1, n)
+                    if (i in soporte) != (j in soporte))
+        bien = (factoriza and dentro and fuera
+                and len(soporte) >= dim_afin + 2)
+        ok = ok and bien
+        casos.append({
+            "direccion": [int(x) for x in direccion],
+            "soporte": soporte, "tamano": len(soporte),
+            "dim_afin": dim_afin, "cota": dim_afin + 2,
+            "factoriza": bool(factoriza), "clique": bool(dentro),
+            "cero_fuera": bool(fuera), "se_cumple": bool(bien),
+        })
+
+    # Reciproco falso: seis puntos genericos de R^3, Psi > 0 de rango 2.
+    puntos6 = [tuple(Fraction(x) for x in p) for p in
+               ((0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 1), (1, 1, 1),
+                (2, 3, 5))]
+    _, g6, k6, _ = _gac__gale(puntos6)
+    psi6 = [[Fraction(2), Fraction(1)], [Fraction(1), Fraction(1)]]
+    omega6 = _gac__omega(g6, psi6)
+    pares_no_nulos = sum(1 for i in range(6) for j in range(i + 1, 6)
+                         if omega6[i][j] != 0)
+    reciproco = {
+        "puntos": 6, "k": k6, "rango": _gac__rango(omega6),
+        "pares_no_nulos": pares_no_nulos, "pares_totales": _gac_combinar(6, 2),
+        "psd": bool(_gac__inercia(psi6)[0] == k6),
+        "se_cumple": bool(pares_no_nulos == _gac_combinar(6, 2)
+                          and _gac__rango(omega6) >= 2
+                          and _gac__inercia(psi6)[0] == k6),
+    }
+    return {
+        "direcciones": casos,
+        "reciproco_falso": reciproco,
+        "se_cumple": bool(ok and reciproco["se_cumple"]),
+        "enunciado": (
+            "rango Omega = 1 implica Omega = g g^T, soporte clique y "
+            "|supp| >= dim_afin(supp) + 2. El reciproco es falso: seis "
+            "puntos genericos de R^3 con Psi = [[2,1],[1,1]] > 0 dan Omega "
+            "PSD de rango 2 con los 15 pares no nulos."),
+    }
+
+
+def _gac_circuitos():
+    """Censo de soportes minimos del octaedro en ``R^3``."""
+    puntos = _gac__octaedro(3)
+    n = len(puntos)
+    _, g, k, _ = _gac__gale(puntos)
+    distintos = set()
+    for a in range(-2, 3):
+        for b in range(-2, 3):
+            if a == 0 and b == 0:
+                continue
+            vector = [a * g[i][0] + b * g[i][1] for i in range(n)]
+            distintos.add(tuple(i for i in range(n) if vector[i] != 0))
+    censo = {}
+    for soporte in distintos:
+        censo[len(soporte)] = censo.get(len(soporte), 0) + 1
+    detalles = []
+    ok = True
+    for soporte in sorted(distintos):
+        dim_afin = _gac__rango([list(puntos[i]) + [_UNO]
+                           for i in soporte]) - 1
+        minimo = len(soporte) == dim_afin + 2
+        detalles.append({
+            "soporte": list(soporte), "tamano": len(soporte),
+            "dim_afin": dim_afin, "minimo": bool(minimo),
+        })
+        if minimo:
+            ok = ok and len(soporte) == 4
+    bien = bool(ok and 5 not in censo
+                and censo.get(4) == 3 and censo.get(6) == 1
+                and all(d["minimo"] == (d["tamano"] == 4)
+                        for d in detalles))
+    return {
+        "censo": {str(tamano): total for tamano, total in sorted(censo.items())},
+        "detalles": detalles,
+        "sin_soporte_d_mas_2": 5 not in censo,
+        "se_cumple": bien,
+        "enunciado": (
+            "La cota del soporte minimo es |supp| = dim_afin(supp) + 2, no "
+            "d + 2. En el octaedro los circuitos son los tres cuadrados "
+            "coplanares: censo {4: 3, 6: 1}, sin soportes de tamano 5."),
+    }
+
+
+# ---------------------------------------------------------------------------
+# H_UNI_128: invariancia proyectiva de la forma
+# ---------------------------------------------------------------------------
+
+def _gac_invariancia():
+    """``Omega' = D Omega D`` y ``Psi' = M^-1 Psi M^-T``."""
+    puntos = _gac__octaedro(3)
+    n = len(puntos)
+    _, g, k, _ = _gac__gale(puntos)
+    psi = [[Fraction(2), Fraction(1)], [Fraction(1), Fraction(3)]]
+    omega = _gac__omega(g, psi)
+    casos = {}
+    ok = True
+    transformadas = (
+        ("proyectiva", ((1, 1, 0, 1), (0, 1, 0, 0), (1, 0, 0, -1),
+                        (1, 0, 1, 3))),
+        ("afin", ((2, 0, 0, 1), (0, 2, 0, 0), (0, 0, 2, -1),
+                  (0, 0, 0, 1))),
+    )
+    for etiqueta, matriz in transformadas:
+        imagen = _gac__aplicar(puntos, matriz)
+        determinante = _gac__determinante(matriz)
+        if imagen is None:
+            casos[etiqueta] = {"imagen": "infinito", "se_cumple": False}
+            ok = False
+            continue
+        _, gq, kq, _ = _gac__gale(imagen)
+        alfa = []
+        for punto in puntos:
+            p = list(punto) + [_UNO]
+            alfa.append(sum((Fraction(matriz[-1][j]) * p[j]
+                             for j in range(len(p))), _CERO))
+        d = [[Fraction(1) if i == j else Fraction(0) for j in range(n)]
+             for i in range(n)]
+        for i in range(n):
+            d[i] = [x * alfa[i] for x in d[i]]
+        h = _gac__producto(d, g)
+        cambio = _gac__producto(_gac__inversa(_gac__producto(_gac__traspuesta(h), h)),
+                           _gac__producto(_gac__traspuesta(h), gq))
+        identidad = all(cambio[i][j] == (Fraction(1) if i == j else Fraction(0))
+                        for i in range(k) for j in range(k))
+        psi_q = _gac__producto(_gac__producto(_gac__inversa(cambio), psi),
+                          _gac__traspuesta(_gac__inversa(cambio)))
+        omega_q = _gac__omega(gq, psi_q)
+        omega_esperada = _gac__producto(_gac__producto(d, omega), d)
+        bien = (kq == k and _gac__producto(h, cambio) == gq
+                and omega_q == omega_esperada
+                and (not identidad or psi_q == psi))
+        ok = ok and bien
+        casos[etiqueta] = {
+            "determinante": int(determinante),
+            "k": kq, "cambio_identidad": bool(identidad),
+            "omega_igual": bool(omega_q == omega_esperada),
+            "psi_igual": bool(psi_q == psi),
+            "se_cumple": bool(bien),
+        }
+    return {
+        "casos": casos,
+        "se_cumple": bool(ok),
+        "enunciado": (
+            "Bajo una proyectividad Omega' = D Omega D siempre; con base "
+            "canonica G' = D G M y Psi' = M^-1 Psi M^-T. Solo en el caso "
+            "afin (c = 0) es M = I y Psi' = Psi exactamente."),
+    }
+
+
+# ---------------------------------------------------------------------------
+# H_UNI_129: limite del puente Colin de Verdiere
+# ---------------------------------------------------------------------------
+
+def _gac_limite_cdv():
+    """``Omega - eps 11^T`` no es matriz de Colin de Verdiere."""
+    puntos = _gac__octaedro(3)
+    n = len(puntos)
+    _, g, _, _ = _gac__gale(puntos)
+    eps = Fraction(1, 100)
+    casos = {}
+    ok = True
+    for nombre, psi in (
+            ("psi_identidad", [[Fraction(1), Fraction(0)],
+                               [Fraction(0), Fraction(1)]]),
+            ("psi_2_1_1_1", [[Fraction(2), Fraction(1)],
+                             [Fraction(1), Fraction(1)]])):
+        omega = _gac__omega(g, psi)
+        perturbada = [[omega[i][j] - eps for j in range(n)]
+                      for i in range(n)]
+        antes = _gac__inercia(omega)
+        despues = _gac__inercia(perturbada)
+        nulos = [(i, j) for i in range(n) for j in range(i + 1, n)
+                 if omega[i][j] == 0]
+        patron_roto = bool(nulos) and all(
+            perturbada[i][j] == -eps for i, j in nulos)
+        bien = (antes == (2, 0, 4) and despues == (2, 1, 3))
+        ok = ok and bien
+        casos[nombre] = {
+            "inercia_antes": list(antes), "inercia_despues": list(despues),
+            "pares_nulos": len(nulos), "patron_roto": patron_roto,
+            "se_cumple": bool(bien),
+        }
+    return {
+        "casos": casos,
+        "eps": "1/100",
+        "se_cumple": bool(ok),
+        "enunciado": (
+            "La perturbacion Omega - eps 11^T deja de ser PSD (inercia "
+            "(2,0,4) -> (2,1,3)) y, si el soporte no es completo, rompe el "
+            "patron de ceros con entradas -eps fuera de las aristas: no es "
+            "matriz de Colin de Verdiere."),
+    }
+
+
+# ---------------------------------------------------------------------------
+# H_UNI_130: cables, dimension y bisagra afin
+# ---------------------------------------------------------------------------
+
+def _gac__rigidez(puntos, aristas, dim):
+    n = len(puntos)
+    filas = []
+    for (i, j) in aristas:
+        fila = [_CERO] * (dim * n)
+        for t in range(dim):
+            fila[dim * i + t] = puntos[i][t] - puntos[j][t]
+            fila[dim * j + t] = puntos[j][t] - puntos[i][t]
+        filas.append(fila)
+    return filas
+
+
+def _gac__volumenes(puntos):
+    determinantes = {}
+    for subconjunto in itertools.combinations(range(len(puntos)), 4):
+        matriz = [[puntos[i][t] for t in range(3)] + [_UNO]
+                  for i in subconjunto]
+        determinantes[subconjunto] = _gac__determinante(matriz)
+    return determinantes
+
+
+def _gac__invariante_afin(puntos):
+    determinantes = _gac__volumenes(puntos)
+    referencia = None
+    for subconjunto in sorted(determinantes):
+        if determinantes[subconjunto] != 0:
+            referencia = determinantes[subconjunto]
+            break
+    if referencia is None:
+        return None
+    return sorted((determinantes[subconjunto] / referencia
+                   for subconjunto in sorted(determinantes)),
+                  key=lambda x: (x.numerator, x.denominator))
+
+
+def _gac_cables():
+    """Censo de ``Psi > 0``, teorema de dimension y bisagra afin."""
+    puntos = _gac__octaedro(3)
+    n = len(puntos)
+    _, g, k, _ = _gac__gale(puntos)
+    pares = [(x, y) for x in range(k) for y in range(x, k)]
+    definidas_positivas = 0
+    todas_negativas = 0
+    for valores in itertools.product(range(-2, 3), repeat=len(pares)):
+        psi = [[_CERO] * k for _ in range(k)]
+        for (x, y), valor in zip(pares, valores):
+            psi[x][y] = Fraction(valor)
+            psi[y][x] = Fraction(valor)
+        if _gac__inercia(psi)[0] != k:
+            continue
+        definidas_positivas += 1
+        omega = _gac__omega(g, psi)
+        if all(omega[i][j] < 0 for i in range(n)
+               for j in range(i + 1, n)):
+            todas_negativas += 1
+
+    # Certificado exacto del teorema de dimension en R^2: tres vectores
+    # con productos internos dos a dos negativos dependen positivamente,
+    # de modo que un cuarto vector tendria productos todos negativos y la
+    # combinacion positiva daria 0 < 0.
+    triple = ((1, 0), (-1, 2), (-1, -2))
+    coeficientes = (2, 1, 1)
+    productos = [sum(a * b for a, b in zip(triple[i], triple[j]))
+                 for i in range(3) for j in range(i + 1, 3)]
+    combinacion = [sum(coeficientes[i] * triple[i][t] for i in range(3))
+                   for t in range(2)]
+    dimension_ok = (all(p < 0 for p in productos)
+                    and all(c > 0 for c in coeficientes)
+                    and combinacion == [0, 0])
+
+    # Bisagra: octaedro sin una arista; 4 configuraciones afines distintas.
+    base = _gac__octaedro(3)
+    antipodales = {(0, 1), (2, 3), (4, 5)}
+    aristas = [(i, j) for i in range(6) for j in range(i + 1, 6)
+               if (i, j) not in antipodales and (i, j) != (0, 2)]
+    bisagra = {}
+    rangos_ok = True
+    for etiqueta, epsilon in (("0", Fraction(0)), ("1/7", Fraction(1, 7)),
+                              ("1/3", Fraction(1, 3)),
+                              ("2/5", Fraction(2, 5))):
+        configuracion = [list(p) for p in base]
+        configuracion[0][0] = configuracion[0][0] + epsilon
+        rango = _gac__rango(_gac__rigidez(configuracion, aristas, 3))
+        dof = 3 * 6 - 6 - rango
+        tension = len(aristas) - rango
+        bisagra[etiqueta] = {
+            "rango": rango, "dof": dof, "s": tension,
+            "invariante": _gac__invariante_afin(configuracion),
+        }
+        rangos_ok = rangos_ok and rango == 11 and dof == 1 and tension == 0
+    etiquetas = sorted(bisagra)
+    pares_separados = 0
+    for i in range(len(etiquetas)):
+        for j in range(i + 1, len(etiquetas)):
+            if bisagra[etiquetas[i]]["invariante"] != \
+                    bisagra[etiquetas[j]]["invariante"]:
+                pares_separados += 1
+    total_pares = _gac_combinar(len(etiquetas), 2)
+    bisagra_ok = (rangos_ok and pares_separados == total_pares
+                  and len(etiquetas) == 4)
+
+    bien = bool(definidas_positivas == 10 and todas_negativas == 0
+                and dimension_ok and bisagra_ok)
+    return {
+        "psi_definidas_positivas": definidas_positivas,
+        "psi_todas_negativas": todas_negativas,
+        "teorema_dimension": {
+            "vectores_maximos_r2": 3,
+            "triple": [list(v) for v in triple],
+            "coeficientes": list(coeficientes),
+            "productos": productos,
+            "se_cumple": bool(dimension_ok),
+        },
+        "bisagra": bisagra,
+        "clases_afines": len(etiquetas),
+        "pares_separados": pares_separados,
+        "pares_totales": total_pares,
+        "se_cumple": bien,
+        "enunciado": (
+            "En K6/R3 el censo de Psi > 0 da 10 matrices y ninguna con los "
+            "15 pares negativos: no hay tension superestable de solo cables. "
+            "En R^2 tres vectores con productos dos a dos negativos ya "
+            "dependen positivamente, luego no cabe un cuarto. La bisagra "
+            "K6 - e conserva (rango, dof, s) pero separa 4 clases afines."),
+    }
+
+
+# ---------------------------------------------------------------------------
+# H_UNI_131: dualidad de pares y defecto afin
+# ---------------------------------------------------------------------------
+
+def _gac_dualidad():
+    """``s = M - rangoPhi``, ``dof = |Ebar| - rangoPhi`` y el defecto."""
+    casos = {}
+    ok = True
+    for nombre, puntos, aristas, dim in _gac__casos_duales():
+        datos = _gac__datos(puntos, aristas, dim)
+        defecto = _gac__defecto(datos)
+        bien = (datos["s"] == datos["M"] - datos["rankPhi"]
+                and datos["dof"] == datos["Ebar"] - datos["rankPhi"]
+                and datos["s"] == datos["E"] - datos["rankR"]
+                and datos["dof_R"] - datos["dof"] == defecto)
+        ok = ok and bien
+        casos[nombre] = {
+            "s": datos["s"], "dof": datos["dof"],
+            "rankPhi": datos["rankPhi"], "rankR": datos["rankR"],
+            "M": datos["M"], "Ebar": datos["Ebar"],
+            "rango_afin": datos["r"], "dof_R": datos["dof_R"],
+            "defecto": defecto, "se_cumple": bool(bien),
+        }
+    defecto_casos = {}
+    for nombre, puntos, aristas, dim in _gac__casos_defecto():
+        datos = _gac__datos(puntos, aristas, dim)
+        defecto = _gac__defecto(datos)
+        bien = (datos["s"] == datos["M"] - datos["rankPhi"]
+                and datos["dof"] == datos["Ebar"] - datos["rankPhi"]
+                and datos["s"] == datos["E"] - datos["rankR"]
+                and datos["dof_R"] - datos["dof"] == defecto)
+        ok = ok and bien
+        defecto_casos[nombre] = {
+            "n": datos["n"], "d": dim, "rango_afin": datos["r"],
+            "dof_phi": datos["dof"], "dof_R": datos["dof_R"],
+            "defecto": defecto, "se_cumple": bool(bien),
+        }
+    col5 = [tuple(Fraction(t) for t in (x, 0, 0)) for x in (1, 2, 3, 4, 5)]
+    t5 = [(i, j) for i in range(5) for j in range(i + 1, 5)]
+    plano = _gac__datos(col5, t5, 3)
+    defecto_plano = _gac__defecto(plano)
+    plano_ok = (plano["s"] == 6 and plano["dof"] == 0
+                and plano["dof_R"] == 5 and plano["r"] == 1
+                and plano["dof_R"] - plano["dof"] == defecto_plano)
+    ok = ok and plano_ok
+    return {
+        "casos": casos,
+        "defecto_casos": defecto_casos,
+        "colineales_r3": {
+            "s": plano["s"], "dof_phi": plano["dof"],
+            "dof_rigidez": plano["dof_R"], "rango_afin": plano["r"],
+            "defecto": defecto_plano, "se_cumple": bool(plano_ok),
+        },
+        "se_cumple": bool(ok),
+        "enunciado": (
+            "Para los 14 casos de dualidad y los 17 del banco de defecto, "
+            "s = M - rango Phi_Ebar y dof_Phi = |Ebar| - rango Phi_Ebar, con "
+            "s = E - rango R siempre. El dof de Phi es el del marco en su "
+            "propio espacio afin: el ambiente difiere exactamente en "
+            "C(n-r,2) - C(n-d,2), nulo sii r = d."),
+    }
+
+
+# ---------------------------------------------------------------------------
+# H_UNI_132: diamante de Gale
+# ---------------------------------------------------------------------------
+
+def _gac_diamante():
+    """Las identidades del diamante y el defecto ``delta``."""
+    casos = {}
+    ok = True
+    for nombre, puntos, aristas, dim in _gac__casos_duales():
+        datos = _gac__datos(puntos, aristas, dim)
+        defecto = _gac__defecto(datos)
+        bien = (datos["s"] + datos["rankPhi"] == datos["M"]
+                and datos["dof"] + datos["rankPhi"] == datos["Ebar"]
+                and datos["dof_R"] + datos["rankR"] == datos["N"]
+                and datos["dof"] + datos["rankR"] == datos["N"] - defecto
+                and datos["s"] + datos["rankR"] == datos["E"]
+                and datos["rankR"] - datos["rankPhi"]
+                == datos["E"] - datos["M"]
+                and datos["E"] + datos["Ebar"] == _gac_combinar(datos["n"], 2)
+                and datos["M"] + datos["N"]
+                == _gac_combinar(datos["n"], 2) + defecto)
+        ok = ok and bien
+        casos[nombre] = {
+            "E": datos["E"], "Ebar": datos["Ebar"], "M": datos["M"],
+            "N": datos["N"], "rango_afin": datos["r"],
+            "s": datos["s"], "rankPhi": datos["rankPhi"],
+            "rankR": datos["rankR"], "defecto": defecto,
+            "dof_phi": datos["dof"], "dof_R": datos["dof_R"],
+            "se_cumple": bool(bien),
+        }
+    for nombre, pa, ea, pb, eb, dim in _gac__casos_pegado():
+        if pa is None:
+            continue
+        puntos, aristas = _gac__pegar(pa, ea, pb, eb)
+        datos = _gac__datos(puntos, aristas, dim)
+        defecto = _gac__defecto(datos)
+        bien = (datos["s"] + datos["rankPhi"] == datos["M"]
+                and datos["dof"] + datos["rankPhi"] == datos["Ebar"]
+                and datos["dof_R"] + datos["rankR"] == datos["N"]
+                and datos["dof"] + datos["rankR"] == datos["N"] - defecto
+                and datos["s"] + datos["rankR"] == datos["E"]
+                and datos["M"] + datos["N"]
+                == _gac_combinar(datos["n"], 2) + defecto)
+        ok = ok and bien
+        casos["pegado_" + nombre] = {
+            "E": datos["E"], "Ebar": datos["Ebar"], "M": datos["M"],
+            "N": datos["N"], "rango_afin": datos["r"],
+            "s": datos["s"], "rankPhi": datos["rankPhi"],
+            "rankR": datos["rankR"], "defecto": defecto,
+            "dof_phi": datos["dof"], "dof_R": datos["dof_R"],
+            "se_cumple": bool(bien),
+        }
+    return {
+        "casos": casos,
+        "total_casos": len(casos),
+        "fallos": sum(1 for caso in casos.values()
+                      if not caso["se_cumple"]),
+        "se_cumple": bool(ok),
+        "enunciado": (
+            "s + rangoPhi = M, dof_Phi + rangoPhi = |Ebar|, "
+            "dof_R + rangoR = N, s + rangoR = E y "
+            "rangoR - rangoPhi = E - M. El defecto "
+            "delta = C(n-r,2) - C(n-d,2) = dof_R - dof_Phi enlaza las dos "
+            "vias: dof_Phi + rangoR = N - delta y "
+            "M + N = C(n,2) + delta, que se reduce a "
+            "M + N = E + |Ebar| = C(n,2) sii r = d."),
+    }
+
+
+# ---------------------------------------------------------------------------
+# H_UNI_133: invariancia proyectiva de los conteos
+# ---------------------------------------------------------------------------
+
+def _gac_invar_proy():
+    """``(s, dof, rangoPhi, rangoR)`` bajo proyectividades invertibles."""
+    objetivos = (
+        ("octaedro", _gac__octaedro(3),
+         _gac__aristas_por_distancia(_gac__octaedro(3), 2), 3),
+        ("cubo", _gac__cubo(3), _gac__aristas_hipercubo(_gac__cubo(3)), 3),
+        ("k4_plano", [tuple(Fraction(x) for x in p)
+                      for p in ((0, 0), (1, 0), (0, 1), (1, 1))],
+         [(0, 1), (0, 2), (0, 3), (1, 2), (1, 3), (2, 3)], 2),
+        ("k33_plano", [tuple(Fraction(x) for x in p)
+                       for p in ((0, 0), (1, 0), (2, 0),
+                                 (0, 1), (1, 1), (2, 1))],
+         [(0, 3), (0, 4), (0, 5), (1, 3), (1, 4), (1, 5),
+          (2, 3), (2, 4), (2, 5)], 2),
+    )
+    casos = {}
+    ok = True
+    for nombre, puntos, aristas, dim in objetivos:
+        base = _gac__datos(puntos, aristas, dim)
+        transformadas = []
+        for matriz in _TRANSFORMADAS[dim]:
+            imagen = _gac__proyectiva(puntos, matriz)
+            if imagen is None:
+                transformadas.append({"determinante": int(
+                    _gac__determinante(matriz)), "imagen": "infinito",
+                    "se_cumple": False})
+                ok = False
+                continue
+            datos = _gac__datos(imagen, aristas, dim)
+            bien = (datos["s"] == base["s"]
+                    and datos["dof"] == base["dof"]
+                    and datos["rankPhi"] == base["rankPhi"]
+                    and datos["rankR"] == base["rankR"])
+            ok = ok and bien
+            transformadas.append({
+                "determinante": int(_gac__determinante(matriz)),
+                "s": datos["s"], "dof": datos["dof"],
+                "rankPhi": datos["rankPhi"], "rankR": datos["rankR"],
+                "se_cumple": bool(bien),
+            })
+        casos[nombre] = {
+            "base": {"s": base["s"], "dof": base["dof"],
+                     "rankPhi": base["rankPhi"], "rankR": base["rankR"]},
+            "transformadas": transformadas,
+            "se_cumple": bool(all(t["se_cumple"] for t in transformadas)),
+        }
+
+    puntos = [tuple(Fraction(x) for x in p)
+              for p in ((0, 0), (1, 0), (2, 0), (0, 1), (1, 1), (2, 1))]
+    aristas = [(0, 3), (0, 4), (0, 5), (1, 3), (1, 4), (1, 5),
+               (2, 3), (2, 4), (2, 5)]
+    base = _gac__datos(puntos, aristas, 2)
+    imagen = _gac__aplicar(puntos, _SINGULAR_K33)
+    singular = {"determinante": int(_gac__determinante(_SINGULAR_K33))}
+    if imagen is None:
+        singular["imagen"] = None
+        singular["cambia"] = False
+        singular["se_cumple"] = False
+    else:
+        datos = _gac__datos(imagen, aristas, 2)
+        singular["imagen"] = [list(p) for p in imagen]
+        singular["s"] = datos["s"]
+        singular["dof"] = datos["dof"]
+        singular["rankPhi"] = datos["rankPhi"]
+        singular["cambia"] = bool(datos["s"] != base["s"]
+                                  or datos["dof"] != base["dof"]
+                                  or datos["rankPhi"] != base["rankPhi"])
+        singular["se_cumple"] = bool(singular["cambia"])
+    ok = ok and singular["se_cumple"]
+    return {
+        "casos": casos,
+        "singular_k33": singular,
+        "se_cumple": bool(ok),
+        "enunciado": (
+            "Toda proyectividad invertible conserva (s, dof, rangoPhi, "
+            "rangoR): las conicas por los puntos van a conicas por las "
+            "imagenes. Con matriz singular el enunciado es falso: K3,3 "
+            "colapsa sobre la recta y = 1 y cambia (s, dof, rangoPhi)."),
+    }
+
+
+# ---------------------------------------------------------------------------
+# H_UNI_134: pegado por simplex (vertice k=0, arista k=1)
+# ---------------------------------------------------------------------------
+
+def _gac_pegado():
+    """``s`` y ``dof_R`` aditivos al pegar dos marcos a lo largo de un k-simplex."""
+    casos = {}
+    ok = True
+    for nombre, pa, ea, pb, eb, dim in _gac__casos_pegado():
+        if pa is None:
+            a = [tuple(Fraction(x) for x in p)
+                 for p in ((0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 1))]
+            b = [tuple(Fraction(x) for x in p)
+                 for p in ((0, 0, 0), (1, 0, 0), (0, -1, 0), (0, 0, -1))]
+            e3 = [(i, j) for i in range(4) for j in range(i + 1, 4)]
+            puntos = list(a) + b[2:]
+            indice = {0: 0, 1: 1, 2: 4, 3: 5}
+            aristas = sorted(set(e3) | set(
+                (min(indice[i], indice[j]), max(indice[i], indice[j]))
+                for i, j in e3))
+            datos = _gac__datos(puntos, aristas, 3)
+            datos_a = _gac__datos(a, e3, 3)
+            datos_b = _gac__datos(b, e3, 3)
+            s_esperado = datos_a["s"] + datos_b["s"]
+            dof_esperado = (datos_a["dof_R"] + datos_b["dof_R"]
+                            + _gac_combinar(3 - 1, 2))
+            bien = (datos["s"] == s_esperado
+                    and datos["dof_R"] == dof_esperado)
+            ok = ok and bien
+            casos[nombre] = {
+                "k": 1, "s": datos["s"], "s_esperado": s_esperado,
+                "dof_R": datos["dof_R"], "dof_esperado": dof_esperado,
+                "rango_afin": datos["r"], "se_cumple": bool(bien),
+                "nota": "pegado por arista (k=1): dof_R suma C(d-1,2)=1",
+            }
+            continue
+        datos_a = _gac__datos(pa, ea, dim)
+        datos_b = _gac__datos(pb, eb, dim)
+        puntos, aristas = _gac__pegar(pa, ea, pb, eb)
+        datos = _gac__datos(puntos, aristas, dim)
+        s_esperado = datos_a["s"] + datos_b["s"]
+        dof_esperado = (datos_a["dof_R"] + datos_b["dof_R"]
+                        + _gac_combinar(dim, 2))
+        bien = (datos["s"] == s_esperado
+                and datos["dof_R"] == dof_esperado)
+        ok = ok and bien
+        casos[nombre] = {
+            "k": 0, "s": datos["s"], "s_esperado": s_esperado,
+            "dof_R": datos["dof_R"], "dof_esperado": dof_esperado,
+            "rango_afin": datos["r"], "se_cumple": bool(bien),
+        }
+    return {
+        "casos": casos,
+        "se_cumple": bool(ok),
+        "enunciado": (
+            "Pegando dos marcos a lo largo de un k-simplex: "
+            "s(A v B) = s(A) + s(B) y dof_R(A v B) = dof_R(A) + dof_R(B) "
+            "+ C(d-k,2).  El vertice es k=0 (C(d,2) rotaciones relativas) "
+            "y la arista k=1 (C(d-1,2)=1).  La suma de tensiones es "
+            "inyectiva; con dof_Phi hay que sumar el defecto de H_UNI_131 "
+            "cuando alguna parte es plana."),
+    }
+
+
+# ---------------------------------------------------------------------------
+# Construccion del bloque
+# ---------------------------------------------------------------------------
+
+
+def _gac_jsonable(obj):
+    """Copia serializable: ``Fraction`` -> ``p/q`` y tuplas -> listas."""
+    if isinstance(obj, Fraction):
+        return "%d/%d" % (obj.numerator, obj.denominator)
+    if isinstance(obj, dict):
+        return {str(k): _gac_jsonable(v) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return [_gac_jsonable(v) for v in obj]
+    return obj
+
+
+def _gac_datos():
+    datos_forma = _gac_forma_gale()
+    datos_rango_uno = _gac_rango_uno()
+    datos_circuitos = _gac_circuitos()
+    datos_invariancia = _gac_invariancia()
+    datos_cdv = _gac_limite_cdv()
+    datos_cables = _gac_cables()
+    datos_dualidad = _gac_dualidad()
+    datos_diamante = _gac_diamante()
+    datos_invar_proy = _gac_invar_proy()
+    datos_pegado = _gac_pegado()
+    return {
+        "forma_gale": datos_forma,
+        "rango_uno": datos_rango_uno,
+        "circuitos": datos_circuitos,
+        "invariancia": datos_invariancia,
+        "limite_cdv": datos_cdv,
+        "cables": datos_cables,
+        "dualidad": datos_dualidad,
+        "diamante": datos_diamante,
+        "invar_proy": datos_invar_proy,
+        "pegado": datos_pegado,
+        "limites": {
+            "censo_psi": datos_forma["censo_total"],
+            "casos_dualidad": len(datos_dualidad["casos"]),
+            "casos_diamante": datos_diamante["total_casos"],
+            "casos_pegado": len(datos_pegado["casos"]),
+            "transformadas": sum(len(c["transformadas"])
+                                 for c in datos_invar_proy["casos"].values()),
+            "leyes": 10,
+        },
+    }
+
+
 def _indice_comprobaciones(recibo, indice):
     """Comprueba el indice progresivo ``ESTADO_PROGRESIVO_PUENTE.json``."""
     comprobaciones = []
@@ -5992,8 +7246,8 @@ def _indice_comprobaciones(recibo, indice):
     def check(nombre, ok, detalle=None):
         comprobaciones.append((nombre, bool(ok), detalle))
 
-    versiones = ["v0.%d.0" % i for i in range(1, 27)]
-    leyes = ["H_UNI_%d" % i for i in range(1, 125)]
+    versiones = ["v0.%d.0" % i for i in range(1, 28)]
+    leyes = ["H_UNI_%d" % i for i in range(1, 135)]
     check("indice_esquema",
           indice.get("esquema") == "ESTADO_PROGRESIVO_PUENTE")
     check("indice_version", indice.get("version") == VERSION)
@@ -6001,11 +7255,11 @@ def _indice_comprobaciones(recibo, indice):
     check("indice_leyes", indice.get("leyes") == leyes)
     conteos = indice.get("conteos", {})
     check("indice_conteos",
-          conteos.get("versiones") == 26
-          and conteos.get("leyes") == 124
+          conteos.get("versiones") == 27
+          and conteos.get("leyes") == 134
           and conteos.get("fundacionales") == 4
-          and conteos.get("teoremas") == 120
-          and conteos.get("leyes_verificadas") == 124
+          and conteos.get("teoremas") == 130
+          and conteos.get("leyes_verificadas") == 134
           and conteos.get("sin_duplicados") is True
           and conteos.get("sin_huecos") is True)
     bloques = indice.get("bloques", {})
@@ -6015,7 +7269,7 @@ def _indice_comprobaciones(recibo, indice):
     planas = [ley for version in versiones
               for ley in por_version.get(version, [])]
     check("indice_reparto_completo",
-          len(planas) == 124 and len(set(planas)) == 124
+          len(planas) == 134 and len(set(planas)) == 134
           and set(planas) == set(leyes))
     coincide = True
     for version, claves in bloques.items():
@@ -6045,7 +7299,24 @@ def _indice_comprobaciones(recibo, indice):
         "s_dieciseis_celdas": 2,
         "s_veinticuatro_celdas": 10,
         "clique_veinticuatro_celdas": 3,
-        "bloque_ultimo": "gale_veronese"})
+        "censo_psi_octaedro": 27,
+        "censo_psi_rejilla": 729,
+        "soportes_octaedro": {"4": 3, "6": 1},
+        "pares_k5_contraejemplo": 15,
+        "psi_definidas_positivas_k6": 10,
+        "psi_todas_negativas_k6": 0,
+        "clases_afines_bisagra": 4,
+        "pares_separados_bisagra": 6,
+        "grado_estrella_pentagonal": 4,
+        "casos_dualidad": 14,
+        "casos_diamante": 22,
+        "fallos_diamante": 0,
+        "transformadas_proyectivas": 12,
+        "casos_defecto_afin": 17,
+        "casos_pegado_vertice": 9,
+        "espejo_dual_refutado": {"16_celdas": 2, "8_celdas_dof": 22,
+                                 "24_celdas_s": 10, "24_celdas_dof": 0},
+        "bloque_ultimo": "gale_afin_circuitos"})
     check("indice_sin_float", not _tiene_float(indice))
     check("indice_sin_rutas", not _tiene_ruta(indice))
     return comprobaciones
@@ -8770,6 +10041,133 @@ def verificar(recibo, indice=None):
         "s_dieciseis_celdas": 2, "s_veinticuatro_celdas": 10,
         "clique_veinticuatro_celdas": 3, "leyes": 5})
     check("gv_todas", gv.get("todas") is True)
+    gac = recibo.get("gale_afin_circuitos", {})
+    check("gac_presente", isinstance(gac, dict) and bool(gac))
+    check("gac_claves",
+          set(gac) == {"forma_gale", "rango_uno", "circuitos", "invariancia",
+                       "limite_cdv", "cables", "dualidad", "diamante",
+                       "invar_proy", "pegado", "leyes", "todas", "limites"},
+          sorted(gac))
+    gac_auto = _gac_jsonable(_gac_datos())
+    for clave in ("forma_gale", "rango_uno", "circuitos", "invariancia",
+                  "limite_cdv", "cables", "dualidad", "diamante",
+                  "invar_proy", "pegado", "limites"):
+        check("gac_%s" % clave,
+              _gac_jsonable(gac.get(clave)) == gac_auto[clave])
+    check("gac_forma_testigo",
+          gac_auto["forma_gale"]["censo_total"] == 756
+          and all(c["censo"] == c["unicidad"] == c["psd"] == c["rango"]
+                  == c["inercia"] == c["anula_coordenadas"]
+                  and c["censo"] == (27 if c["k"] == 2 else 729)
+                  and c["k"] == c["n"] - c["d"] - 1
+                  for c in gac_auto["forma_gale"]["configuraciones"].values()))
+    check("gac_rango_uno_testigo",
+          len(gac_auto["rango_uno"]["direcciones"]) == 4
+          and all(c["clique"] and c["cero_fuera"] and c["factoriza"]
+                  and c["tamano"] >= c["dim_afin"] + 2
+                  for c in gac_auto["rango_uno"]["direcciones"])
+          and gac_auto["rango_uno"]["reciproco_falso"]["rango"] == 2
+          and gac_auto["rango_uno"]["reciproco_falso"]["psd"] is True
+          and gac_auto["rango_uno"]["reciproco_falso"]["pares_totales"] == 15)
+    check("gac_circuitos_testigo",
+          gac_auto["circuitos"]["censo"] == {"4": 3, "6": 1}
+          and gac_auto["circuitos"]["sin_soporte_d_mas_2"] is True
+          and sum(1 for c in gac_auto["circuitos"]["detalles"]
+                  if c["minimo"]) == 3)
+    check("gac_invariancia_testigo",
+          gac_auto["invariancia"]["casos"]["afin"]["psi_igual"] is True
+          and gac_auto["invariancia"]["casos"]["afin"]["determinante"] == 8
+          and gac_auto["invariancia"]["casos"]["proyectiva"][
+              "psi_igual"] is False
+          and gac_auto["invariancia"]["casos"]["proyectiva"][
+              "determinante"] == 2
+          and all(c["omega_igual"] for c
+                  in gac_auto["invariancia"]["casos"].values()))
+    check("gac_cdv_testigo",
+          gac_auto["limite_cdv"]["eps"] == "1/100"
+          and gac_auto["limite_cdv"]["casos"]["psi_identidad"][
+              "patron_roto"] is True
+          and gac_auto["limite_cdv"]["casos"]["psi_identidad"][
+              "pares_nulos"] == 4
+          and gac_auto["limite_cdv"]["casos"]["psi_identidad"][
+              "inercia_antes"] == [2, 0, 4]
+          and gac_auto["limite_cdv"]["casos"]["psi_identidad"][
+              "inercia_despues"] == [2, 1, 3]
+          and gac_auto["limite_cdv"]["casos"]["psi_2_1_1_1"][
+              "patron_roto"] is False)
+    check("gac_cables_testigo",
+          gac_auto["cables"]["psi_definidas_positivas"] == 10
+          and gac_auto["cables"]["psi_todas_negativas"] == 0
+          and gac_auto["cables"]["clases_afines"] == 4
+          and gac_auto["cables"]["pares_separados"] == 6
+          and all(c["rango"] == 11 and c["dof"] == 1 and c["s"] == 0
+                  for c in gac_auto["cables"]["bisagra"].values())
+          and gac_auto["cables"]["teorema_dimension"][
+              "vectores_maximos_r2"] == 3)
+    check("gac_dualidad_testigo",
+          len(gac_auto["dualidad"]["casos"]) == 14
+          and len(gac_auto["dualidad"]["defecto_casos"]) == 17
+          and all(c["s"] == c["M"] - c["rankPhi"]
+                  and c["dof"] == c["Ebar"] - c["rankPhi"]
+                  for c in gac_auto["dualidad"]["casos"].values())
+          and gac_auto["dualidad"]["colineales_r3"]["defecto"] == 5)
+    check("gac_diamante_testigo",
+          gac_auto["diamante"]["total_casos"] == 22
+          and gac_auto["diamante"]["fallos"] == 0
+          and all(c["dof_phi"] + c["rankPhi"] == c["Ebar"]
+                  and c["s"] + c["rankPhi"] == c["M"]
+                  and c["dof_R"] + c["rankR"] == c["N"]
+                  and c["s"] + c["rankR"] == c["E"]
+                  and c["dof_phi"] + c["rankR"] == c["N"] - c["defecto"]
+                  and c["M"] + c["N"] == c["E"] + c["Ebar"] + c["defecto"]
+                  for c in gac_auto["diamante"]["casos"].values()))
+    check("gac_invar_proy_testigo",
+          set(gac_auto["invar_proy"]["casos"]) == {
+              "cubo", "k33_plano", "k4_plano", "octaedro"}
+          and sum(len(c["transformadas"])
+                  for c in gac_auto["invar_proy"]["casos"].values()) == 12
+          and gac_auto["invar_proy"]["singular_k33"]["determinante"] == 0
+          and gac_auto["invar_proy"]["singular_k33"]["cambia"] is True
+          and gac_auto["invar_proy"]["singular_k33"]["s"] == 4
+          and gac_auto["invar_proy"]["singular_k33"]["rankPhi"] == 6)
+    check("gac_pegado_testigo",
+          len(gac_auto["pegado"]["casos"]) == 9
+          and all(c["s"] == c["s_esperado"]
+                  and c["dof_R"] == c["dof_esperado"]
+                  for c in gac_auto["pegado"]["casos"].values()))
+    gac_leyes = gac.get("leyes", {})
+    gac_nombres = ("H_UNI_125", "H_UNI_126", "H_UNI_127", "H_UNI_128",
+                   "H_UNI_129", "H_UNI_130", "H_UNI_131", "H_UNI_132",
+                   "H_UNI_133", "H_UNI_134")
+    check("gac_leyes_claves", set(gac_leyes) == set(gac_nombres),
+          sorted(gac_leyes))
+    for nombre in gac_nombres:
+        ley = gac_leyes.get(nombre, {})
+        check("%s: gac_se_cumple" % nombre,
+              ley.get("se_cumple") is True and ley.get("nombre") == nombre
+              and ley.get("sin_float") is True
+              and ley.get("sin_rutas_absolutas") is True)
+    check("gac_leyes_detalle",
+          gac_leyes.get("H_UNI_125", {}).get("censo_total") == 756
+          and gac_leyes.get("H_UNI_126", {}).get("reciproco_falso")
+          == gac_auto["rango_uno"]["reciproco_falso"]
+          and gac_leyes.get("H_UNI_127", {}).get("censo")
+          == {"4": 3, "6": 1}
+          and gac_leyes.get("H_UNI_130", {}).get(
+              "psi_definidas_positivas") == 10
+          and gac_leyes.get("H_UNI_130", {}).get("psi_todas_negativas") == 0
+          and gac_leyes.get("H_UNI_130", {}).get("clases_afines") == 4
+          and gac_leyes.get("H_UNI_131", {}).get("casos") == 14
+          and gac_leyes.get("H_UNI_131", {}).get("defecto_casos") == 17
+          and gac_leyes.get("H_UNI_132", {}).get("total_casos") == 22
+          and gac_leyes.get("H_UNI_132", {}).get("fallos") == 0
+          and gac_leyes.get("H_UNI_133", {}).get("casos") == 4
+          and gac_leyes.get("H_UNI_133", {}).get("singular_cambia") is True
+          and gac_leyes.get("H_UNI_134", {}).get("casos") == 9)
+    check("gac_limites_testigo", gac.get("limites") == {
+        "censo_psi": 756, "casos_dualidad": 14, "casos_diamante": 22,
+        "casos_pegado": 9, "transformadas": 12, "leyes": 10})
+    check("gac_todas", gac.get("todas") is True)
 
     consistencia = recibo.get("consistencia", {})
     afirmaciones = consistencia.get("afirmaciones", [])

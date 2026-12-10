@@ -1,8 +1,8 @@
-"""Indice progresivo del corpus (``v0.26.0``, ``H_UNI_124``).
+"""Indice progresivo del corpus (``v0.27.0``, ``H_UNI_134``).
 
 El indice ``ESTADO_PROGRESIVO_PUENTE.json`` publica, de forma determinista,
-la lista de versiones ``v0.1.0``-``v0.26.0``, la lista completa de leyes
-``H_UNI_1``-``H_UNI_124``, el reparto de leyes por version y los conteos e
+la lista de versiones ``v0.1.0``-``v0.27.0``, la lista completa de leyes
+``H_UNI_1``-``H_UNI_134``, el reparto de leyes por version y los conteos e
 invariantes clave del corpus.  Se construye desde el recibo (solo nombres y
 estructura, nunca valores de sello) y no contiene ``float``, red, reloj ni
 rutas absolutas.
@@ -11,8 +11,8 @@ rutas absolutas.
 from . import __version__
 
 ESQUEMA = "ESTADO_PROGRESIVO_PUENTE"
-VERSIONES = tuple("v0.%d.0" % i for i in range(1, 27))
-LEYES = tuple("H_UNI_%d" % i for i in range(1, 125))
+VERSIONES = tuple("v0.%d.0" % i for i in range(1, 28))
+LEYES = tuple("H_UNI_%d" % i for i in range(1, 135))
 FUNDACIONALES = tuple("H_UNI_%d" % i for i in range(1, 5))
 
 #: Reparto aditivo: version -> claves de primer nivel del recibo.
@@ -44,9 +44,10 @@ BLOQUES = {
                 "atlas_prestress_estructural"),
     "v0.25.0": ("estratos_gauge_afin",),
     "v0.26.0": ("gale_veronese",),
+    "v0.27.0": ("gale_afin_circuitos",),
 }
 
-#: Invariantes exactos del bloque ``v0.26.0`` (constantes del corpus).
+#: Invariantes exactos del bloque ``v0.27.0`` (constantes del corpus).
 INVARIANTES = {
     "aritmetica": "int, Fraction y Q(sqrt 5); sin float, red ni reloj",
     "casos_afines": 5,
@@ -61,7 +62,24 @@ INVARIANTES = {
     "s_dieciseis_celdas": 2,
     "s_veinticuatro_celdas": 10,
     "clique_veinticuatro_celdas": 3,
-    "bloque_ultimo": "gale_veronese",
+    "censo_psi_octaedro": 27,
+    "censo_psi_rejilla": 729,
+    "soportes_octaedro": {"4": 3, "6": 1},
+    "pares_k5_contraejemplo": 15,
+    "psi_definidas_positivas_k6": 10,
+    "psi_todas_negativas_k6": 0,
+    "clases_afines_bisagra": 4,
+    "pares_separados_bisagra": 6,
+    "grado_estrella_pentagonal": 4,
+    "casos_dualidad": 14,
+    "casos_diamante": 22,
+    "fallos_diamante": 0,
+    "transformadas_proyectivas": 12,
+    "casos_defecto_afin": 17,
+    "casos_pegado_vertice": 9,
+    "espejo_dual_refutado": {"16_celdas": 2, "8_celdas_dof": 22,
+                             "24_celdas_s": 10, "24_celdas_dof": 0},
+    "bloque_ultimo": "gale_afin_circuitos",
 }
 
 

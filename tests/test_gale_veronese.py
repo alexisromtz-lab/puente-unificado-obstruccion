@@ -282,7 +282,7 @@ class PruebasRecibo(Base):
         self.assertIn(CLAVE, self.recibo)
         self.assertEqual(json_canonico(self.recibo[CLAVE]),
                          json_canonico(self.bloque))
-        self.assertEqual(self.recibo["version"], "0.26.0")
+        self.assertEqual(self.recibo["version"], "0.27.0")
 
     def test_sello(self):
         self.assertTrue(verificar_sello(self.recibo))
@@ -320,14 +320,14 @@ class PruebasRecibo(Base):
 class PruebasIndice(Base):
     def test_estructura_base(self):
         base = epg.estructura()
-        self.assertEqual(base["version"], "0.26.0")
+        self.assertEqual(base["version"], "0.27.0")
         self.assertEqual(base["versiones"],
-                         ["v0.%d.0" % i for i in range(1, 27)])
+                         ["v0.%d.0" % i for i in range(1, 28)])
         self.assertEqual(base["leyes"],
-                         ["H_UNI_%d" % i for i in range(1, 125)])
-        self.assertEqual(base["conteos"]["versiones"], 26)
-        self.assertEqual(base["conteos"]["leyes"], 124)
-        self.assertEqual(base["conteos"]["teoremas"], 120)
+                         ["H_UNI_%d" % i for i in range(1, 135)])
+        self.assertEqual(base["conteos"]["versiones"], 27)
+        self.assertEqual(base["conteos"]["leyes"], 134)
+        self.assertEqual(base["conteos"]["teoremas"], 130)
 
     def test_bloque_ultimo(self):
         indice = epg.estado_progresivo(self.recibo)
@@ -336,7 +336,7 @@ class PruebasIndice(Base):
                          list(LEYES))
         self.assertTrue(indice["conteos"]["sin_duplicados"])
         self.assertTrue(indice["conteos"]["sin_huecos"])
-        self.assertEqual(indice["conteos"]["leyes_verificadas"], 124)
+        self.assertEqual(indice["conteos"]["leyes_verificadas"], 134)
         self.assertEqual(indice["invariantes"]["s_veinticuatro_celdas"], 10)
         self.assertEqual(indice["invariantes"]["clique_veinticuatro_celdas"],
                          3)
@@ -418,7 +418,7 @@ class PruebasMutacion(Base):
             self.assertIn("gv_", proceso.stdout)
 
     def test_version(self):
-        self.assertEqual(__version__, "0.26.0")
+        self.assertEqual(__version__, "0.27.0")
 
 
 if __name__ == "__main__":

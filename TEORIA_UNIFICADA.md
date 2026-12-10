@@ -4017,7 +4017,7 @@ dato de representante.
 
 El bloque es aditivo, determinista y exacto: no usa `float`, red, reloj ni rutas
 absolutas. Publica el índice `ESTADO_PROGRESIVO_PUENTE.json` con las versiones
-`v0.1.0`–`v0.26.0` y las leyes `H_UNI_1`–`H_UNI_124` (`4` fundacionales y `120`
+`v0.1.0`–`v0.27.0` y las leyes `H_UNI_1`–`H_UNI_134` (`4` fundacionales y `130`
 teoremas), y el verificador autónomo lo reconstruye desde el recibo.
 
 La **600-celdas** queda como conjetura abierta, no como ley. Con `n = 120`,
@@ -4031,7 +4031,125 @@ mutación y suite) pasa con `RC 0`.
 
 ---
 
-## 32. Determinismo y verificabilidad
+## 32. Capa afín, circuitos y dualidad de pares (`v0.27.0`)
+
+El bloque `gale_afin_circuitos` profundiza la capa de Gale de `§31` en tres
+frentes: la **unicidad afín** de la forma `X`, la **estructura de los circuitos**
+del soporte y la **dualidad de pares** entre `Φ_Ē` (sobre `Sym²(k)`) y `R`
+(sobre los desplazamientos). Todo se calcula con enteros y `Fraction`; sin
+`float`.
+
+### 32.1 Unicidad afín de la forma de Gale (`H_UNI_125`)
+
+Sea `A` (`n × (d+1)`) de filas `a_i = (p_i, 1)`, `k = n − d − 1` y `G` (`n × k`)
+una base de `ker Aᵀ`. Toda autotensión es `Ω = G X Gᵀ` con `X ∈ Sym(k)`. Como
+`GᵀG` es invertible,
+
+```
+X = (GᵀG)⁻¹ Gᵀ Ω G (GᵀG)⁻¹,
+```
+
+así que `X` es única y `Ω ⪰ 0 ⇔ X ⪰ 0`, `rango Ω = rango X`,
+`inercia(Ω) = inercia(X) + (n − k, 0, 0)`. El censo cierra `27` formas en el
+octaedro (`R³`) y `729` en la rejilla (`R²`): en todas, censo, unicidad, PSD,
+rango, inercia y anulación de coordenadas coinciden. La unicidad convierte
+`Sym²(k)` en un modelo **exacto** del espacio de tensiones, no en una
+parametrización con núcleo.
+
+### 32.2 Rango uno y el recíproco falso (`H_UNI_126`)
+
+`rango Ω = 1` implica `Ω = g gᵀ`, el soporte es un clique y
+`|supp| ≥ dim_afín(supp) + 2`; el octaedro da `4` direcciones de rango uno, todas
+clique y nulas fuera. Pero el recíproco falla: con seis puntos genéricos de `R³`
+y `X = [[2,1],[1,1]] ≻ 0`, `Ω` es PSD de **rango 2** con los `15` pares no nulos.
+La lección es aritmética: `Ω ⪰ 0` y `soporte completo` no fuerzan `rango 1`; hace
+falta la descomposición explícita `X = c u uᵀ`.
+
+### 32.3 Circuitos y la cota del soporte (`H_UNI_127`)
+
+La cota correcta es `|supp| = dim_afín(supp) + 2`, no `d + 2`: el soporte se mide
+en su propia dimensión afín. En el octaedro los circuitos mínimos son los tres
+cuadrados coplanares y el hexágono, con censo `{4: 3, 6: 1}`; no aparecen
+soportes de tamaño `5`. Es la versión geométrica de la rigidez de Laman: la
+dependencia afín de `dim_afín + 2` puntos es la unidad mínima.
+
+### 32.4 Invariancia de base y caso afín (`H_UNI_128`)
+
+Una proyectividad `D` actúa como `Ω' = D Ω D`. Eligiendo la base canónica
+transportada `G' = D G M` se recupera `X' = M⁻¹ X M⁻ᵀ`. Sólo cuando `D` es afín
+(`c = 0`) se tiene `M = I` y `X' = X`: la forma `X` es invariante afín pero no
+proyectiva. Los testigos fijan la distinción (`det = 8` afín, `det = 2`
+proyectivo).
+
+### 32.5 El límite de Colin de Verdière (`H_UNI_129`)
+
+La tentación de aproximar el patrón de ceros con `Ω − ε 11ᵀ` se refuta: la
+perturbación destruye la PSD (inercia `(2,0,4) → (2,1,3)`) y, si el soporte no es
+completo, introduce `−ε` fuera de las aristas. Deja de ser matriz de Colin de
+Verdière: el soporte exacto es irreducible a una regularización escalar.
+
+### 32.6 Cables, bisagra y el teorema de dimensión (`H_UNI_130`)
+
+En `K₆/R³` hay `10` formas `X ≻ 0` y **ninguna** con los `15` pares negativos: no
+existe tensión superestable de sólo cables. En `R²`, tres vectores con productos
+dos a dos negativos ya dependen positivamente; no cabe un cuarto
+(`vectores_maximos_r2 = 3`). La bisagra `K₆ − e` conserva `(rango, dof, s)` pero
+separa `4` clases afines y `6` pares: la geometría cambia sin cambiar los
+invariantes de rango.
+
+### 32.7 Dualidad de pares y el diamante (`H_UNI_131`, `H_UNI_132`)
+
+Para los `14` casos de dualidad y los `17` del banco de defecto se cumple
+
+```
+s = M − rango Φ_Ē,    dof_Φ = |Ē| − rango Φ_Ē,    s = E − rango R.
+```
+
+El `dof` de `Φ` es el del marco en su propio espacio afín: el ambiente difiere en
+`C(n−r,2) − C(n−d,2)`, nulo sii `r = d`. Sobre los `22` casos del diamante
+(`14 + 8` pegados) y con `0` fallos se tienen simultáneamente
+
+```
+s + rango Φ = M,      dof_Φ + rango Φ = |Ē|,
+dof_R + rango R = N,  s + rango R = E,
+rango R − rango Φ = E − M.
+```
+
+El **defecto** `δ = C(n−r,2) − C(n−d,2) = dof_R − dof_Φ` cierra el sistema:
+`dof_Φ + rango R = N − δ` y `M + N = C(n,2) + δ`, que colapsa a
+`M + N = E + |Ē| = C(n,2)` exactamente cuando `r = d`. El espejo ingenuo
+«policoro dual» queda refutado (`s(16-celdas) = 2` frente a
+`dof(8-celdas) = 22`; `s(24-celdas) = 10` frente a `dof(24-celdas) = 0`): la
+dualidad correcta es la de **pares** `Φ`/`R`.
+
+### 32.8 Invariancia proyectiva, su trampa y el pegado (`H_UNI_133`, `H_UNI_134`)
+
+Toda proyectividad invertible conserva `(s, dof, rango Φ, rango R)`; las `4`
+configuraciones con sus `3` transformadas (`12` casos) lo confirman. Con matriz
+**singular** el enunciado es **falso**: `K₃,₃` colapsa sobre la recta `y = 1`
+(`det = 0`), `s` pasa de `1` a `4` y `rango Φ` a `6`. La dualidad de pares exige
+invertibilidad y el bloque publica el contraejemplo.
+
+Al pegar dos marcos a lo largo de un `k`-símplex, en `9` pares (`8` por vértice
+y `1` por arista),
+
+```
+s(A ∨ B) = s(A) + s(B),    dof_R(A ∨ B) = dof_R(A) + dof_R(B) + C(d−k,2).
+```
+
+El vértice es `k = 0` (`3` rotaciones relativas) y la arista `k = 1` (`1`). Es
+la lectura *body-hinge*: `k = 1` es una bisagra, `k = 2` una cara rígida y
+`k = 0` una rótula esférica. La suma de tensiones es inyectiva; con `dof_Φ` hay
+que sumar el defecto de `H_UNI_131` cuando alguna parte es plana.
+
+Cierre: `H_UNI_125`–`H_UNI_134` quedan como teoremas exactos y el índice sube a
+`134` leyes, `27` versiones y `130` teoremas.
+El corpus se cierra en `1 905` pruebas, un `--self-test` ampliado y un
+verificador autónomo que reconstruye todas las capas.
+
+---
+
+## 33. Determinismo y verificabilidad
 
 
 
@@ -4051,7 +4169,7 @@ solo la biblioteca estándar.
 
 ---
 
-## 33. Resumen de magnitudes exactas
+## 34. Resumen de magnitudes exactas
 
 ```
 C_3:  det A = 2,  SNF (1,1,2),  torsión Z/2,  Δ = 1,

@@ -341,7 +341,7 @@ class PruebasBloque(Base):
 
     def test_recibo_contiene_bloque(self):
         self.assertIn(CLAVE, self.recibo)
-        self.assertEqual(self.recibo["version"], "0.26.0")
+        self.assertEqual(self.recibo["version"], "0.27.0")
         self.assertTrue(self.recibo[CLAVE]["todas"])
         resultado = verificar_estructura(self.recibo)
         nombres = {c["comprobacion"] for c in resultado["comprobaciones"]}
@@ -435,7 +435,7 @@ class PruebasMutacion(Base):
             self.assertIn("ine_testigo", proceso.stdout)
 
     def test_version(self):
-        self.assertEqual(__version__, "0.26.0")
+        self.assertEqual(__version__, "0.27.0")
 
 
 class PruebasCompatibilidad(unittest.TestCase):

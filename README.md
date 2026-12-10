@@ -1,6 +1,6 @@
 # Puente Unificado de Obstrucciones de Frontera
 
-**v0.26.0** — una misma obstrucción de frontera, vista por seis lentes exactas,
+**v0.27.0** — una misma obstrucción de frontera, vista por seis lentes exactas,
 con sus correcciones de orden superior (copa, Massey y Möbius ternario), su
 geometría (el complejo de consistencia y la torre de la obstrucción), su
 **progresión** (la persistencia exacta de la filtración por tamaño de coalición),
@@ -63,7 +63,10 @@ escalar `τ(ω) = tr Ω/2`, el gauge de escala `Ω² = (tr Ω/r) Ω`, el teorema
 rango uno, la refutación de `H5`, el índice progresivo del corpus y la
 **dualidad de Gale–Veronese**: la fusión antipodal en `β_d`, la identidad
 `dim S = dim Sym²(W) − rango Φ_Ē`, el puente con `s = |E| − rango R` y la
-ausencia de direcciones de rango uno.
+ausencia de direcciones de rango uno, y su **capa afín y de circuitos**: la
+unicidad de `X`, la cota `|supp| = dim_afín + 2`, el límite de Colin de
+Verdière, la dualidad de pares `Φ`/`R` con su diamante de identidades y la
+refutación del espejo dual de politopos.
 
 Este repositorio es una *piedra de Rosetta ejecutable*: no afirma que seis teorías
 "se parezcan", sino que **calcula** un único sistema acoplado canónico y demuestra,
@@ -1992,7 +1995,88 @@ como ley.
 
 ---
 
-## 27. Hipótesis del puente
+## 27. Capa afín, circuitos y dualidad de pares (`v0.27.0`)
+
+`v0.26.0` fijó la forma de Gale `Ω = G X Gᵀ` y la identidad
+`s = |E| − rango R`. `v0.27.0` baja a la capa **afín**: cuándo `X` es única, qué
+direcciones de rango uno existen, dónde viven los circuitos y cómo se enlazan
+las dos vías de recuento —`Φ` sobre `Sym²(k)` y `R` sobre los desplazamientos—
+en un **diamante** de identidades exactas. Sin un `float`.
+
+**Forma de Gale afín (`H_UNI_125`).** Con `k = n − d − 1`, toda `Ω = G X Gᵀ` es
+una tensión y `X` es única:
+`X = (GᵀG)⁻¹ Gᵀ Ω G (GᵀG)⁻¹`. Además `Ω ⪰ 0 ⇔ X ⪰ 0`,
+`rango Ω = rango X` e `inercia(Ω) = inercia(X) + (n − k, 0, 0)`. El censo cierra
+`27` formas en el octaedro sobre `R³` y `729` en la rejilla sobre `R²`, todas
+con censo `= unicidad = PSD = rango = inercia = anula_coordenadas`.
+
+**Rango uno (`H_UNI_126`).** `rango Ω = 1` implica `Ω = g gᵀ`, soporte clique y
+`|supp| ≥ dim_afín(supp) + 2`; el octaedro exhibe `4` direcciones de rango uno,
+todas clique y nulas fuera. El **recíproco es falso**: seis puntos genéricos de
+`R³` con `X = [[2,1],[1,1]] ≻ 0` dan `Ω` PSD de rango `2` con los `15` pares no
+nulos. La positividad semidefinida no basta para el rango uno.
+
+**Circuitos (`H_UNI_127`).** La cota del soporte mínimo es
+`|supp| = dim_afín(supp) + 2`, **no** `d + 2`. En el octaedro los circuitos son
+los tres cuadrados coplanares más el hexágono: censo `{4: 3, 6: 1}`, sin soportes
+de tamaño `5`.
+
+**Invariancia de base (`H_UNI_128`).** Bajo una proyectividad `Ω' = D Ω D`
+siempre; con base canónica `G' = D G M` y `X' = M⁻¹ X M⁻ᵀ`. Sólo en el caso afín
+(`c = 0`) es `M = I` y `X' = X`. El testigo proyectivo (determinante `2`) cambia
+`X`; el afín (determinante `8`) no.
+
+**Límite de Colin de Verdière (`H_UNI_129`).** `Ω − ε 11ᵀ` deja de ser PSD
+(inercia `(2,0,4) → (2,1,3)`) y, si el soporte no es completo, aparecen entradas
+`−ε` fuera de las aristas: el patrón de ceros se rompe y no es matriz de Colin de
+Verdière. La perturbación no es un atajo legítimo.
+
+**Cables y bisagra (`H_UNI_130`).** En `K₆/R³` hay `10` formas `X ≻ 0` y
+**ninguna** con los `15` pares negativos: no hay tensión superestable de sólo
+cables. En `R²`, tres vectores con productos dos a dos negativos ya dependen
+positivamente, luego no cabe un cuarto (`vectores_maximos_r2 = 3`). La bisagra
+`K₆ − e` conserva `(rango, dof, s) = (11, 1, 0)` pero separa `4` clases afines y
+`6` pares.
+
+**Dualidad de pares (`H_UNI_131`).** Para los `14` casos de dualidad y los `17`
+del banco de defecto: `s = M − rango Φ_Ē`, `dof_Φ = |Ē| − rango Φ_Ē` y
+`s = E − rango R`. El `dof` de `Φ` es el del marco en **su propio** espacio afín;
+el ambiente difiere exactamente en `C(n−r,2) − C(n−d,2)`, nulo sii `r = d`.
+
+**El diamante (`H_UNI_132`).** `22` casos (`14` de dualidad más `8` pegados) y
+`0` fallos. Se cumplen, a la vez,
+`s + rango Φ = M`, `dof_Φ + rango Φ = |Ē|`, `dof_R + rango R = N`,
+`s + rango R = E` y `rango R − rango Φ = E − M`. El **defecto**
+`δ = C(n−r,2) − C(n−d,2) = dof_R − dof_Φ` enlaza las dos vías:
+`dof_Φ + rango R = N − δ` y `M + N = C(n,2) + δ`, que se reduce a
+`M + N = E + |Ē| = C(n,2)` sii `r = d`.
+
+**Invariancia proyectiva y su trampa (`H_UNI_133`).** Toda proyectividad
+invertible conserva `(s, dof, rango Φ, rango R)`: las cónicas por los puntos van
+a cónicas por las imágenes (`4` configuraciones × `3` transformadas `= 12`). Con
+matriz **singular** el enunciado es **falso**: `K₃,₃` colapsa sobre la recta
+`y = 1` (`det = 0`), `s` pasa de `1` a `4` y `rango Φ` a `6`. La dualidad de
+pares necesita invertibilidad; se documenta el contraejemplo, no se extrapola.
+
+**Pegado por símplex (`H_UNI_134`).** En `9` pares (`8` por vértice y `1` por
+arista), `s(A ∨ B) = s(A) + s(B)` y
+`dof_R(A ∨ B) = dof_R(A) + dof_R(B) + C(d−k,2)`, con `k` la dimensión del símplex
+compartido: `3` por vértice (`k = 0`) y `1` por arista (`k = 1`). La suma de
+tensiones es inyectiva; con `dof_Φ` hay que sumar el defecto de `H_UNI_131`
+cuando alguna parte es plana.
+
+**Espejo dual refutado.** El espejo ingenuo «policoro dual» **no** es una ley:
+`s(16-celdas) = 2` frente a `dof(8-celdas) = 22`, y `s(24-celdas) = 10` frente a
+`dof(24-celdas) = 0`. La dualidad correcta es la de **pares** (`Φ`/`R`), no la de
+polítopos.
+
+**Índice, cierre (`H_UNI_134`).** El bloque publica `v0.1.0`–`v0.27.0` y
+`H_UNI_1`–`H_UNI_134` (`4` fundacionales y `130` teoremas). Es aditivo,
+determinista y exacto: no usa `float`, red, reloj ni rutas absolutas.
+
+---
+
+## 28. Hipótesis del puente
 
 - **H_UNI_1 (misma familia):** las seis lentes se calculan sobre la misma matriz
   de incidencia y el mismo vector de holonomía.
@@ -2096,7 +2180,7 @@ verificador como en el autónomo.
 
 ---
 
-## 28. Grados de libertad
+## 29. Grados de libertad
 
 El sistema tiene `k` variables `x_i` y `k` restricciones. Para `C_3` el sistema es
 cuadrado con `det A = 2`, sin grados de libertad racionales: la solución es única
@@ -2109,7 +2193,7 @@ reaparece como clase topológica esencial de `K` (`dof_algebraico + dof_topologi
 
 ---
 
-## 29. Uso
+## 30. Uso
 
 ```bash
 # Pruebas
@@ -2135,7 +2219,7 @@ Dos emisiones consecutivas son **byte a byte idénticas** (`cmp` RC 0).
 
 ---
 
-## 30. Estructura
+## 31. Estructura
 
 ```
 puente.py                          lanzador de la CLI
@@ -2174,12 +2258,13 @@ src/puente_unificado/
   atlas_prestress_estructural.py  atlas estructural del prestress H_UNI_108-113
   estratos_gauge_afin.py  capas afin/escalar/gauge, rango 1 y H5 H_UNI_114-119
   gale_veronese.py    dualidad de Gale, Veronese y rango uno H_UNI_120-124
+  gale_afin_circuitos.py  capa afin, circuitos y dualidad de pares H_UNI_125-134
   estado_progresivo.py  indice progresivo del corpus
   recibo.py           construcción y esquema del recibo
   verificador.py      verificación estructural y por recomputo
   cli.py              códigos de salida
-tests/                1835 pruebas exactas
-ESTADO_PROGRESIVO_PUENTE.json  indice progresivo v0.1.0-v0.26.0 (raiz)
+tests/                1905 pruebas exactas
+ESTADO_PROGRESIVO_PUENTE.json  indice progresivo v0.1.0-v0.27.0 (raiz)
 TEORIA_UNIFICADA.md   desarrollo matemático
 VISION_ESTRATEGICA.md mapa de conexiones y caminos de expansion
 ```
@@ -2188,21 +2273,24 @@ Todas las rutas son relativas; el recibo no contiene rutas absolutas ni variable
 
 ---
 
-## 31. Visión estratégica y caminos de expansión
+## 32. Visión estratégica y caminos de expansión
 
 `VISION_ESTRATEGICA.md` reúne el mapa de conexiones que sostiene el corpus y los
 caminos de expansión propuestos. No es un teorema: es la agenda de trabajo.
 
-- **Lo certificado:** `26` versiones, `124` leyes y `1 835` pruebas exactas.
+- **Lo certificado:** `27` versiones, `134` leyes y `1 905` pruebas exactas.
 - **La separación que ordena todo:** la combinatoria de `Ω` (rango, núcleo,
   inercia, indefinición) es *realization-independiente*; la geometría entra solo
   por `S(G,p)` y por el soporte canónico `ker R ∩ T^⊥`.
 - **Bloque cerrado (`v0.26.0`):** dualidad de Gale–Veronese, fórmula
   `s(β_d) = d(d−3)/2`, puente con `s = |E| − rango R` y ausencia de rango uno;
   las 600-celdas quedan como conjetura abierta (`s ≡ 250 mod 11`).
-- **Siguiente bloque propuesto (`v0.27.0`):** invariancia proyectiva de la
-  superestabilidad de Connelly (`Ω ↦ WΩW`), auditor externo
-  `--auditar-marco-externo` y certificación racional de las 600-celdas.
+- **Bloque cerrado (`v0.27.0`):** capa afín, circuitos y dualidad de pares;
+  el diamante `Φ`/`R` con `22` casos y `0` fallos, el espejo dual de
+  politopos refutado y la trampa de la proyectividad singular.
+- **Siguiente bloque propuesto (`v0.28.0`):** auditor externo
+  `--auditar-marco-externo`, certificación racional de las 600-celdas y
+  métricas `Q(√5)` (`sin 36° ∉ Q(√5)`).
 - **Mejora de herramienta de mayor impacto:** caché determinista del recibo
   (dominado por `construir_recibo`, ≈ 90–150 s) invalidada por versión y hash de
   módulos, sin alterar el sello ni el recomputo.

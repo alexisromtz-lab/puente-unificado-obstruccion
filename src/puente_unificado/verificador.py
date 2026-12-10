@@ -3481,6 +3481,184 @@ def _estructura_est(bloque):
     return comprobaciones
 
 
+def _estructura_gac(bloque):
+    """Comprueba ``gale_afin_circuitos`` (v0.27.0).
+
+    Recalcula desde cero ``H_UNI_125``-``H_UNI_134`` (forma de Gale,
+    rango uno, circuitos, invariancia, limite de Colin de Verdiere,
+    cables, dualidad de pares, diamante, invariancia proyectiva y pegado
+    en un vertice) y compara el bloque completo con el recibo.
+    """
+    if not isinstance(bloque, dict):
+        return [_comprobacion("gac_presente", False, None)]
+    comprobaciones = [_comprobacion("gac_presente", True)]
+    comprobaciones.append(_comprobacion(
+        "gac_claves",
+        set(bloque) == {"forma_gale", "rango_uno", "circuitos", "invariancia",
+                        "limite_cdv", "cables", "dualidad", "diamante",
+                        "invar_proy", "pegado", "leyes", "todas", "limites"},
+        sorted(bloque)))
+
+    from . import gale_afin_circuitos as gac
+    from .exacto import a_jsonable
+
+    bloque = a_jsonable(bloque)
+    try:
+        actual = a_jsonable(gac.construir_gale_afin_circuitos())
+    except (KeyError, TypeError, ValueError, IndexError, ZeroDivisionError):
+        actual = None
+    comprobaciones.append(_comprobacion(
+        "gac_forma_gale",
+        actual is not None
+        and bloque.get("forma_gale") == actual["forma_gale"]
+        and actual["forma_gale"]["censo_total"] == 756
+        and actual["forma_gale"]["configuraciones"]["octaedro_r3"]["censo"]
+        == 27
+        and actual["forma_gale"]["configuraciones"]["rejilla_r2"]["censo"]
+        == 729
+        and all(c["se_cumple"] and c["censo"] == c["unicidad"] == c["psd"]
+                and c["censo"] == c["rango"] == c["inercia"]
+                and c["k"] == c["n"] - c["d"] - 1
+                for c in actual["forma_gale"]["configuraciones"].values())))
+    comprobaciones.append(_comprobacion(
+        "gac_rango_uno",
+        actual is not None
+        and bloque.get("rango_uno") == actual["rango_uno"]
+        and len(actual["rango_uno"]["direcciones"]) == 4
+        and all(c["se_cumple"] and c["clique"] and c["cero_fuera"]
+                and c["factoriza"] and c["tamano"] >= c["dim_afin"] + 2
+                for c in actual["rango_uno"]["direcciones"])
+        and actual["rango_uno"]["reciproco_falso"]["pares_no_nulos"] == 15
+        and actual["rango_uno"]["reciproco_falso"]["pares_totales"] == 15
+        and actual["rango_uno"]["reciproco_falso"]["rango"] == 2
+        and actual["rango_uno"]["reciproco_falso"]["psd"] is True))
+    comprobaciones.append(_comprobacion(
+        "gac_circuitos",
+        actual is not None
+        and bloque.get("circuitos") == actual["circuitos"]
+        and actual["circuitos"]["censo"] == {"4": 3, "6": 1}
+        and actual["circuitos"]["sin_soporte_d_mas_2"] is True
+        and sum(1 for c in actual["circuitos"]["detalles"] if c["minimo"])
+        == 3))
+    comprobaciones.append(_comprobacion(
+        "gac_invariancia",
+        actual is not None
+        and bloque.get("invariancia") == actual["invariancia"]
+        and actual["invariancia"]["casos"]["afin"]["cambio_identidad"] is True
+        and actual["invariancia"]["casos"]["afin"]["psi_igual"] is True
+        and actual["invariancia"]["casos"]["afin"]["determinante"] == 8
+        and actual["invariancia"]["casos"]["proyectiva"][
+            "cambio_identidad"] is False
+        and actual["invariancia"]["casos"]["proyectiva"]["psi_igual"] is False
+        and actual["invariancia"]["casos"]["proyectiva"][
+            "determinante"] == 2
+        and all(c["omega_igual"] and c["se_cumple"]
+                for c in actual["invariancia"]["casos"].values())))
+    comprobaciones.append(_comprobacion(
+        "gac_limite_cdv",
+        actual is not None
+        and bloque.get("limite_cdv") == actual["limite_cdv"]
+        and actual["limite_cdv"]["eps"] == "1/100"
+        and actual["limite_cdv"]["casos"]["psi_identidad"]["patron_roto"]
+        is True
+        and actual["limite_cdv"]["casos"]["psi_identidad"]["pares_nulos"] == 4
+        and actual["limite_cdv"]["casos"]["psi_identidad"]["inercia_antes"]
+        == [2, 0, 4]
+        and actual["limite_cdv"]["casos"]["psi_identidad"][
+            "inercia_despues"] == [2, 1, 3]
+        and actual["limite_cdv"]["casos"]["psi_2_1_1_1"]["patron_roto"]
+        is False))
+    comprobaciones.append(_comprobacion(
+        "gac_cables",
+        actual is not None
+        and bloque.get("cables") == actual["cables"]
+        and actual["cables"]["psi_definidas_positivas"] == 10
+        and actual["cables"]["psi_todas_negativas"] == 0
+        and actual["cables"]["clases_afines"] == 4
+        and actual["cables"]["pares_separados"] == 6
+        and len(actual["cables"]["bisagra"]) == 4
+        and all(c["rango"] == 11 and c["dof"] == 1 and c["s"] == 0
+                for c in actual["cables"]["bisagra"].values())
+        and actual["cables"]["teorema_dimension"][
+            "vectores_maximos_r2"] == 3))
+    comprobaciones.append(_comprobacion(
+        "gac_dualidad",
+        actual is not None
+        and bloque.get("dualidad") == actual["dualidad"]
+        and len(actual["dualidad"]["casos"]) == 14
+        and len(actual["dualidad"]["defecto_casos"]) == 17
+        and all(c["se_cumple"] and c["s"] == c["M"] - c["rankPhi"]
+                and c["dof"] == c["Ebar"] - c["rankPhi"]
+                for c in actual["dualidad"]["casos"].values())
+        and actual["dualidad"]["colineales_r3"]["defecto"] == 5
+        and all(c["se_cumple"] and c["defecto"] == c["dof_R"] - c["dof_phi"]
+                for c in actual["dualidad"]["defecto_casos"].values())))
+    comprobaciones.append(_comprobacion(
+        "gac_diamante",
+        actual is not None
+        and bloque.get("diamante") == actual["diamante"]
+        and actual["diamante"]["total_casos"] == 22
+        and actual["diamante"]["fallos"] == 0
+        and len(actual["diamante"]["casos"]) == 22
+        and all(c["se_cumple"]
+                and c["dof_phi"] + c["rankPhi"] == c["Ebar"]
+                and c["s"] + c["rankPhi"] == c["M"]
+                and c["dof_R"] + c["rankR"] == c["N"]
+                and c["s"] + c["rankR"] == c["E"]
+                and c["rankR"] - c["rankPhi"] == c["E"] - c["M"]
+                and c["dof_phi"] + c["rankR"] == c["N"] - c["defecto"]
+                and c["M"] + c["N"] == c["E"] + c["Ebar"] + c["defecto"]
+                for c in actual["diamante"]["casos"].values())))
+    comprobaciones.append(_comprobacion(
+        "gac_invar_proy",
+        actual is not None
+        and bloque.get("invar_proy") == actual["invar_proy"]
+        and set(actual["invar_proy"]["casos"]) == {
+            "cubo", "k33_plano", "k4_plano", "octaedro"}
+        and sum(len(c["transformadas"])
+                for c in actual["invar_proy"]["casos"].values()) == 12
+        and all(t["se_cumple"] and t["determinante"] != 0
+                and (t["s"], t["dof"], t["rankPhi"], t["rankR"])
+                == (c["base"]["s"], c["base"]["dof"],
+                    c["base"]["rankPhi"], c["base"]["rankR"])
+                for c in actual["invar_proy"]["casos"].values()
+                for t in c["transformadas"])
+        and actual["invar_proy"]["singular_k33"]["determinante"] == 0
+        and actual["invar_proy"]["singular_k33"]["cambia"] is True
+        and actual["invar_proy"]["singular_k33"]["s"] == 4
+        and actual["invar_proy"]["singular_k33"]["rankPhi"] == 6))
+    comprobaciones.append(_comprobacion(
+        "gac_pegado",
+        actual is not None
+        and bloque.get("pegado") == actual["pegado"]
+        and len(actual["pegado"]["casos"]) == 9
+        and all(c["se_cumple"] and c["s"] == c["s_esperado"]
+                and c["dof_R"] == c["dof_esperado"]
+                for c in actual["pegado"]["casos"].values())))
+    comprobaciones.append(_comprobacion(
+        "gac_leyes",
+        actual is not None
+        and bloque.get("leyes") == actual["leyes"]
+        and set(bloque.get("leyes", {})) == {
+            "H_UNI_%d" % i for i in range(125, 135)}
+        and all(ley["se_cumple"] and ley["sin_float"]
+                and ley["sin_rutas_absolutas"]
+                for ley in actual["leyes"].values())))
+    comprobaciones.append(_comprobacion(
+        "gac_limites",
+        actual is not None
+        and bloque.get("limites") == actual["limites"]
+        and actual["limites"] == {
+            "censo_psi": 756, "casos_dualidad": 14, "casos_diamante": 22,
+            "casos_pegado": 9, "transformadas": 12, "leyes": 10}))
+    comprobaciones.append(_comprobacion(
+        "gac_todas",
+        actual is not None
+        and actual["todas"] is True
+        and bloque.get("todas") is True))
+    return comprobaciones
+
+
 def _estructura_gv(bloque):
     """Comprueba ``gale_veronese`` (v0.26.0).
 
@@ -3847,6 +4025,8 @@ def verificar_estructura(recibo):
         recibo.get("estratos_gauge_afin")))
     comprobaciones.extend(_estructura_gv(
         recibo.get("gale_veronese")))
+    comprobaciones.extend(_estructura_gac(
+        recibo.get("gale_afin_circuitos")))
 
     return {
         "ok": all(c["se_cumple"] for c in comprobaciones),
@@ -5508,7 +5688,7 @@ def self_test():
               "clique_veinticuatro_celdas": 3, "leyes": 5})
     check("gv_todas", bloque_gv["todas"])
 
-    # --- Indice progresivo (v0.26.0, H_UNI_124) ------------------------
+    # --- Indice progresivo (v0.27.0, H_UNI_134) ------------------------
     import json
     import os
 
@@ -5516,12 +5696,12 @@ def self_test():
 
     base = epg.estructura()
     check("indice_estructura",
-          base["versiones"] == ["v0.%d.0" % i for i in range(1, 27)]
-          and base["leyes"] == ["H_UNI_%d" % i for i in range(1, 125)]
-          and base["conteos"]["versiones"] == 26
-          and base["conteos"]["leyes"] == 124
+          base["versiones"] == ["v0.%d.0" % i for i in range(1, 28)]
+          and base["leyes"] == ["H_UNI_%d" % i for i in range(1, 135)]
+          and base["conteos"]["versiones"] == 27
+          and base["conteos"]["leyes"] == 134
           and base["conteos"]["fundacionales"] == 4
-          and base["conteos"]["teoremas"] == 120)
+          and base["conteos"]["teoremas"] == 130)
     raiz = os.path.dirname(os.path.dirname(os.path.dirname(
         os.path.abspath(__file__))))
     ruta_indice = os.path.join(raiz, "ESTADO_PROGRESIVO_PUENTE.json")
@@ -5548,7 +5728,7 @@ def self_test():
                             "fundacionales"))
           and all(conteos_disco.get(clave) == valor
                   for clave, valor in base["conteos"].items())
-          and conteos_disco.get("leyes_verificadas") == 124
+          and conteos_disco.get("leyes_verificadas") == 134
           and disco.get("conteos", {}).get("sin_duplicados") is True
           and disco.get("conteos", {}).get("sin_huecos") is True)
     check("indice_sin_float", not contiene_float(disco))

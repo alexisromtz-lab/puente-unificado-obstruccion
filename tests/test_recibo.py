@@ -132,7 +132,8 @@ class PruebasRecibo(unittest.TestCase):
         # v0.22.0 anade ``laplaciano_rigidez_cauchy_dualidad``,
         # v0.23.0 ``maxwell_calladine_prestress``, v0.24.0
         # ``rigidez_4d_simetria_no_psd`` y ``atlas_prestress_estructural``,
-        # v0.25.0 ``estratos_gauge_afin`` y v0.26.0 ``gale_veronese`` sin
+        # v0.25.0 ``estratos_gauge_afin``, v0.26.0 ``gale_veronese`` y
+        # v0.27.0 ``gale_afin_circuitos`` sin
         # tocar lo previo.
         self.assertEqual(
             set(self.recibo),
@@ -158,6 +159,7 @@ class PruebasRecibo(unittest.TestCase):
              "rigidez_4d_simetria_no_psd",
              "atlas_prestress_estructural",
              "estratos_gauge_afin",
+             "gale_afin_circuitos",
              "gale_veronese",
              "consistencia", "sha256"},
         )
@@ -167,7 +169,7 @@ class PruebasRecibo(unittest.TestCase):
         self.assertEqual(c3["invariantes_smith"], [1, 1, 2])
 
     def test_version_dieciocho(self):
-        self.assertEqual(self.recibo["version"], "0.26.0")
+        self.assertEqual(self.recibo["version"], "0.27.0")
 
     def test_bloque_torre_presente(self):
         torre = self.recibo["torre_obstruccion"]

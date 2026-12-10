@@ -1,4 +1,4 @@
-# Visión estratégica del corpus unificado (`v0.26.0`)
+# Visión estratégica del corpus unificado (`v0.27.0`)
 
 Documento de trabajo. **No es un teorema**: es el mapa de lo certificado, las
 conexiones que lo sostienen y los caminos de expansión que se pueden recorrer
@@ -10,9 +10,9 @@ autónomo.
 
 ## 1. Qué está certificado hoy
 
-- `26` versiones (`v0.1.0`–`v0.26.0`), `124` leyes (`4` fundacionales y `120`
-  teoremas), `27` bloques aditivos.
-- `1 835` pruebas exactas; `--self-test` reconstruye estructura, recomputo,
+- `27` versiones (`v0.1.0`–`v0.27.0`), `134` leyes (`4` fundacionales y `130`
+  teoremas), `28` bloques aditivos.
+- `1 905` pruebas exactas; `--self-test` reconstruye estructura, recomputo,
   índice y mutaciones; el verificador autónomo no importa la biblioteca.
 - Invariantes transversales ya fijados: torsión `Δ`, complejo `C_3`/`C_4`,
   rigidez de Maxwell–Calladine en `d = 2,3,4`, censo de `K₃,₃`
@@ -108,7 +108,72 @@ rango sobre `Q(√5)`. Queda registrada como conjetura abierta.
 
 ---
 
-## 4. Caminos de expansión de mayor alcance
+## 4. Bloque `v0.27.0` adoptado: capa afín, circuitos y dualidad de pares
+
+La agenda de `v0.27.0` (invariancia proyectiva de la superestabilidad y auditor
+externo) se reordena: se adopta primero el bloque **afín**, que cierra la
+dualidad de pares con contenido demostrado de principio a fin sobre `Q` y deja
+el auditor y las métricas `Q(√5)` para `v0.28.0`. El bloque es aditivo y
+recomputable.
+
+### `H_UNI_125` — Unicidad afín de la forma de Gale
+
+`X = (GᵀG)⁻¹ Gᵀ Ω G (GᵀG)⁻¹` es única, y `Ω ⪰ 0 ⇔ X ⪰ 0`, con
+`rango Ω = rango X` e `inercia(Ω) = inercia(X) + (n − k, 0, 0)`. Censos `27` y
+`729`.
+
+### `H_UNI_126` — Rango uno y el recíproco falso
+
+`rango Ω = 1 ⇒ Ω = g gᵀ` con soporte clique y `|supp| ≥ dim_afín + 2`; cuatro
+direcciones en el octaedro. El recíproco es **falso**: `X = [[2,1],[1,1]] ≻ 0`
+da `Ω` PSD de rango `2` con los `15` pares no nulos.
+
+### `H_UNI_127` — Circuitos
+
+La cota es `|supp| = dim_afín(supp) + 2`, no `d + 2`; censo del octaedro
+`{4: 3, 6: 1}`, sin soportes de tamaño `5`.
+
+### `H_UNI_128` — Invariancia de base
+
+`Ω' = D Ω D` y `X' = M⁻¹ X M⁻ᵀ` con `G' = D G M`; `X` es invariante sólo en el
+caso afín (`c = 0`, `M = I`).
+
+### `H_UNI_129` — Límite de Colin de Verdière
+
+`Ω − ε 11ᵀ` pierde la PSD (`(2,0,4) → (2,1,3)`) y rompe el patrón de ceros fuera
+de las aristas: no es matriz de Colin de Verdière.
+
+### `H_UNI_130` — Cables, bisagra y dimensión
+
+`10` formas `X ≻ 0` en `K₆/R³`, ninguna con los `15` pares negativos; en `R²` no
+caben `4` vectores con productos dos a dos negativos (`vectores_maximos_r2 = 3`).
+La bisagra `K₆ − e` conserva `(rango, dof, s) = (11, 1, 0)` y separa `4` clases.
+
+### `H_UNI_131` — Dualidad de pares
+
+`s = M − rango Φ_Ē`, `dof_Φ = |Ē| − rango Φ_Ē`, `s = E − rango R`, en `14`
+casos de dualidad y `17` de defecto.
+
+### `H_UNI_132` — El diamante
+
+`22` casos y `0` fallos: `s + rango Φ = M`, `dof_Φ + rango Φ = |Ē|`,
+`dof_R + rango R = N`, `s + rango R = E`, `rango R − rango Φ = E − M`, con
+`δ = C(n−r,2) − C(n−d,2) = dof_R − dof_Φ`. El espejo dual de politopos queda
+refutado.
+
+### `H_UNI_133` — Invariancia proyectiva y su trampa
+
+Toda proyectividad invertible conserva `(s, dof, rango Φ, rango R)` (`4 × 3 = 12`
+casos); con matriz singular `K₃,₃` colapsa sobre `y = 1` y `s` pasa de `1` a `4`.
+
+### `H_UNI_134` — Pegado por símplex
+
+`s(A ∨ B) = s(A) + s(B)` y `dof_R(A ∨ B) = dof_R(A) + dof_R(B) + C(d−k,2)` en `9`
+pares (`8` por vértice y `1` por arista); la suma de tensiones es inyectiva.
+
+---
+
+## 5. Caminos de expansión de mayor alcance
 
 | camino | qué añade | coste | riesgo |
 |---|---|---|---|
@@ -126,7 +191,7 @@ mejora de herramienta con mejor relación coste/beneficio y no toca ninguna ley.
 
 ---
 
-## 5. Reglas de oro para cualquier extensión
+## 6. Reglas de oro para cualquier extensión
 
 1. Solo `int`, `Fraction`, `F_p` y `Q(√5)`; cero `float`, red, reloj y rutas
    absolutas en los artefactos.
@@ -142,7 +207,7 @@ mejora de herramienta con mejor relación coste/beneficio y no toca ninguna ley.
 
 ---
 
-## 6. Hipótesis abiertas
+## 7. Hipótesis abiertas
 
 - `H2` (mapa `B` y su compatibilidad con las lentes) sigue abierta.
 - `H5` queda **refutada** en su forma fuerte; la versión estratificada
@@ -151,5 +216,5 @@ mejora de herramienta con mejor relación coste/beneficio y no toca ninguna ley.
   en posición genérica (`H_UNI_117`); el caso `|Z| = d + 1` es el frente abierto.
 - **600-celdas:** `s = 250` solo está respaldado por rango `R ≡ 470 (mod 11)`
   sobre `Q(√5)`; falta el certificado racional exacto. No se adopta como ley.
-- Invariancia proyectiva de la superestabilidad (`Ω ↦ WΩW`) y auditor externo
-  `--auditar-marco-externo`: propuestos para `v0.27.0`.
+- Auditor externo `--auditar-marco-externo` y certificación racional de
+  las 600-celdas: propuestos para `v0.28.0`.

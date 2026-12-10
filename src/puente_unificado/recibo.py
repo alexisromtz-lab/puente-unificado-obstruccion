@@ -208,6 +208,7 @@ from . import (
     cohomologia_entera,
     complejo_consistencia,
     estratos_gauge_afin,
+    gale_afin_circuitos,
     gale_veronese,
     hodge_forman_reisner,
     hochster_morse,
@@ -551,6 +552,8 @@ def construir_recibo():
             .construir_atlas_prestress_estructural(),
         "estratos_gauge_afin":
             estratos_gauge_afin.construir_estratos_gauge_afin(),
+        "gale_afin_circuitos":
+            gale_afin_circuitos.construir_gale_afin_circuitos(),
         "gale_veronese":
             gale_veronese.construir_gale_veronese(),
     }
