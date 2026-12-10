@@ -195,6 +195,23 @@ proyector de rango ``1`` de ``K_{d+2}``, la bisagra de la arista
 opuesta en ``K4`` y la descomposicion espectral de ``K6``, y fija la
 estructura ``A1``-``A7`` de la conica, la escalera de degeneracion y
 los mecanismos suprimidos ``H_UNI_108``-``H_UNI_113``.
+El bloque ``sesenta_celdas_y_cables`` (v0.28.0) cierra la conjetura de las
+600-celdas con el rango exacto ``470`` sobre ``Q(sqrt 5)`` y ``s = 250``,
+fija la cota universal ``rango R <= d n - C(d+1,2)`` de los movimientos
+triviales con sus casos degenerados, y demuestra la ausencia de autotension
+con todas las aristas negativas en cualquier dimension ``H_UNI_135``-``H_UNI_137``.
+El bloque ``puente_matroidal`` (v0.29.0) identifica el complejo de
+consistencia que solo falla en el total con ``Ind(U_{n-1,n}) = dDelta^{n-1}``,
+demuestra el desplazamiento de rango en la dualidad de Alexander, separa la
+invariancia de Tutte de la no-conmutacion con el dual matroidal, certifica que
+``RP^2`` no es matroidal por fallar Cohen-Macaulay sobre ``F_2`` y exhibe la
+doble banana ``(3,6)``-tight con ``s = 1`` en ``R^3`` ``H_UNI_138``-``H_UNI_141``.
+El bloque ``representacion_icosiana`` (v0.30.0) identifica los 120 vertices
+de las 600-celdas con el grupo binario icosaedrico ``2I`` y sus aristas con
+``Cay(2I, S)``, descompone el espacio de autotensiones como modulo de ``2I``
+(``chi_S = 2 chi_reg + chi_K``, grado ``250``, norma ``534``, plegado
+``126 + 124``) y cierra que ``2I`` junto con ``phi * 2I`` son las 240 raices
+de ``E8`` ``H_UNI_142``-``H_UNI_144``.
 """
 
 from . import __version__
@@ -227,6 +244,9 @@ from . import (
     maxwell_calladine_prestress,
     rigidez_4d_simetria_no_psd,
     rigidez_grados_libertad_platonica,
+    puente_matroidal,
+    representacion_icosiana,
+    sesenta_celdas_y_cables,
     torsion,
 )
 from .exacto import sellar
@@ -556,6 +576,12 @@ def construir_recibo():
             gale_afin_circuitos.construir_gale_afin_circuitos(),
         "gale_veronese":
             gale_veronese.construir_gale_veronese(),
+        "sesenta_celdas_y_cables":
+            sesenta_celdas_y_cables.construir_sesenta_celdas_y_cables(),
+        "puente_matroidal":
+            puente_matroidal.construir_puente_matroidal(),
+        "representacion_icosiana":
+            representacion_icosiana.construir_representacion_icosiana(),
     }
     cuerpo["consistencia"] = _consistencia(instancias)
     return sellar(cuerpo)

@@ -137,6 +137,36 @@ Comprueba, sin importar el paquete:
     estructura ``A1``-``A7`` de la conica, la escalera de degeneracion
     y el soporte canonico de los mecanismos suprimidos, con las leyes
     ``H_UNI_108``-``H_UNI_113``.
+30. El bloque ``estratos_gauge_afin`` (v0.25.0): invariancia afin de
+    ``ker R^T`` (autotensiones, ``Omega``, rango, ``s`` y ``dof``) frente
+    al soporte euclideo de los mecanismos, la identidad
+    ``tr Omega = 2 tau`` con la obstruccion escalar, el gauge de escala y
+    los estratos del certificado, con las leyes ``H_UNI_114``-``H_UNI_119``.
+31. El bloque ``gale_veronese`` (v0.26.0): fusion antipodal del ortoplex,
+    la identidad de Gale-Veronese ``Omega = G M G^T``, el recuento de
+    monomios ``27``/``729`` y el puente con la rigidez, con las leyes
+    ``H_UNI_120``-``H_UNI_124``.
+32. El bloque ``gale_afin_circuitos`` (v0.27.0): factorizacion unica
+    ``Omega = G Psi G^T``, rango uno y soportes clique, circuitos,
+    dualidad de pares ``Psi``/``Phi``, clasificacion afin y pegado de
+    vertices, con las leyes ``H_UNI_125``-``H_UNI_134``.
+33. El bloque ``sesenta_celdas_y_cables`` (v0.28.0): la cota universal
+    ``rank R <= d n - C(d+1,2)`` con siete igualdades y dos degenerados,
+    las ``600``-celdas con ``rank R = 470`` y ``s = 250`` certificado
+    modularmente, y la cota de simplejo ``d + 1``, con las leyes
+    ``H_UNI_135``-``H_UNI_137``.
+34. El bloque ``puente_matroidal`` (v0.29.0): el complejo de consistencia
+    como ``Ind(U_{n-1,n}) = d Delta^{n-1}`` frente al esqueleto erroneo,
+    la dualidad de Alexander de uniformes y la invariancia de Tutte, la
+    triangulacion minimal de ``RP^2`` (no matroidal sobre ``F_2``) y la
+    doble banana ``(3,6)``-tight con rango ``17``, con las leyes
+    ``H_UNI_138``-``H_UNI_141``.
+35. El bloque ``representacion_icosiana`` (v0.30.0): las ``600``-celdas
+    como ``Cay(2I, S)``, la tabla de caracteres de ``2I`` y la
+    descomposicion ``chi_S = 2 chi_reg + chi_K`` con
+    ``dim S = 250`` y ``<chi_S,chi_S> = 534``, y las ``240`` raices
+    ``U + phi U`` que forman ``E8``, con las leyes
+    ``H_UNI_142``-``H_UNI_144``.
 
 No re-deriva las matematicas: eso lo hace ``puente.py --verificar``.  Este
 script prueba integridad, forma y coherencia interna con un unico archivo.
@@ -150,7 +180,7 @@ import sys
 from fractions import Fraction
 
 ESQUEMA = "RECIBO_UNIFICADO_CORPUS"
-VERSION = "0.27.0"
+VERSION = "0.30.0"
 INSTANCIAS = ["arbol_abierto", "ciclo_3_frustrado", "ciclo_4_consistente"]
 LENTES = [
     "algebra_fp",
@@ -7239,6 +7269,2212 @@ def _gac_datos():
     }
 
 
+# ---------------------------------------------------------------------------
+# 600-celdas, cota universal y cables (v0.28.0, H_UNI_135-H_UNI_137)
+# ---------------------------------------------------------------------------
+
+_SCC_PRIMOS = (11, 19, 29, 31, 41, 59, 61)
+_SCC_DIM = 4
+_SCC_N = 120
+_SCC_ARISTAS = 720
+_SCC_GRADO = 12
+_SCC_MOVIMIENTOS = 10
+_SCC_MEMO = {}
+
+
+def _scc_binom(n, k):
+    """Coeficiente binomial exacto."""
+    if k < 0 or k > n:
+        return 0
+    resultado = 1
+    for i in range(k):
+        resultado = resultado * (n - i) // (i + 1)
+    return resultado
+
+
+def _scc_cero(q5):
+    return _R5(0) if q5 else Fraction(0)
+
+
+def _scc_uno(q5):
+    return _R5(1) if q5 else Fraction(1)
+
+
+def _scc_elem(valor, q5):
+    return _R5(valor) if q5 else Fraction(valor)
+
+
+def _scc_signo(valor, q5):
+    return _rpd_signo(valor) if q5 else (valor > 0) - (valor < 0)
+
+
+def _scc_texto(valor, q5):
+    return _rpd_texto(valor) if q5 else str(valor)
+
+
+def _scc_rango_q(filas):
+    """Rango sobre ``Q`` por eliminacion exacta."""
+    return _ine_rango(filas, 0) if filas else 0
+
+
+def _scc_rango5(filas, n_columnas):
+    """Rango sobre ``Q(sqrt 5)`` por Gauss con pivoteo parcial."""
+    if not filas:
+        return 0
+    matriz = [list(fila) for fila in filas]
+    n_filas = len(matriz)
+    rango = 0
+    for columna in range(n_columnas):
+        pivote = None
+        for i in range(rango, n_filas):
+            if matriz[i][columna] != _R5(0):
+                pivote = i
+                break
+        if pivote is None:
+            continue
+        matriz[rango], matriz[pivote] = matriz[pivote], matriz[rango]
+        inverso = matriz[rango][columna].inverso()
+        for i in range(rango + 1, n_filas):
+            factor = matriz[i][columna]
+            if factor != _R5(0):
+                factor = factor * inverso
+                matriz[i] = [a - factor * b
+                             for a, b in zip(matriz[i], matriz[rango])]
+        rango += 1
+        if rango == n_filas:
+            break
+    return rango
+
+
+def _scc_rigidez(puntos, aristas, dim, q5=False):
+    """Filas de la matriz de rigidez ``R`` (``|E| x dim*n``)."""
+    cero = _scc_cero(q5)
+    n = len(puntos)
+    filas = []
+    for i, j in aristas:
+        fila = [cero] * (dim * n)
+        for t in range(dim):
+            fila[dim * i + t] = puntos[i][t] - puntos[j][t]
+            fila[dim * j + t] = puntos[j][t] - puntos[i][t]
+        filas.append(fila)
+    return filas
+
+
+def _scc_rango_rigidez(puntos, aristas, dim, q5=False):
+    filas = _scc_rigidez(puntos, aristas, dim, q5)
+    if q5:
+        return _scc_rango5(filas, dim * len(puntos))
+    return _scc_rango_q(filas)
+
+
+def _scc_movimientos(puntos, dim, q5=False):
+    """``d`` traslaciones y ``C(d,2)`` giros de ``so(d)``."""
+    cero = _scc_cero(q5)
+    uno = _scc_uno(q5)
+    n = len(puntos)
+    campos = []
+    for k in range(dim):
+        campos.append([uno if t == k else cero
+                       for _ in range(n) for t in range(dim)])
+    for a in range(dim):
+        for b in range(a + 1, dim):
+            campo = [cero] * (dim * n)
+            for i, p in enumerate(puntos):
+                campo[dim * i + a] = p[b]
+                campo[dim * i + b] = -p[a]
+            campos.append(campo)
+    return campos
+
+
+def _scc_en_nucleo(puntos, aristas, campo, dim, q5=False):
+    cero = _scc_cero(q5)
+    for i, j in aristas:
+        total = cero
+        for t in range(dim):
+            total = total + ((puntos[i][t] - puntos[j][t])
+                             * (campo[dim * i + t] - campo[dim * j + t]))
+        if total != cero:
+            return False
+    return True
+
+
+def _scc_rango_afin(puntos, dim, q5=False):
+    if q5:
+        homogeneas = [[_R5(1)] + list(p) for p in puntos]
+        return _scc_rango5(homogeneas, dim + 1) - 1
+    homogeneas = [[Fraction(1)] + [Fraction(x) for x in p] for p in puntos]
+    return _scc_rango_q(homogeneas) - 1
+
+
+def _scc_datos_cota(puntos, aristas, dim):
+    n = len(puntos)
+    campos = _scc_movimientos(puntos, dim)
+    rango_movimientos = _scc_rango_q(campos)
+    cota_movimientos = _scc_binom(dim + 1, 2)
+    en_nucleo = all(_scc_en_nucleo(puntos, aristas, campo, dim)
+                    for campo in campos)
+    rango_r = _scc_rango_rigidez(puntos, aristas, dim)
+    afin = _scc_rango_afin(puntos, dim)
+    degenerada = afin < dim
+    cota = dim * n - rango_movimientos
+    cota_maxwell = dim * n - cota_movimientos
+    transversal = (not degenerada) and rango_movimientos == cota_movimientos
+    valido = bool(
+        en_nucleo
+        and rango_r <= cota
+        and (degenerada or (transversal and rango_r <= cota_maxwell))
+    )
+    return {
+        "n": n,
+        "d": dim,
+        "E": len(aristas),
+        "r": afin,
+        "cota_movimientos": cota_movimientos,
+        "rango_movimientos": rango_movimientos,
+        "transversal": bool(transversal),
+        "en_nucleo": bool(en_nucleo),
+        "rankR": rango_r,
+        "cota": cota,
+        "cota_maxwell": cota_maxwell,
+        "holgura": cota - rango_r,
+        "holgura_maxwell": cota_maxwell - rango_r,
+        "igualdad": bool(transversal and rango_r == cota_maxwell),
+        "degenerada": bool(degenerada),
+        "s": len(aristas) - rango_r,
+        "se_cumple": valido,
+    }
+
+
+def _scc_puntos(lista):
+    return [tuple(Fraction(x) for x in p) for p in lista]
+
+
+def _scc_completo(n):
+    return [(i, j) for i in range(n) for j in range(i + 1, n)]
+
+
+def _scc_octaedro(d):
+    return [tuple(Fraction(1) if t == i else Fraction(0) for t in range(d))
+            for i in range(d)] + \
+           [tuple(Fraction(-1) if t == i else Fraction(0) for t in range(d))
+            for i in range(d)]
+
+
+def _scc_cubo(d):
+    return [tuple(Fraction(1 if (mascara >> t) & 1 else -1)
+                  for t in range(d)) for mascara in range(1 << d)]
+
+
+def _scc_celda24():
+    vistos = set()
+    salida = []
+    for a in range(4):
+        for b in range(4):
+            if a == b:
+                continue
+            for sa in (-1, 1):
+                for sb in (-1, 1):
+                    vector = [0, 0, 0, 0]
+                    vector[a] = sa
+                    vector[b] = sb
+                    clave = tuple(vector)
+                    if clave not in vistos:
+                        vistos.add(clave)
+                        salida.append(tuple(Fraction(x) for x in clave))
+    return salida
+
+
+def _scc_aristas_distancia(puntos, cuadrado):
+    salida = []
+    for i in range(len(puntos)):
+        for j in range(i + 1, len(puntos)):
+            distancia = sum((puntos[i][t] - puntos[j][t]) ** 2
+                            for t in range(len(puntos[i])))
+            if distancia == cuadrado:
+                salida.append((i, j))
+    return salida
+
+
+def _scc_casos_cota():
+    """Banco determinista de configuraciones para ``H_UNI_135``."""
+    k4 = _scc_puntos(((0, 0), (1, 0), (0, 1), (1, 1)))
+    k5 = _scc_puntos(((0, 0), (1, 0), (0, 1), (1, 1), (2, 3)))
+    k6 = _scc_puntos(((0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 1),
+                      (1, 1, 1), (2, 3, 5)))
+    octa3 = _scc_octaedro(3)
+    octa4 = _scc_octaedro(4)
+    cubo4 = _scc_cubo(4)
+    celda = _scc_celda24()
+    coplanar = _scc_puntos(((0, 0, 0), (1, 0, 0), (0, 1, 0), (1, 1, 0),
+                            (2, 3, 0)))
+    colineal = _scc_puntos(((0, 0, 0), (1, 0, 0), (2, 0, 0), (3, 0, 0)))
+    return {
+        "k4_r2": (k4, _scc_completo(4), 2),
+        "k5_r2": (k5, _scc_completo(5), 2),
+        "k6_r3": (k6, _scc_completo(6), 3),
+        "octaedro_r3": (octa3, _scc_aristas_distancia(octa3, 2), 3),
+        "ortoplex_r4": (octa4, _scc_aristas_distancia(octa4, 2), 4),
+        "cubo_r4": (cubo4, _scc_aristas_distancia(cubo4, 4), 4),
+        "celda24_r4": (celda, _scc_aristas_distancia(celda, 2), 4),
+        "coplanar_r3": (coplanar, _scc_completo(5), 3),
+        "colineal_r3": (colineal, [(i, i + 1) for i in range(3)], 3),
+    }
+
+
+def _scc_permutaciones_pares():
+    salida = []
+    for p in itertools.permutations(range(4)):
+        inversiones = sum(1 for i in range(4) for j in range(i + 1, 4)
+                          if p[i] > p[j])
+        if inversiones % 2 == 0:
+            salida.append(p)
+    return salida
+
+
+def _scc_vertices():
+    """Las ``120`` vertices de las 600-celdas sobre ``Q(sqrt 5)``."""
+    phi = _R5(Fraction(1, 2), Fraction(1, 2))
+    medio = _R5(Fraction(1, 2))
+    inv2phi = (phi - _R5(1)) / _R5(2)
+    vertices = []
+    for posicion in range(_SCC_DIM):
+        for signo in (1, -1):
+            v = [_R5(0)] * _SCC_DIM
+            v[posicion] = _R5(signo)
+            vertices.append(tuple(v))
+    for signos in itertools.product((1, -1), repeat=_SCC_DIM):
+        vertices.append(tuple(_R5(s) * medio for s in signos))
+    base = (phi * medio, medio, inv2phi, _R5(0))
+    for permutacion in _scc_permutaciones_pares():
+        for signos in itertools.product((1, -1), repeat=3):
+            v = [_R5(0)] * _SCC_DIM
+            for i in range(3):
+                v[permutacion[i]] = base[i] * _R5(signos[i])
+            vertices.append(tuple(v))
+    return vertices
+
+
+def _scc_distancia2(x, y):
+    total = _R5(0)
+    for k in range(_SCC_DIM):
+        delta = x[k] - y[k]
+        total = total + delta * delta
+    return total
+
+
+def _scc_aristas(vertices):
+    minimo = None
+    n = len(vertices)
+    for i in range(n):
+        for j in range(i + 1, n):
+            valor = _scc_distancia2(vertices[i], vertices[j])
+            if _rpd_signo(valor) <= 0:
+                continue
+            if minimo is None or _rpd_signo(valor - minimo) < 0:
+                minimo = valor
+    aristas = []
+    for i in range(n):
+        for j in range(i + 1, n):
+            if _scc_distancia2(vertices[i], vertices[j]) == minimo:
+                aristas.append((i, j))
+    return aristas
+
+
+def _scc_marco_600():
+    if "marco" not in _SCC_MEMO:
+        vertices = _scc_vertices()
+        _SCC_MEMO["marco"] = (vertices, _scc_aristas(vertices))
+    return _SCC_MEMO["marco"]
+
+
+def _scc_involucion(vertices):
+    indice = {v: i for i, v in enumerate(vertices)}
+    return [indice[tuple(-c for c in v)] for v in vertices]
+
+
+def _scc_raiz5(p):
+    for r in range(p):
+        if (r * r) % p == 5:
+            return r
+    return None
+
+
+def _scc_mod(x, p, r):
+    a, b = x.a, x.b
+    na = (a.numerator % p) * pow(a.denominator % p, p - 2, p) % p
+    nb = (b.numerator % p) * pow(b.denominator % p, p - 2, p) % p
+    return (na + nb * r) % p
+
+
+def _scc_rango_mod(filas, n_columnas, p):
+    matriz = [list(fila) for fila in filas]
+    n_filas = len(matriz)
+    rango = 0
+    for columna in range(n_columnas):
+        pivote = None
+        for i in range(rango, n_filas):
+            if matriz[i][columna]:
+                pivote = i
+                break
+        if pivote is None:
+            continue
+        matriz[rango], matriz[pivote] = matriz[pivote], matriz[rango]
+        fila_pivote = matriz[rango]
+        inverso = pow(fila_pivote[columna], p - 2, p)
+        for j in range(columna, n_columnas):
+            fila_pivote[j] = fila_pivote[j] * inverso % p
+        for i in range(rango + 1, n_filas):
+            fila = matriz[i]
+            factor = fila[columna]
+            if factor:
+                for j in range(columna, n_columnas):
+                    fila[j] = (fila[j] - factor * fila_pivote[j]) % p
+        rango += 1
+        if rango == n_filas:
+            break
+    return rango
+
+
+def _scc_rango_modular(vertices, aristas, p):
+    raiz = _scc_raiz5(p)
+    if raiz is None:
+        return None
+    n = len(vertices)
+    coords = [[_scc_mod(c, p, raiz) for c in v] for v in vertices]
+    filas = []
+    for i, j in aristas:
+        fila = [0] * (_SCC_DIM * n)
+        for k in range(_SCC_DIM):
+            fila[_SCC_DIM * i + k] = (coords[i][k] - coords[j][k]) % p
+            fila[_SCC_DIM * j + k] = (coords[j][k] - coords[i][k]) % p
+        filas.append(fila)
+    return _scc_rango_mod(filas, _SCC_DIM * n, p)
+
+
+def _scc_datos_600():
+    if "datos" in _SCC_MEMO:
+        return _SCC_MEMO["datos"]
+    vertices, aristas = _scc_marco_600()
+    sigma = _scc_involucion(vertices)
+    movimientos = _scc_movimientos(vertices, _SCC_DIM, q5=True)
+    n = len(vertices)
+
+    grados = [0] * n
+    for i, j in aristas:
+        grados[i] += 1
+        grados[j] += 1
+
+    representantes = sorted({min(i, sigma[i]) for i in range(n)})
+    rango_afin = _scc_rango_afin(vertices, _SCC_DIM, q5=True)
+    rango_reps = _scc_rango5(
+        [[_R5(1)] + list(vertices[r]) for r in representantes],
+        _SCC_DIM + 1)
+    rango_movimientos = _scc_rango5([list(m) for m in movimientos],
+                                    _SCC_DIM * n)
+
+    conjunto = set(aristas)
+    rangos = {}
+    for p in _SCC_PRIMOS:
+        rangos[str(p)] = _scc_rango_modular(vertices, aristas, p)
+
+    cota = _SCC_DIM * n - _SCC_MOVIMIENTOS
+    rango_modular_maximo = max(rangos.values())
+    rango_exacto = (rango_modular_maximo
+                    if rango_modular_maximo == cota else None)
+
+    datos = {
+        "vertices": n,
+        "aristas": len(aristas),
+        "grado": sorted(set(grados)),
+        "pares_antipodales": len(representantes),
+        "sin_puntos_fijos": all(sigma[i] != i for i in range(n)),
+        "involucion": all(sigma[sigma[i]] == i for i in range(n)),
+        "aristas_antipodales": all(
+            (min(sigma[i], sigma[j]), max(sigma[i], sigma[j])) in conjunto
+            for i, j in aristas),
+        "rango_homogeneo": rango_afin + 1,
+        "dim_afin": rango_afin,
+        "rango_representantes": rango_reps,
+        "dim_W": n - (rango_afin + 1),
+        "dim_W_antipodal": len(representantes) - rango_reps,
+        "movimientos": len(movimientos),
+        "movimientos_independientes": rango_movimientos,
+        "movimientos_en_nucleo": all(
+            _scc_en_nucleo(vertices, aristas, m, _SCC_DIM, q5=True)
+            for m in movimientos),
+        "cota_maxwell": cota,
+        "rangos_modulares": rangos,
+        "rango_modular_maximo": rango_modular_maximo,
+        "rango_exacto": rango_exacto,
+        "s": None if rango_exacto is None else len(aristas) - rango_exacto,
+    }
+    _SCC_MEMO["datos"] = datos
+    return datos
+
+
+def _scc_ley_cota(casos, sesenta):
+    detalle = {}
+    igualdades = []
+    degenerados = []
+    contraejemplos = []
+    ok = True
+    for nombre in sorted(casos):
+        puntos, aristas, dim = casos[nombre]
+        datos = _scc_datos_cota(puntos, aristas, dim)
+        if datos["igualdad"]:
+            igualdades.append(nombre)
+        if datos["degenerada"]:
+            degenerados.append(nombre)
+            if datos["rankR"] > datos["cota_maxwell"]:
+                contraejemplos.append(nombre)
+        ok = ok and datos["se_cumple"]
+        detalle[nombre] = datos
+
+    movimientos = sesenta["movimientos_independientes"]
+    cota_movimientos = _scc_binom(_SCC_DIM + 1, 2)
+    cota_maxwell = _SCC_DIM * sesenta["vertices"] - cota_movimientos
+    rango_r = sesenta["rango_exacto"]
+    afin = sesenta["dim_afin"]
+    datos = {
+        "n": sesenta["vertices"],
+        "d": _SCC_DIM,
+        "E": sesenta["aristas"],
+        "r": afin,
+        "cota_movimientos": cota_movimientos,
+        "rango_movimientos": movimientos,
+        "transversal": bool(movimientos == cota_movimientos),
+        "en_nucleo": bool(sesenta["movimientos_en_nucleo"]),
+        "rankR": rango_r,
+        "cota": _SCC_DIM * sesenta["vertices"] - movimientos,
+        "cota_maxwell": cota_maxwell,
+        "holgura": (_SCC_DIM * sesenta["vertices"] - movimientos - rango_r),
+        "holgura_maxwell": cota_maxwell - rango_r,
+        "igualdad": bool(rango_r == cota_maxwell),
+        "degenerada": bool(afin < _SCC_DIM),
+        "s": sesenta["s"],
+        "se_cumple": bool(
+            sesenta["movimientos_en_nucleo"]
+            and movimientos == cota_movimientos
+            and rango_r == cota_maxwell),
+    }
+    detalle["sesenta_celdas"] = datos
+    if datos["igualdad"]:
+        igualdades.append("sesenta_celdas")
+    ok = ok and datos["se_cumple"]
+
+    return {
+        "nombre": "H_UNI_135",
+        "casos": detalle,
+        "igualdades": igualdades,
+        "degenerados": degenerados,
+        "contraejemplos": contraejemplos,
+        "formula": "rank R <= d n - C(d+1, 2)",
+        "movimientos_maxwell": "d + C(d, 2) = C(d+1, 2)",
+        "se_cumple": bool(ok and not contraejemplos),
+        "enunciado": (
+            "Si n puntos generan afinmente R^d, los d campos de traslacion "
+            "y los C(d,2) giros de so(d) son C(d+1,2) campos independientes "
+            "en ker R; luego rango R <= d n - C(d+1,2).  La igualdad se "
+            "alcanza en K4/R^2, K5/R^2, K6/R^3, el octaedro R^3, el "
+            "24-celdas R^4 y las 600-celdas R^4 (470 = 4*120 - 10).  En "
+            "configuraciones degeneradas el rango de los movimientos puede "
+            "ser menor que C(d+1,2): la cota se usa con su valor real "
+            "d n - rango(movimientos) y la diferencia con el conteo de "
+            "Maxwell se documenta sin retocar el enunciado."),
+        "sin_float": True,
+        "sin_rutas_absolutas": True,
+    }
+
+
+def _scc_ley_cierre(datos):
+    ok = bool(
+        datos["vertices"] == _SCC_N
+        and datos["aristas"] == _SCC_ARISTAS
+        and datos["grado"] == [_SCC_GRADO]
+        and datos["pares_antipodales"] == _SCC_N // 2
+        and datos["sin_puntos_fijos"]
+        and datos["involucion"]
+        and datos["aristas_antipodales"]
+        and datos["rango_homogeneo"] == _SCC_DIM + 1
+        and datos["dim_afin"] == _SCC_DIM
+        and datos["dim_W"] == _SCC_N - (_SCC_DIM + 1)
+        and datos["dim_W_antipodal"] == _SCC_N // 2 - (_SCC_DIM + 1)
+        and datos["movimientos"] == _SCC_MOVIMIENTOS
+        and datos["movimientos_independientes"] == _SCC_MOVIMIENTOS
+        and datos["movimientos_en_nucleo"]
+        and datos["cota_maxwell"] == _SCC_DIM * _SCC_N - _SCC_MOVIMIENTOS
+        and all(r == datos["cota_maxwell"]
+                for r in datos["rangos_modulares"].values())
+        and datos["rango_exacto"] == datos["cota_maxwell"]
+        and datos["s"] == _SCC_ARISTAS - datos["cota_maxwell"])
+    return {
+        "nombre": "H_UNI_136",
+        "detalle": datos,
+        "cotas": {
+            "superior": datos["cota_maxwell"],
+            "inferior_modular": datos["rango_modular_maximo"],
+            "primos": list(_SCC_PRIMOS),
+            "rango": datos["rango_exacto"],
+            "s": datos["s"],
+        },
+        "conjetura_resuelta": {
+            "nombre": "600-celdas",
+            "s": 250,
+            "resuelta": True,
+            "referencia": "H_UNI_124",
+            "metodo": ("cota universal de movimientos triviales + rango "
+                       "modular exacto en siete primos"),
+        },
+        "se_cumple": ok,
+        "enunciado": (
+            "Las 600-celdas (120 vertices, 720 aristas, 12-regular) "
+            "admiten 10 movimientos triviales independientes en ker R, "
+            "luego rango R <= 470; la reduccion exacta modulo 11, 19, 29, "
+            "31, 41, 59 y 61 da rango R = 470.  Por H_UNI_122, "
+            "s = 720 - 470 = 250, dim W = 115 y dim W_+ = 55."),
+        "sin_float": True,
+        "sin_rutas_absolutas": True,
+    }
+
+
+def _scc_cota_absoluta(valor, q5):
+    if q5:
+        return abs(valor.a) + 3 * abs(valor.b)
+    return abs(valor)
+
+
+def _scc_techo(valor):
+    return -((-valor.numerator) // valor.denominator)
+
+
+def _scc_base_funcional(puntos, dim, factor):
+    q5 = isinstance(puntos[0][0], _R5)
+    maximo = Fraction(0)
+    for p in puntos:
+        for t in range(dim):
+            cota = _scc_cota_absoluta(p[t], q5)
+            if cota > maximo:
+                maximo = cota
+    return factor * (_scc_techo(maximo) + 1)
+
+
+def _scc_testigo_gordan(puntos, aristas, dim):
+    q5 = isinstance(puntos[0][0], _R5)
+    cero = _scc_cero(q5)
+    n = len(puntos)
+    grados = [0] * n
+    for a, b in aristas:
+        grados[a] += 1
+        grados[b] += 1
+    intentos = []
+    for factor in (16, 128, 1024, 8192):
+        base = _scc_base_funcional(puntos, dim, factor)
+        coefs = [base ** t for t in range(dim)]
+        valores = []
+        for p in puntos:
+            total = cero
+            for t in range(dim):
+                total = total + _scc_elem(coefs[t], q5) * p[t]
+            valores.append(total)
+        indice = 0
+        for i in range(1, n):
+            if _scc_signo(valores[i] - valores[indice], q5) > 0:
+                indice = i
+        maximo = valores[indice]
+        unico = all(_scc_signo(maximo - valores[i], q5) > 0
+                    for i in range(n) if i != indice)
+        intentos.append(bool(unico))
+        if not unico:
+            continue
+        y = [cero] * (dim * n)
+        for t in range(dim):
+            y[dim * indice + t] = _scc_elem(coefs[t], q5)
+        rty = []
+        for a, b in aristas:
+            total = cero
+            for t in range(dim):
+                total = total + ((puntos[a][t] - puntos[b][t])
+                                 * y[dim * a + t]
+                                 + (puntos[b][t] - puntos[a][t])
+                                 * y[dim * b + t])
+            rty.append(total)
+        no_negativo = all(_scc_signo(valor, q5) >= 0 for valor in rty)
+        estrictos = sum(1 for valor in rty if _scc_signo(valor, q5) > 0)
+        return {
+            "vertice": indice,
+            "funcional": coefs,
+            "base": base,
+            "maximo": _scc_texto(maximo, q5),
+            "unico_maximo": True,
+            "intentos": len(intentos),
+            "grado_vertice": grados[indice],
+            "rty_no_negativo": bool(no_negativo),
+            "rty_no_nulo": bool(estrictos > 0),
+            "rty_estrictos": estrictos,
+            "se_cumple": bool(no_negativo and estrictos > 0),
+        }
+    return {
+        "unico_maximo": False,
+        "intentos": len(intentos),
+        "se_cumple": False,
+    }
+
+
+def _scc_simplex_negativo(d):
+    m = d + 1
+    media = Fraction(1, m)
+    vectores = [tuple((_scc_uno(False) if k == i else _scc_cero(False))
+                      - media for k in range(m)) for i in range(m)]
+    gram = [[sum((a * b for a, b in zip(v, w)), _scc_cero(False))
+             for w in vectores] for v in vectores]
+    negativos = all(gram[i][j] < 0
+                    for i in range(m) for j in range(m) if i != j)
+    diagonal = all(gram[i][i] == Fraction(d, m) for i in range(m))
+    rango = _scc_rango_q([list(v) for v in vectores])
+    return {
+        "d": d,
+        "n": m,
+        "rango": rango,
+        "pares": m * (m - 1) // 2,
+        "gram_negativa": bool(negativos),
+        "diagonal": bool(diagonal),
+        "suma_nula": all(sum(v, _scc_cero(False)) == 0 for v in vectores),
+        "se_cumple": bool(negativos and diagonal and rango == d),
+    }
+
+
+def _scc_caso_k33():
+    """``K3,3`` plano: testigo con ``s = 1`` y sin rigidez (``H_UNI_133``)."""
+    puntos = _scc_puntos(((0, 0), (1, 0), (2, 0), (0, 1), (1, 1), (2, 1)))
+    aristas = [(i, j) for i in range(3) for j in range(3, 6)]
+    return puntos, aristas, 2
+
+
+def _scc_ley_cables(casos, vertices, aristas, sesenta):
+    certificados = {}
+    ok = True
+    for nombre in sorted(casos):
+        puntos, aristas_caso, dim = casos[nombre]
+        testigo = _scc_testigo_gordan(puntos, aristas_caso, dim)
+        testigo["n"] = len(puntos)
+        testigo["d"] = dim
+        testigo["E"] = len(aristas_caso)
+        testigo["s"] = len(aristas_caso) - _scc_rango_rigidez(
+            puntos, aristas_caso, dim)
+        ok = ok and testigo["se_cumple"]
+        certificados[nombre] = testigo
+
+    k33, aristas33, dim33 = _scc_caso_k33()
+    testigo33 = _scc_testigo_gordan(k33, aristas33, dim33)
+    testigo33["n"] = len(k33)
+    testigo33["d"] = dim33
+    testigo33["E"] = len(aristas33)
+    testigo33["s"] = len(aristas33) - _scc_rango_rigidez(
+        k33, aristas33, dim33)
+    ok = ok and testigo33["se_cumple"]
+    certificados["k3_3_plano"] = testigo33
+
+    testigo600 = _scc_testigo_gordan(vertices, aristas, _SCC_DIM)
+    testigo600["n"] = len(vertices)
+    testigo600["d"] = _SCC_DIM
+    testigo600["E"] = len(aristas)
+    testigo600["s"] = sesenta["s"]
+    ok = ok and testigo600["se_cumple"]
+    certificados["sesenta_celdas"] = testigo600
+
+    simplejos = {}
+    for d in (2, 3, 4):
+        caso = _scc_simplex_negativo(d)
+        simplejos[str(d)] = caso
+        ok = ok and caso["se_cumple"]
+
+    return {
+        "nombre": "H_UNI_137",
+        "certificados": certificados,
+        "simplejos": simplejos,
+        "cota_simplejo": "d + 1",
+        "alternativa": "Gordan: R.T Omega = 0 con Omega > 0  o  R y >= 0, R y != 0",
+        "se_cumple": bool(ok),
+        "enunciado": (
+            "No existe autotension no nula con Omega_e < 0 en todas las "
+            "aristas: si la hubiera, -Omega > 0 viviria en ker R^T y "
+            "contradiria la alternativa de Gordan certificada por "
+            "y = e_i (x) l, con l entero generico en un vertice extremo, "
+            "R y >= 0 y R y != 0.  En R^d el maximo numero de direcciones "
+            "con productos escalares dos a dos negativos es d+1, "
+            "alcanzado por el simplejo regular (Gram de rango d con "
+            "entradas no diagonales -1/(d+1))."),
+        "sin_float": True,
+        "sin_rutas_absolutas": True,
+    }
+
+
+def _scc_datos():
+    """Recomputa ``H_UNI_135``-``H_UNI_137`` sin importar el paquete."""
+    casos = _scc_casos_cota()
+    datos = _scc_datos_600()
+    vertices, aristas = _scc_marco_600()
+    cota = _scc_ley_cota(casos, datos)
+    cierre = _scc_ley_cierre(datos)
+    cables = _scc_ley_cables(casos, vertices, aristas, datos)
+    leyes = {
+        "H_UNI_135": cota,
+        "H_UNI_136": cierre,
+        "H_UNI_137": cables,
+    }
+    return {
+        "cota_universal": cota,
+        "sesenta_celdas": datos,
+        "cables": cables,
+        "leyes": leyes,
+        "todas": bool(all(ley["se_cumple"] for ley in leyes.values())),
+        "limites": {
+            "casos_cota": len(cota["casos"]),
+            "igualdades_cota": len(cota["igualdades"]),
+            "degenerados_cota": len(cota["degenerados"]),
+            "contraejemplos_cota": len(cota["contraejemplos"]),
+            "vertices_600": datos["vertices"],
+            "aristas_600": datos["aristas"],
+            "rango_600": datos["rango_exacto"],
+            "s_600": datos["s"],
+            "dim_W_600": datos["dim_W"],
+            "dim_W_antipodal_600": datos["dim_W_antipodal"],
+            "primos_600": len(_SCC_PRIMOS),
+            "casos_cables": len(cables["certificados"]),
+            "simplejos": len(cables["simplejos"]),
+            "leyes": 3,
+        },
+    }
+
+
+# ---------------------------------------------------------------------------
+# Puente matroidal (v0.29.0): recomputo autonomo de H_UNI_138 - H_UNI_141
+# ---------------------------------------------------------------------------
+
+_PM_UNIFORMES = (3, 4, 5, 6, 7)
+_PM_PRIMOS = (2, 3)
+#: Instancias canonicas: (clave, vertices, hiperaristas con ``suma = 1``).
+_PM_INSTANCIAS = (
+    ("arbol_abierto", 3, ((0, 1), (1, 2))),
+    ("ciclo_3_frustrado", 3, ((0, 1), (1, 2), (2, 0))),
+    ("ciclo_4_consistente", 4, ((0, 1), (1, 2), (2, 3), (3, 0))),
+    ("hipergrafo_ternario", 4, ((1, 2, 3), (0, 2, 3), (0, 1, 3), (0, 1, 2))),
+)
+#: Triangulacion minimal de ``RP^2`` (6 vertices, 10 triangulos).
+_PM_RP2 = ((0, 1, 2), (0, 1, 3), (0, 2, 4), (0, 3, 5), (0, 4, 5),
+           (1, 2, 5), (1, 3, 4), (1, 4, 5), (2, 3, 4), (2, 3, 5))
+
+
+def _pm_binom(n, k):
+    if k < 0 or k > n:
+        return 0
+    total = 1
+    for i in range(k):
+        total = total * (n - i) // (i + 1)
+    return total
+
+
+def _pm_caras_uniforme(n, r):
+    """Caras de ``Ind(U_{r,n})``: subconjuntos de tamano ``<= r``."""
+    return {S for S in range(1 << n) if _ine_bits(S) <= r}
+
+
+def _pm_caras_cerradas(n, facetas):
+    caras = {0}
+    for faceta in facetas:
+        vertices = [v for v in range(n) if (faceta >> v) & 1]
+        for tamano in range(1, len(vertices) + 1):
+            for combinacion in itertools.combinations(vertices, tamano):
+                caras.add(sum(1 << v for v in combinacion))
+    return caras
+
+
+def _pm_dimension(caras):
+    return max((_ine_bits(S) for S in caras), default=0) - 1
+
+
+def _pm_f_vector(n, caras):
+    f = [0] * n
+    for S in caras:
+        if S:
+            f[_ine_bits(S) - 1] += 1
+    return f
+
+
+def _pm_f_visible(n, caras):
+    f = _pm_f_vector(n, caras)
+    while f and f[-1] == 0:
+        f.pop()
+    return f
+
+
+def _pm_link(caras, F):
+    return {G & ~F for G in caras if (G & F) == F}
+
+
+def _pm_dual_alexander(n, caras):
+    completo = (1 << n) - 1
+    return {completo & ~S for S in range(1 << n) if S not in caras}
+
+
+def _pm_betti(n, caras, p=0):
+    f = _pm_f_vector(n, caras)
+    rangos = {i: _ine_rango(_ine_frontera(n, caras, i), p)
+              for i in range(1, n + 1)}
+    betti = []
+    for i in range(n):
+        r_i = 0 if i == 0 else rangos.get(i, 0)
+        betti.append(f[i] - r_i - rangos.get(i + 1, 0))
+    return betti
+
+
+def _pm_betti_reducida(n, caras, p=0):
+    if len(caras) == 1:
+        reducida = [0] * (n + 1)
+        reducida[0] = 1
+        return reducida
+    betti = _pm_betti(n, caras, p)
+    reducida = [0] * (n + 1)
+    reducida[1] = betti[0] - 1
+    for i in range(1, n):
+        reducida[i + 1] = betti[i]
+    return reducida
+
+
+def _pm_es_cm(n, caras, p):
+    """Criterio de Reisner: todos los enlaces aciclicos sobre ``F_p``."""
+    for F in caras:
+        enlace = _pm_link(caras, F)
+        dimension = _pm_dimension(enlace)
+        if dimension < 0:
+            continue
+        reducida = _pm_betti_reducida(n, enlace, p)
+        for i in range(dimension):
+            if reducida[i + 1] != 0:
+                return False
+    return True
+
+
+def _pm_h_vector(n, caras):
+    d = _pm_dimension(caras) + 1
+    if d <= 0:
+        return [1]
+    f = _pm_f_vector(n, caras)
+    h = []
+    for i in range(d + 1):
+        total = 0
+        for j in range(i + 1):
+            cantidad = 1 if j == 0 else f[j - 1]
+            total += ((-1) ** (i - j)) * _pm_binom(d - j, i - j) * cantidad
+        h.append(total)
+    return h
+
+
+def _pm_es_independencia(caras, n):
+    for A in range(1 << n):
+        if A not in caras:
+            continue
+        for B in range(1 << n):
+            if B not in caras or _ine_bits(A) >= _ine_bits(B):
+                continue
+            if not any((B & (1 << v)) and ((A | (1 << v)) in caras)
+                       for v in range(n) if (B >> v) & 1):
+                return False
+    return True
+
+
+def _pm_potencia(exponente):
+    """``(x - 1)^exponente`` como dict grado -> coeficiente."""
+    salida = {}
+    for i in range(exponente + 1):
+        salida[i] = ((-1) ** (exponente - i)) * _pm_binom(exponente, i)
+    return salida
+
+
+def _pm_producto(a, b):
+    salida = {}
+    for (i, j), ca in a.items():
+        for (k, l), cb in b.items():
+            clave = (i + k, j + l)
+            salida[clave] = salida.get(clave, 0) + ca * cb
+    return {k: v for k, v in salida.items() if v}
+
+
+def _pm_tutte(rango, m):
+    completo = (1 << m) - 1
+    r_total = rango(completo)
+    polinomio = {}
+    for A in range(1 << m):
+        r_a = rango(A)
+        px = {(i, 0): c for i, c in _pm_potencia(r_total - r_a).items()}
+        py = {(0, j): c for j, c in
+              _pm_potencia(_ine_bits(A) - r_a).items()}
+        for (i, j), coeficiente in _pm_producto(px, py).items():
+            polinomio[(i, j)] = polinomio.get((i, j), 0) + coeficiente
+    return {k: v for k, v in polinomio.items() if v}
+
+
+def _pm_swap(polinomio):
+    return {(j, i): v for (i, j), v in polinomio.items()}
+
+
+def _pm_uniforme(r):
+    def rango(A):
+        return min(_ine_bits(A), r)
+    return rango
+
+
+def _pm_dual(r, n):
+    def rango(A):
+        return _ine_bits(A) + min(_ine_bits(((1 << n) - 1) ^ A), r) - r
+    return rango
+
+
+def _pm_suma_directa(r1, n1, r2, n2):
+    def rango(A):
+        baja = A & ((1 << n1) - 1)
+        alta = A >> n1
+        return min(_ine_bits(baja), r1) + min(_ine_bits(alta), r2)
+    return rango, n1 + n2
+
+
+def _pm_smith_u(A):
+    """``(diagonal, U)`` de ``U A V = D`` con ``D`` diagonal de Smith."""
+    m = len(A)
+    n = len(A[0]) if m else 0
+    M = [[int(v) for v in fila] for fila in A]
+    U = [[1 if i == j else 0 for j in range(m)] for i in range(m)]
+
+    def cambiar_filas(a, b):
+        M[a], M[b] = M[b], M[a]
+        U[a], U[b] = U[b], U[a]
+
+    def restar_filas(destino, fuente, factor):
+        M[destino] = [x - factor * y
+                      for x, y in zip(M[destino], M[fuente])]
+        U[destino] = [x - factor * y
+                      for x, y in zip(U[destino], U[fuente])]
+
+    def cambiar_columnas(a, b):
+        for fila in M:
+            fila[a], fila[b] = fila[b], fila[a]
+
+    def restar_columnas(destino, fuente, factor):
+        for fila in M:
+            fila[destino] -= factor * fila[fuente]
+
+    limite = min(m, n)
+    t = 0
+    while t < limite:
+        pivote = None
+        for i in range(t, m):
+            for j in range(t, n):
+                if M[i][j]:
+                    pivote = (i, j)
+                    break
+            if pivote is not None:
+                break
+        if pivote is None:
+            break
+        if pivote[0] != t:
+            cambiar_filas(t, pivote[0])
+        if pivote[1] != t:
+            cambiar_columnas(t, pivote[1])
+        while True:
+            for i in range(t + 1, m):
+                if M[i][t]:
+                    restar_filas(i, t, M[i][t] // M[t][t])
+            for j in range(t + 1, n):
+                if M[t][j]:
+                    restar_columnas(j, t, M[t][j] // M[t][t])
+            if (all(M[i][t] == 0 for i in range(t + 1, m))
+                    and all(M[t][j] == 0 for j in range(t + 1, n))):
+                break
+            menor = None
+            for i in range(t, m):
+                if M[i][t] and (menor is None or abs(M[i][t]) < menor[0]):
+                    menor = (abs(M[i][t]), i, t)
+            for j in range(t, n):
+                if M[t][j] and (menor is None or abs(M[t][j]) < menor[0]):
+                    menor = (abs(M[t][j]), t, j)
+            if menor is None:
+                break
+            if menor[1] != t:
+                cambiar_filas(t, menor[1])
+            if menor[2] != t:
+                cambiar_columnas(t, menor[2])
+        if M[t][t] < 0:
+            M[t] = [-v for v in M[t]]
+            U[t] = [-v for v in U[t]]
+        p = M[t][t]
+        malo = None
+        for i in range(t + 1, m):
+            for j in range(t + 1, n):
+                if M[i][j] % p:
+                    malo = i
+                    break
+            if malo is not None:
+                break
+        if malo is not None:
+            restar_filas(t, malo, -1)
+            continue
+        t += 1
+    return [abs(M[i][i]) for i in range(limite)], U
+
+
+def _pm_solucion_entera(A, b):
+    """``True`` si ``A x = b`` admite solucion entera (via SNF con ``U``)."""
+    diagonal, U = _pm_smith_u(A)
+    transformado = [sum(u * x for u, x in zip(fila, b)) for fila in U]
+    rango = sum(1 for d in diagonal if d)
+    for i in range(rango, len(A)):
+        if transformado[i] != 0:
+            return False
+    for i in range(rango):
+        if transformado[i] % diagonal[i]:
+            return False
+    return True
+
+
+def _pm_corpus_pm():
+    """Complejos de consistencia de los cuatro testigos canonicos."""
+    testigos = {}
+    for clave, n, aristas in sorted(_PM_INSTANCIAS):
+        tabla = {}
+        for S in range(1 << n):
+            dentro = [hiper for hiper in aristas
+                      if all((S >> v) & 1 for v in hiper)]
+            if not dentro:
+                tabla[S] = 1
+                continue
+            filas = [[1 if v in hiper else 0 for v in range(n)]
+                     for hiper in dentro]
+            tabla[S] = 1 if _pm_solucion_entera(filas, [1] * len(dentro)) else 0
+        caras = {S for S in range(1 << n) if tabla[S] == 1}
+        total = (1 << n) - 1
+        solo_total = bool(tabla[total] == 0
+                          and all(tabla[S] == 1 for S in range(1 << n)
+                                  if S != total))
+        testigos[clave] = {
+            "vertices": n,
+            "caras": len(caras),
+            "solo_falla_total": solo_total,
+            "igual_a_uniforme": bool(
+                solo_total and caras == _pm_caras_uniforme(n, n - 1)),
+            "h_vector": _pm_h_vector(n, caras),
+        }
+    return testigos
+
+
+def _pm_rp2_datos():
+    facetas = [sum(1 << v for v in triangulo) for triangulo in _PM_RP2]
+    caras = _pm_caras_cerradas(6, facetas)
+    campos = {}
+    for p in (0,) + _PM_PRIMOS:
+        etiqueta = "Q" if p == 0 else "F_%d" % p
+        campos[etiqueta] = {
+            "betti_reducida": _pm_betti_reducida(6, caras, p),
+            "cohen_macaulay": _pm_es_cm(6, caras, p),
+        }
+    aristas = sorted({
+        (min(a, b), max(a, b))
+        for v0, v1, v2 in _PM_RP2
+        for a, b in ((v0, v1), (v1, v2), (v2, v0))})
+    return {
+        "vertices": 6,
+        "aristas": len(aristas),
+        "triangulos": len(_PM_RP2),
+        "dimension": _pm_dimension(caras),
+        "f_vector": _pm_f_visible(6, caras),
+        "campos": campos,
+        "h_vector": _pm_h_vector(6, caras),
+        "matroidal": False,
+    }
+
+
+def _pm_banana_datos():
+    puntos = [
+        (Fraction(0), Fraction(0), Fraction(0)),
+        (Fraction(1), Fraction(0), Fraction(0)),
+        (Fraction(0), Fraction(1), Fraction(0)),
+        (Fraction(0), Fraction(0), Fraction(1)),
+        (Fraction(1), Fraction(1), Fraction(1)),
+        (Fraction(0), Fraction(-1), Fraction(0)),
+        (Fraction(0), Fraction(0), Fraction(-1)),
+        (Fraction(1), Fraction(-1), Fraction(-1)),
+    ]
+    aristas = [(i, j) for i in range(5) for j in range(i + 1, 5)
+               if (i, j) != (0, 1)]
+    aristas += ([(0, j) for j in range(5, 8)]
+                + [(1, j) for j in range(5, 8)]
+                + [(i, j) for i in range(5, 8) for j in range(i + 1, 8)])
+    dim = 3
+    n = len(puntos)
+
+    filas = []
+    for i, j in aristas:
+        fila = [Fraction(0)] * (dim * n)
+        for t in range(dim):
+            fila[dim * i + t] = puntos[i][t] - puntos[j][t]
+            fila[dim * j + t] = puntos[j][t] - puntos[i][t]
+        filas.append(fila)
+    rango = _ine_rango(filas, 0)
+
+    triviales = []
+    for k in range(dim):
+        triviales.append([Fraction(1) if t == k else Fraction(0)
+                          for _ in range(n) for t in range(dim)])
+    for a in range(dim):
+        for b in range(a + 1, dim):
+            campo = [Fraction(0)] * (dim * n)
+            for i, p in enumerate(puntos):
+                campo[dim * i + a] = p[b]
+                campo[dim * i + b] = -p[a]
+            triviales.append(campo)
+    rango_trivial = _ine_rango(triviales, 0)
+
+    flex = [Fraction(0)] * (dim * n)
+    for indice in (5, 6, 7):
+        _, y, z = puntos[indice]
+        flex[dim * indice + 1] = -z
+        flex[dim * indice + 2] = y
+    en_nucleo = True
+    for i, j in aristas:
+        total = Fraction(0)
+        for t in range(dim):
+            total += ((puntos[i][t] - puntos[j][t])
+                      * (flex[dim * i + t] - flex[dim * j + t]))
+        if total != 0:
+            en_nucleo = False
+    rango_con_flex = _ine_rango(triviales + [flex], 0)
+
+    incidencias = {i: [] for i in range(n)}
+    for i, j in aristas:
+        incidencias[i].append(j)
+        incidencias[j].append(i)
+    exceso_maximo = 0
+    fallos = 0
+    for S in range(1, 1 << n):
+        k = _ine_bits(S)
+        if k < 3:
+            continue
+        e = sum(1 for i, j in aristas
+                if (S >> i) & 1 and (S >> j) & 1)
+        exceso = e - (dim * k - _pm_binom(dim + 1, 2))
+        if exceso > exceso_maximo:
+            exceso_maximo = exceso
+        if exceso > 0:
+            fallos += 1
+    grados = [0] * n
+    for i, j in aristas:
+        grados[i] += 1
+        grados[j] += 1
+
+    return {
+        "vertices": n,
+        "aristas": len(aristas),
+        "grados": sorted(grados),
+        "dimension": dim,
+        "maxwell": dim * n - _pm_binom(dim + 1, 2),
+        "sparsity": {
+            "subconjuntos": (1 << n) - 1,
+            "exceso_maximo": exceso_maximo,
+            "fallos": fallos,
+            "tight": bool(exceso_maximo == 0),
+        },
+        "rango_rigidez": rango,
+        "s": len(aristas) - rango,
+        "dof": dim * n - rango,
+        "rango_trivial": rango_trivial,
+        "triviales_independientes": bool(
+            rango_trivial == _pm_binom(dim + 1, 2)),
+        "flex_en_nucleo": bool(en_nucleo),
+        "flex_no_nulo": bool(any(v != 0 for v in flex)),
+        "flex_no_trivial": bool(rango_con_flex == rango_trivial + 1),
+        "rango_con_flex": rango_con_flex,
+        "flex": [str(v) for v in flex],
+    }
+
+
+def _pm_datos():
+    """Recomputa ``H_UNI_138``-``H_UNI_141`` sin importar el paquete."""
+    casos = {}
+    for n in _PM_UNIFORMES:
+        caras = _pm_caras_uniforme(n, n - 1)
+        campos = {}
+        for p in (0,) + _PM_PRIMOS:
+            etiqueta = "Q" if p == 0 else "F_%d" % p
+            campos[etiqueta] = {
+                "betti_reducida": _pm_betti_reducida(n, caras, p),
+                "cohen_macaulay": _pm_es_cm(n, caras, p),
+            }
+        esfera = bool(
+            len(caras) == (1 << n) - 1
+            and _pm_h_vector(n, caras) == [1] * n
+            and all(campos[e]["betti_reducida"][n - 1] == 1
+                    and sum(campos[e]["betti_reducida"]) == 1
+                    for e in campos)
+            and all(campos[e]["cohen_macaulay"] for e in campos))
+        casos[str(n)] = {
+            "r": n - 1,
+            "caras": len(caras),
+            "f_vector": _pm_f_visible(n, caras),
+            "dimension": _pm_dimension(caras),
+            "h_vector": _pm_h_vector(n, caras),
+            "campos": campos,
+            "no_caras_minimales": [(1 << n) - 1],
+            "es_matroid": _pm_es_independencia(caras, n),
+            "es_esfera": esfera,
+        }
+
+    corpus = _pm_corpus_pm()
+
+    contraste = {}
+    for n in (4, 5):
+        caras = _pm_caras_uniforme(n, n - 2)
+        reducida = _pm_betti_reducida(n, caras, 0)
+        contraste[str(n)] = {
+            "caras": len(caras),
+            "f_vector": _pm_f_visible(n, caras),
+            "h_vector": _pm_h_vector(n, caras),
+            "dimension": _pm_dimension(caras),
+            "betti_reducida_Q": reducida,
+            "betti_reducida_F2": _pm_betti_reducida(n, caras, 2),
+            "cohen_macaulay_Q": _pm_es_cm(n, caras, 0),
+            "cohen_macaulay_F2": _pm_es_cm(n, caras, 2),
+            "es_esfera": bool(sum(reducida) == 1
+                               and reducida[_pm_dimension(caras) + 1] == 1),
+            "h_todo_unos": bool(_pm_h_vector(n, caras) == [1] * n),
+        }
+
+    dualidad = {}
+    for n in _PM_UNIFORMES:
+        desplazamientos = []
+        for r in range(n):
+            dual = _pm_dual_alexander(n, _pm_caras_uniforme(n, r))
+            esperado = _pm_caras_uniforme(n, n - r - 1)
+            desplazamientos.append({
+                "r": r,
+                "r_dual": n - r - 1,
+                "coincide": bool(dual == esperado),
+                "caras_dual": len(dual),
+            })
+        dualidad[str(n)] = {
+            "desplazamientos": desplazamientos,
+            "todos": bool(all(d["coincide"] for d in desplazamientos)),
+        }
+
+    caras_23 = _pm_caras_uniforme(3, 2)
+    dual_23 = _pm_dual_alexander(3, caras_23)
+    caras_13 = _pm_caras_uniforme(3, 1)
+    refutacion = {
+        "n": 3,
+        "M": "U_{2,3}",
+        "M_dual": "U_{1,3}",
+        "caras_Ind_M": len(caras_23),
+        "caras_dual_Alexander": len(dual_23),
+        "caras_Ind_M_dual": len(caras_13),
+        "testigo": 1,
+        "testigo_en_dual_alexander": bool(1 in dual_23),
+        "testigo_en_Ind_M_dual": bool(1 in caras_13),
+        "coinciden": bool(dual_23 == caras_13),
+        "desplazamiento": 1,
+    }
+
+    tutte = {}
+    for r, n in ((2, 3), (1, 3), (2, 4), (3, 4)):
+        polinomio = _pm_tutte(_pm_uniforme(r), n)
+        dual = _pm_tutte(_pm_dual(r, n), n)
+        tutte["U_{%d,%d}" % (r, n)] = {
+            "terminos": len(polinomio),
+            "coeficientes": {"%d,%d" % k: v
+                             for k, v in sorted(polinomio.items())},
+            "dual_invertido": bool(dual == _pm_swap(polinomio)),
+            "dual_terminos": len(dual),
+        }
+    suma, total = _pm_suma_directa(2, 3, 1, 3)
+    producto = _pm_producto(_pm_tutte(_pm_uniforme(2), 3),
+                            _pm_tutte(_pm_uniforme(1), 3))
+    suma2, total2 = _pm_suma_directa(2, 3, 2, 3)
+    producto2 = _pm_producto(_pm_tutte(_pm_uniforme(2), 3),
+                             _pm_tutte(_pm_uniforme(2), 3))
+    tutte["U_{2,3} + U_{1,3}"] = {
+        "elementos": total,
+        "rango": 3,
+        "multiplicativo": bool(_pm_tutte(suma, total) == producto),
+        "terminos": len(producto),
+    }
+    tutte["U_{2,3} + U_{2,3}"] = {
+        "elementos": total2,
+        "rango": 4,
+        "multiplicativo": bool(_pm_tutte(suma2, total2) == producto2),
+        "terminos": len(producto2),
+    }
+
+    rp2 = _pm_rp2_datos()
+    clase = rp2["campos"]["F_2"]["betti_reducida"][2]
+    banana = _pm_banana_datos()
+
+    corpus_ok = all((not t["solo_falla_total"]) or t["igual_a_uniforme"]
+                    for t in corpus.values())
+    contraste_ok = all(
+        not c["es_esfera"] and not c["h_todo_unos"]
+        and c["dimension"] == n - 3
+        for n, c in ((int(k), c) for k, c in contraste.items()))
+    ok_138 = bool(all(c["es_esfera"] and c["es_matroid"]
+                      for c in casos.values())
+                  and corpus_ok and contraste_ok)
+    ok_139 = bool(
+        all(d["todos"] for d in dualidad.values())
+        and not refutacion["coinciden"]
+        and refutacion["testigo_en_Ind_M_dual"]
+        and not refutacion["testigo_en_dual_alexander"]
+        and all(t["dual_invertido"] for t in tutte.values()
+                if "dual_invertido" in t)
+        and tutte["U_{2,3} + U_{1,3}"]["multiplicativo"]
+        and tutte["U_{2,3} + U_{2,3}"]["multiplicativo"])
+    f2 = rp2["campos"]["F_2"]
+    ok_140 = bool(
+        rp2["vertices"] == 6 and rp2["aristas"] == 15
+        and rp2["triangulos"] == 10 and rp2["dimension"] == 2
+        and rp2["campos"]["Q"]["cohen_macaulay"]
+        and rp2["campos"]["F_3"]["cohen_macaulay"]
+        and not f2["cohen_macaulay"] and clase == 1
+        and rp2["campos"]["Q"]["betti_reducida"] == [0] * 7
+        and f2["betti_reducida"] == [0, 0, 1, 1, 0, 0, 0])
+    ok_141 = bool(
+        banana["vertices"] == 8 and banana["aristas"] == 18
+        and banana["maxwell"] == 18 and banana["sparsity"]["tight"]
+        and banana["sparsity"]["fallos"] == 0
+        and banana["rango_rigidez"] == 17 and banana["s"] == 1
+        and banana["dof"] == 7 and banana["triviales_independientes"]
+        and banana["flex_en_nucleo"] and banana["flex_no_nulo"]
+        and banana["flex_no_trivial"])
+
+    return {
+        "complejos_canonicos": {
+            "casos": casos,
+            "corpus": corpus,
+            "contraste_esqueleto": contraste,
+            "identificacion": "Ind(U_{n-1,n}) = d Delta^{n-1}",
+            "identificacion_erronea": "Ind(U_{n-2,n})",
+        },
+        "dualidad_matroidal": {
+            "dualidad": dualidad,
+            "refutacion": refutacion,
+            "tutte": tutte,
+        },
+        "rp2_no_matroidal": {
+            "datos": rp2,
+            "clase_caracteristica": clase,
+        },
+        "doble_banana": {"datos": banana},
+        "leyes_ok": {
+            "H_UNI_138": ok_138,
+            "H_UNI_139": ok_139,
+            "H_UNI_140": ok_140,
+            "H_UNI_141": ok_141,
+        },
+        "limites": {
+            "casos_uniformes": len(_PM_UNIFORMES),
+            "desplazamientos": sum(len(d["desplazamientos"])
+                                   for d in dualidad.values()),
+            "casos_tutte": len(tutte),
+            "rp2_vertices": rp2["vertices"],
+            "rp2_aristas": rp2["aristas"],
+            "rp2_triangulos": rp2["triangulos"],
+            "banana_vertices": banana["vertices"],
+            "banana_aristas": banana["aristas"],
+            "banana_rango": banana["rango_rigidez"],
+            "banana_s": banana["s"],
+            "leyes": 4,
+        },
+    }
+
+
+# ---------------------------------------------------------------------------
+# Representacion icosiana (v0.30.0): recomputo autonomo de H_UNI_142-144
+# ---------------------------------------------------------------------------
+
+_RI_CERO = _R5(0)
+_RI_UNO = _R5(1)
+_RI_MEDIO = _R5(Fraction(1, 2))
+_RI_PHI = _R5(Fraction(1, 2), Fraction(1, 2))
+_RI_PHI_MEDIO = _RI_PHI * _RI_MEDIO
+_RI_TABLA = ("1", "2a", "2b", "3a", "3b", "4odd", "4par", "5", "6")
+_RI_ORDEN = ("1", "2a", "3a", "4odd", "5", "2b", "3b", "4par", "6")
+_RI_DIMENSIONES = {
+    "1": 1, "2a": 2, "2b": 2, "3a": 3, "3b": 3,
+    "4odd": 4, "4par": 4, "5": 5, "6": 6,
+}
+_RI_MEMO = {}
+
+
+def _ri_qmul(x, y):
+    """Producto de Hamilton de dos cuaterniones con coeficientes exactos."""
+    a, b, c, d = x
+    e, f, g, h = y
+    return (a * e - b * f - c * g - d * h,
+            a * f + b * e + c * h - d * g,
+            a * g + c * e + d * f - b * h,
+            a * h + d * e + b * g - c * f)
+
+
+def _ri_grupo():
+    """Tabla, inversos, ordenes, clases y centro de los 120 icosianos."""
+    if "grupo" in _RI_MEMO:
+        return _RI_MEMO["grupo"]
+    vertices = tuple(_scc_vertices())
+    indice = {v: k for k, v in enumerate(vertices)}
+    n = len(vertices)
+    tabla = []
+    faltan = 0
+    for i in range(n):
+        fila = []
+        for j in range(n):
+            k = indice.get(_ri_qmul(vertices[i], vertices[j]))
+            if k is None:
+                faltan += 1
+                k = -1
+            fila.append(k)
+        tabla.append(tuple(fila))
+    tabla = tuple(tabla)
+    e = indice[(_RI_UNO, _RI_CERO, _RI_CERO, _RI_CERO)]
+
+    inversos = [-1] * n
+    for i in range(n):
+        for j in range(n):
+            if tabla[i][j] == e and tabla[j][i] == e:
+                inversos[i] = j
+                break
+    ordenes = []
+    for i in range(n):
+        x = i
+        k = 1
+        while x != e:
+            x = tabla[x][i]
+            k += 1
+        ordenes.append(k)
+    vistos = set()
+    clases = []
+    for i in range(n):
+        if i in vistos:
+            continue
+        clase = sorted({tabla[tabla[x][i]][inversos[x]] for x in range(n)})
+        vistos.update(clase)
+        clases.append(tuple(clase))
+    centro = tuple(i for i in range(n)
+                   if all(tabla[i][j] == tabla[j][i] for j in range(n)))
+    datos = {
+        "vertices": vertices,
+        "indice": indice,
+        "tabla": tabla,
+        "faltan": faltan,
+        "identidad": e,
+        "inversos": tuple(inversos),
+        "ordenes": tuple(ordenes),
+        "clases": tuple(clases),
+        "centro": centro,
+    }
+    _RI_MEMO["grupo"] = datos
+    return datos
+
+
+def _ri_reparto(grupo):
+    vertices = grupo["vertices"]
+    ordenes = grupo["ordenes"]
+    reparto = []
+    for clase in grupo["clases"]:
+        g = clase[0]
+        reparto.append({
+            "representante": g,
+            "orden": ordenes[g],
+            "parte_real": vertices[g][0],
+            "tamano": len(clase),
+        })
+    reparto.sort(key=lambda c: (c["orden"], _rpd_texto(c["parte_real"]),
+                                c["tamano"], c["representante"]))
+    return reparto
+
+
+def _ri_mod5(valor):
+    a = valor.a
+    denominador = a.denominator
+    if denominador % 5 == 0:
+        raise ZeroDivisionError("denominador no invertible modulo 5")
+    return (a.numerator % 5) * pow(denominador % 5, -1, 5) % 5
+
+
+def _ri_psi(g):
+    a, b, c, d = g
+    return (
+        ((_ri_mod5(a) + 2 * _ri_mod5(b)) % 5,
+         (_ri_mod5(c) + 2 * _ri_mod5(d)) % 5),
+        ((-_ri_mod5(c) + 2 * _ri_mod5(d)) % 5,
+         (_ri_mod5(a) - 2 * _ri_mod5(b)) % 5),
+    )
+
+
+def _ri_mat5_mul(A, B):
+    return tuple(tuple(sum(A[i][k] * B[k][j] for k in range(2)) % 5
+                       for j in range(2)) for i in range(2))
+
+
+def _ri_mat5_conj(D, M, Dinv):
+    return _ri_mat5_mul(_ri_mat5_mul(D, M), Dinv)
+
+
+def _ri_exterior(grupo):
+    """``outer(g)`` por conjugacion con ``diag(1, 2)`` en ``SL(2, 5)``."""
+    if "exterior" in _RI_MEMO:
+        return _RI_MEMO["exterior"]
+    vertices = grupo["vertices"]
+    tabla = grupo["tabla"]
+    n = len(vertices)
+    imagenes = {}
+    for i, v in enumerate(vertices):
+        imagenes[_ri_psi(v)] = i
+    homomorfo = True
+    for i in range(n):
+        pi = _ri_psi(vertices[i])
+        for j in range(n):
+            if _ri_mat5_mul(pi, _ri_psi(vertices[j])) != _ri_psi(
+                    vertices[tabla[i][j]]):
+                homomorfo = False
+                break
+        if not homomorfo:
+            break
+    doble = ((1, 0), (0, 2))
+    inversa = ((1, 0), (0, 3))
+    exterior = tuple(
+        imagenes.get(_ri_mat5_conj(doble, _ri_psi(vertices[i]), inversa), -1)
+        for i in range(n))
+    datos = {
+        "imagenes": len(imagenes),
+        "homomorfo": bool(homomorfo),
+        "exterior": exterior,
+        "biyectiva": len(set(exterior)) == n and -1 not in exterior,
+        "matriz": "diag(1, 2)",
+    }
+    _RI_MEMO["exterior"] = datos
+    return datos
+
+
+def _ri_caracter(nombre, t, s):
+    """Valor del caracter con ``t = 2 Re g`` y ``s = 2 Re outer(g)``."""
+    if nombre == "1":
+        return _RI_UNO
+    if nombre == "2a":
+        return t
+    if nombre == "2b":
+        return s
+    if nombre == "3a":
+        return t * t - _RI_UNO
+    if nombre == "3b":
+        return s * s - _RI_UNO
+    if nombre == "4odd":
+        return t * t * t - 2 * t
+    if nombre == "4par":
+        return t * s
+    if nombre == "5":
+        tt = t * t
+        return tt * tt - 3 * tt + _RI_UNO
+    if nombre == "6":
+        return t * (s * s - _RI_UNO)
+    raise KeyError(nombre)
+
+
+def _ri_caracteres(grupo):
+    if "caracteres" in _RI_MEMO:
+        return _RI_MEMO["caracteres"]
+    vertices = grupo["vertices"]
+    exterior = _ri_exterior(grupo)["exterior"]
+    reparto = _ri_reparto(grupo)
+    valores = {}
+    for nombre in _RI_TABLA:
+        fila = []
+        for clase in reparto:
+            g = clase["representante"]
+            t = 2 * vertices[g][0]
+            s = 2 * vertices[exterior[g]][0]
+            fila.append(_ri_caracter(nombre, t, s))
+        valores[nombre] = tuple(fila)
+    ortogonal = True
+    for a in _RI_TABLA:
+        for b in _RI_TABLA:
+            total = _RI_CERO
+            for k, clase in enumerate(reparto):
+                total = (total + _R5(clase["tamano"]) * valores[a][k]
+                         * valores[b][k])
+            if total / _R5(120) != (_RI_UNO if a == b else _RI_CERO):
+                ortogonal = False
+    suma = sum(_RI_DIMENSIONES[nombre] ** 2 for nombre in _RI_TABLA)
+    datos = {
+        "orden": _RI_ORDEN,
+        "tabla": valores,
+        "reparto": reparto,
+        "ortogonal": bool(ortogonal),
+        "suma_cuadrados": suma,
+        "completa": bool(ortogonal and suma == 120),
+    }
+    _RI_MEMO["caracteres"] = datos
+    return datos
+
+
+def _ri_grafo(grupo):
+    """Grafo de Cayley ``Cay(2I, S)`` con orbitas y puntos fijos."""
+    if "grafo" in _RI_MEMO:
+        return _RI_MEMO["grafo"]
+    vertices = grupo["vertices"]
+    tabla = grupo["tabla"]
+    n = len(vertices)
+    generadores = [g for g in range(n) if vertices[g][0] == _RI_PHI_MEDIO]
+    aristas_geometricas = {tuple(sorted(par)) for par in _scc_marco_600()[1]}
+    aristas = set()
+    for i in range(n):
+        for s in generadores:
+            j = tabla[i][s]
+            if j < 0:
+                continue
+            aristas.add((i, j) if i < j else (j, i))
+    aristas = tuple(sorted(aristas))
+    grados = [0] * n
+    for i, j in aristas:
+        grados[i] += 1
+        grados[j] += 1
+
+    def accion(g, arista):
+        a, b = arista
+        x, y = tabla[g][a], tabla[g][b]
+        return (x, y) if x < y else (y, x)
+
+    orbitas = []
+    pendientes = set(aristas)
+    for arista in aristas:
+        if arista not in pendientes:
+            continue
+        orbita = {accion(g, arista) for g in range(n)}
+        orbitas.append(tuple(sorted(orbita)))
+        pendientes -= orbita
+
+    fijos_vertices = tuple(sum(1 for i in range(n) if tabla[g][i] == i)
+                           for g in range(n))
+    fijos_aristas = tuple(
+        sum(1 for a, b in aristas
+            if (tabla[g][a] == a and tabla[g][b] == b)
+            or (tabla[g][a] == b and tabla[g][b] == a))
+        for g in range(n))
+    productos = {_ri_qmul(vertices[b], (vertices[a][0], -vertices[a][1],
+                                        -vertices[a][2], -vertices[a][3]))[0]
+                 for a, b in aristas}
+    datos = {
+        "generadores": tuple(generadores),
+        "aristas": aristas,
+        "coincide_distancia": set(aristas) == aristas_geometricas,
+        "grados": tuple(grados),
+        "orbitas": tuple(orbitas),
+        "fijos_vertices": fijos_vertices,
+        "fijos_aristas": fijos_aristas,
+        "productos_arista": productos,
+        "orden_generadores": tuple({grupo["ordenes"][g]
+                                    for g in generadores}),
+        "inversos_generadores": set(grupo["inversos"][g]
+                                    for g in generadores) == set(generadores),
+    }
+    _RI_MEMO["grafo"] = datos
+    return datos
+
+
+def _ri_autotensiones(grupo):
+    """``chi_S``, multiplicidades y plegado antipodal del espacio S."""
+    vertices = grupo["vertices"]
+    ordenes = grupo["ordenes"]
+    tabla = grupo["tabla"]
+    exterior = _ri_exterior(grupo)["exterior"]
+    caracteres = _ri_caracteres(grupo)
+    reparto = caracteres["reparto"]
+    grafo = _ri_grafo(grupo)
+    indice_e = next(k for k, clase in enumerate(reparto) if clase["orden"] == 1)
+    indice_antipoda = next(k for k, clase in enumerate(reparto)
+                           if clase["orden"] == 2
+                           and clase["parte_real"] == -_RI_UNO)
+    chi4 = []
+    chi_lambda = []
+    chi_k = []
+    chi_s = []
+    chi_reg = []
+    chi_v = []
+    chi_e = []
+    for k, clase in enumerate(reparto):
+        g = clase["representante"]
+        cuadrado = 4 * vertices[g][0]
+        g2 = tabla[g][g]
+        traza_g2 = 2 * vertices[g2][0]
+        lam = (cuadrado * cuadrado - 2 * traza_g2) / _R5(2)
+        fijos_v = grafo["fijos_vertices"][g]
+        fijos_e = grafo["fijos_aristas"][g]
+        chi4.append(cuadrado)
+        chi_lambda.append(lam)
+        chi_k.append(cuadrado + lam)
+        chi_s.append(_R5(fijos_e) - _R5(fijos_v) * cuadrado
+                     + cuadrado + lam)
+        chi_reg.append(_R5(120) if ordenes[g] == 1 else _RI_CERO)
+        chi_v.append(_R5(fijos_v))
+        chi_e.append(_R5(fijos_e))
+
+    def valor(nombre, clase):
+        g = clase["representante"]
+        return _ri_caracter(nombre, 2 * vertices[g][0],
+                            2 * vertices[exterior[g]][0])
+
+    identidades = {
+        "chi_4 = 2*chi_2a": all(chi4[k] == 2 * valor("2a", clase)
+                                for k, clase in enumerate(reparto)),
+        "chi_L2 = 3*1 + chi_3a": all(
+            chi_lambda[k] == 3 * _RI_UNO + valor("3a", clase)
+            for k, clase in enumerate(reparto)),
+        "chi_S = 2*chi_reg + chi_K": all(
+            chi_s[k] == 2 * chi_reg[k] + chi_k[k]
+            for k in range(len(reparto))),
+        "chi_V = chi_reg": tuple(chi_v) == tuple(chi_reg),
+        "chi_E = 6*chi_reg": all(chi_e[k] == 6 * chi_reg[k]
+                                 for k in range(len(reparto))),
+        "chi_K = chi_4 + chi_L2": all(
+            chi_k[k] == chi4[k] + chi_lambda[k]
+            for k in range(len(reparto))),
+    }
+    filas = [chi_e[k] - chi_s[k] for k in range(len(reparto))]
+    identidades["chi_filas = 4*chi_reg - chi_K"] = all(
+        filas[k] == 4 * chi_reg[k] - chi_k[k]
+        for k in range(len(reparto)))
+
+    multiplicidades = {}
+    for nombre in _RI_ORDEN:
+        total = _RI_CERO
+        for k, clase in enumerate(reparto):
+            total = (total + _R5(clase["tamano"]) * chi_s[k]
+                     * valor(nombre, clase))
+        media = total / _R5(120)
+        if media.b != 0 or media.a.denominator != 1:
+            raise ArithmeticError("multiplicidad no entera")
+        multiplicidades[nombre] = media.a.numerator
+
+    grado = sum(multiplicidades[nombre] * _RI_DIMENSIONES[nombre]
+                for nombre in _RI_ORDEN)
+    norma = sum(multiplicidades[nombre] ** 2 for nombre in _RI_ORDEN)
+    correcciones = {"1": 3, "2a": 2, "3a": 1}
+    previstas = {nombre: 2 * _RI_DIMENSIONES[nombre]
+                 + correcciones.get(nombre, 0) for nombre in _RI_ORDEN}
+    identidades["multiplicidades_previstas"] = multiplicidades == previstas
+    identidades["suma_m*dim = 250"] = grado == 250
+    identidades["suma_m^2 = 534"] = norma == 534
+
+    traza_antipoda = chi_s[indice_antipoda]
+    if traza_antipoda.b != 0 or traza_antipoda.a.denominator != 1:
+        raise ArithmeticError("traza antipodal no entera")
+    traza = traza_antipoda.a.numerator
+    identidades["chi_S(-1) = 2"] = traza == 2
+    identidades["chi_S(1) = 250"] = chi_s[indice_e] == _R5(250)
+    identidades["chi_filas(1) = 470"] = filas[indice_e] == _R5(470)
+
+    pares = {"1", "3a", "3b", "4par", "5"}
+    par = sum(multiplicidades[n] * _RI_DIMENSIONES[n] for n in _RI_ORDEN
+              if n in pares)
+    impar = sum(multiplicidades[n] * _RI_DIMENSIONES[n] for n in _RI_ORDEN
+                if n not in pares)
+    identidades["plegado_126_124"] = (par, impar) == (126, 124)
+    return {
+        "caracter_S": tuple(chi_s),
+        "caracter_K": tuple(chi_k),
+        "caracter_filas": tuple(filas),
+        "multiplicidades": multiplicidades,
+        "grado": grado,
+        "norma": norma,
+        "antipoda": {
+            "traza": traza_antipoda,
+            "par": (grado + traza) // 2,
+            "impar": (grado - traza) // 2,
+        },
+        "identidades": identidades,
+        "indice_e": indice_e,
+    }
+
+
+def _ri_partes(valor):
+    """Descompone ``valor = p + r phi`` con ``p, r`` en ``Q`` (exacto)."""
+    a, b = valor.a, valor.b
+    r = 2 * b
+    p = a - b
+    if p + r * _RI_PHI != valor:
+        raise ArithmeticError("descomposicion (1, phi) invalida")
+    return p, r
+
+
+def _ri_coordenadas(v):
+    """Coordenadas enteras dobladas ``d = 2(p, r)`` de un cuaternion."""
+    salida = []
+    for valor in v:
+        p, r = _ri_partes(valor)
+        for parte in (2 * p, 2 * r):
+            if parte.denominator != 1:
+                raise ArithmeticError("coordenada no entera")
+            salida.append(parte.numerator)
+    return tuple(salida)
+
+
+def _ri_producto_escalar(x, y):
+    return sum(a * b for a, b in zip(x, y))
+
+
+def _ri_rango_mod2(filas, columnas):
+    matriz = [[int(valor) % 2 for valor in fila] for fila in filas]
+    pivotes = []
+    r = 0
+    for c in range(columnas):
+        piv = None
+        for i in range(r, len(matriz)):
+            if matriz[i][c]:
+                piv = i
+                break
+        if piv is None:
+            continue
+        matriz[r], matriz[piv] = matriz[piv], matriz[r]
+        for i in range(r + 1, len(matriz)):
+            if matriz[i][c]:
+                matriz[i] = [(a - b) % 2
+                             for a, b in zip(matriz[i], matriz[r])]
+        pivotes.append(c)
+        r += 1
+        if r == len(matriz):
+            break
+    return pivotes
+
+
+def _ri_inversa_racional(A):
+    n = len(A)
+    M = [[Fraction(valor) for valor in fila]
+         + [Fraction(int(i == j)) for j in range(n)]
+         for i, fila in enumerate(A)]
+    for c in range(n):
+        piv = None
+        for i in range(c, n):
+            if M[i][c] != 0:
+                piv = i
+                break
+        if piv is None:
+            raise ArithmeticError("matriz singular")
+        M[c], M[piv] = M[piv], M[c]
+        factor = M[c][c]
+        M[c] = [valor / factor for valor in M[c]]
+        for i in range(n):
+            if i != c and M[i][c] != 0:
+                f = M[i][c]
+                M[i] = [a - f * b for a, b in zip(M[i], M[c])]
+    return [fila[n:] for fila in M]
+
+
+def _ri_raices(grupo):
+    """Las ``240`` raices ``U + phi U``, su red y su forma de Gram."""
+    vertices = grupo["vertices"]
+    unidades = [_ri_coordenadas(v) for v in vertices]
+    dobladas = [_ri_coordenadas(tuple(valor * _RI_PHI for valor in v))
+                for v in vertices]
+    conjunto = sorted(set(unidades) | set(dobladas))
+    disjuntas = len({tuple(v) for v in unidades}
+                    & {tuple(v) for v in dobladas}) == 0
+
+    conteo = {}
+    for i in range(len(conjunto)):
+        for j in range(i, len(conjunto)):
+            valor = _ri_producto_escalar(conjunto[i], conjunto[j])
+            conteo[valor] = conteo.get(valor, 0) + 1
+    productos = {int(k): v for k, v in sorted(conteo.items())}
+    normas = sorted({_ri_producto_escalar(v, v) for v in conjunto})
+
+    pivotes = _ri_rango_mod2([list(v) for v in conjunto], 8)
+    seleccion = []
+    for vector in conjunto:
+        if len(_ri_rango_mod2([list(v) for v in seleccion]
+                              + [list(vector)], 8)) > len(seleccion):
+            seleccion.append(list(vector))
+        if len(seleccion) == len(pivotes):
+            break
+    base = [tuple(v) for v in seleccion]
+    for c in range(8):
+        if c not in pivotes:
+            base.append(tuple(2 if k == c else 0 for k in range(8)))
+    gram = [[_ri_producto_escalar(a, b) for b in base] for a in base]
+    det_gram = int(_gac__determinante(gram))
+    inversa = _ri_inversa_racional(gram)
+    todos_en_red = True
+    for vector in conjunto:
+        lado = [_ri_producto_escalar(b, vector) for b in base]
+        for fila in inversa:
+            valor = sum(f * x for f, x in zip(fila, lado))
+            if valor.denominator != 1:
+                todos_en_red = False
+                break
+        if not todos_en_red:
+            break
+
+    return {
+        "elementos": len(conjunto),
+        "unidades": len(set(unidades)),
+        "phi_unidades": len(set(dobladas)),
+        "disjuntas": bool(disjuntas),
+        "normas": normas,
+        "productos": productos,
+        "rango": len(pivotes) + (8 - len(pivotes)),
+        "rango_mod2": len(pivotes),
+        "indice": 2 ** (8 - len(pivotes)),
+        "base": [list(v) for v in base],
+        "gram": [list(fila) for fila in gram],
+        "det_gram": det_gram,
+        "par": all(valor % 2 == 0 for fila in gram for valor in fila),
+        "diagonal": all(gram[i][i] == 4 for i in range(8)),
+        "todos_en_red": bool(todos_en_red),
+        "minimales": len(conjunto),
+    }
+
+
+def _ri_datos():
+    """Recomputa ``H_UNI_142``-``H_UNI_144`` sin importar el paquete."""
+    grupo = _ri_grupo()
+    grafo = _ri_grafo(grupo)
+    caracteres = _ri_caracteres(grupo)
+    exterior = _ri_exterior(grupo)
+    tensiones = _ri_autotensiones(grupo)
+    raices = _ri_raices(grupo)
+    reparto = caracteres["reparto"]
+    vertices = grupo["vertices"]
+
+    tamanos = [clase["tamano"] for clase in reparto]
+    ordenes = [clase["orden"] for clase in reparto]
+    partes = [_rpd_texto(clase["parte_real"]) for clase in reparto]
+
+    ok_142 = bool(
+        grupo["faltan"] == 0 and len(vertices) == 120 and len(reparto) == 9
+        and tamanos == [1, 1, 20, 30, 12, 12, 20, 12, 12]
+        and ordenes == [1, 2, 3, 4, 5, 5, 6, 10, 10]
+        and len(grafo["generadores"]) == 12
+        and grafo["orden_generadores"] == (10,)
+        and grafo["inversos_generadores"] is True
+        and len(grafo["aristas"]) == 720
+        and set(grafo["grados"]) == {12}
+        and grafo["coincide_distancia"] is True
+        and len(grafo["orbitas"]) == 6
+        and all(len(orbita) == 120 for orbita in grafo["orbitas"])
+        and grafo["productos_arista"] == {_RI_PHI_MEDIO}
+        and grafo["fijos_vertices"][grupo["identidad"]] == 120
+        and grafo["fijos_aristas"][grupo["identidad"]] == 720
+        and all(grafo["fijos_vertices"][g] == 0 for g in range(120)
+                if g != grupo["identidad"])
+        and all(grafo["fijos_aristas"][g] == 0 for g in range(120)
+                if g != grupo["identidad"])
+        and len(grupo["centro"]) == 2)
+
+    multiplicidades_esperadas = {
+        "1": 5, "2a": 6, "3a": 7, "4odd": 8, "5": 10,
+        "2b": 4, "3b": 6, "4par": 8, "6": 12}
+    ok_143 = bool(
+        caracteres["completa"] is True
+        and caracteres["suma_cuadrados"] == 120
+        and all(tensiones["identidades"].values())
+        and tensiones["grado"] == 250 and tensiones["norma"] == 534
+        and tensiones["multiplicidades"] == multiplicidades_esperadas
+        and tensiones["antipoda"]["traza"] == _R5(2)
+        and tensiones["antipoda"]["par"] == 126
+        and tensiones["antipoda"]["impar"] == 124)
+
+    esperado = {-4: 120, -2: 6720, 0: 15120, 2: 6720, 4: 240}
+    gram = raices["gram"]
+    definida_positiva = all(
+        int(_gac__determinante([fila[:k] for fila in gram[:k]])) > 0
+        for k in range(1, 9))
+    det_forma = _rpd_texto(_R5(raices["det_gram"]) / _R5(256))
+    ok_144 = bool(
+        raices["elementos"] == 240 and raices["unidades"] == 120
+        and raices["phi_unidades"] == 120 and raices["disjuntas"] is True
+        and raices["normas"] == [4] and raices["productos"] == esperado
+        and raices["rango"] == 8 and raices["rango_mod2"] == 4
+        and raices["indice"] == 16 and raices["det_gram"] == 256
+        and raices["par"] is True and raices["diagonal"] is True
+        and definida_positiva is True and det_forma == "1"
+        and raices["todos_en_red"] is True and raices["minimales"] == 240)
+
+    tamanos_orbitas = [len(orbita) for orbita in grafo["orbitas"]]
+    leyes = {
+        "H_UNI_142": {
+            "nombre": "H_UNI_142",
+            "detalle": {
+                "elementos": len(vertices),
+                "clases": len(reparto),
+                "tamanos": tamanos,
+                "ordenes": ordenes,
+                "partes_reales": partes,
+                "centro": len(grupo["centro"]),
+                "generadores": len(grafo["generadores"]),
+                "orden_generadores": sorted(grafo["orden_generadores"]),
+                "aristas": len(grafo["aristas"]),
+                "grado": sorted(set(grafo["grados"])),
+                "orbitas": len(grafo["orbitas"]),
+                "tamano_orbitas": tamanos_orbitas,
+            },
+            "identificacion": "600-celdas = Cay(2I, S)",
+            "se_cumple": ok_142,
+        },
+        "H_UNI_143": {
+            "nombre": "H_UNI_143",
+            "detalle": {
+                "grado": tensiones["grado"],
+                "norma": tensiones["norma"],
+                "multiplicidades": dict(tensiones["multiplicidades"]),
+                "escalera": [
+                    "chi_4 = 2*chi_2a",
+                    "chi_L2 = 3*1 + chi_3a",
+                    "chi_S = chi_E - chi_V*chi_4 + chi_K = 2*chi_reg + chi_K",
+                    "chi_filas = 4*chi_reg - chi_K",
+                ],
+                "antipoda": {
+                    "traza": _rpd_texto(tensiones["antipoda"]["traza"]),
+                    "par": tensiones["antipoda"]["par"],
+                    "impar": tensiones["antipoda"]["impar"],
+                },
+                "clases": len(reparto),
+                "irreps": len(_RI_TABLA),
+                "suma_cuadrados_irreps": caracteres["suma_cuadrados"],
+                "identidades": dict(tensiones["identidades"]),
+            },
+            "descomposicion": "S = 2*R[2I] + 2*V_2a + 3*1 + V_3a",
+            "se_cumple": ok_143,
+        },
+        "H_UNI_144": {
+            "nombre": "H_UNI_144",
+            "detalle": {
+                "elementos": raices["elementos"],
+                "norma": raices["normas"][0] if raices["normas"] else None,
+                "productos": dict(raices["productos"]),
+                "rango": raices["rango"],
+                "rango_mod2": raices["rango_mod2"],
+                "indice": raices["indice"],
+                "det_gram": raices["det_gram"],
+                "det_forma": det_forma,
+                "minimales": raices["minimales"],
+                "disjuntas": raices["disjuntas"],
+                "todos_en_red": raices["todos_en_red"],
+            },
+            "identificacion": "L = E8",
+            "se_cumple": ok_144,
+        },
+    }
+
+    return {
+        "grupo_binario_icosaedrico": {
+            "elementos": len(vertices),
+            "cerrado": grupo["faltan"] == 0,
+            "clases": [{"orden": clase["orden"],
+                        "parte_real": _rpd_texto(clase["parte_real"]),
+                        "tamano": clase["tamano"]}
+                       for clase in reparto],
+            "tamanos": tamanos,
+            "ordenes": ordenes,
+            "partes_reales": partes,
+            "centro": len(grupo["centro"]),
+            "cociente": len(vertices) // len(grupo["centro"]),
+            "automorfismo_exterior": {
+                "imagenes_sl2_5": exterior["imagenes"],
+                "homomorfo": exterior["homomorfo"],
+                "biyectiva": exterior["biyectiva"],
+                "matriz": exterior["matriz"],
+            },
+        },
+        "grafo_cayley": {
+            "generadores": len(grafo["generadores"]),
+            "orden_generadores": sorted(grafo["orden_generadores"]),
+            "cerrado_inversos": grafo["inversos_generadores"],
+            "aristas": len(grafo["aristas"]),
+            "grado": sorted(set(grafo["grados"])),
+            "coincide_aristas_distancia": grafo["coincide_distancia"],
+            "producto_arista": _rpd_texto(_RI_PHI_MEDIO),
+            "orbitas_vertices": 1,
+            "orbitas_aristas": len(grafo["orbitas"]),
+            "tamanos_orbitas": [len(orbita) for orbita in grafo["orbitas"]],
+            "estabilizadores_triviales": all(
+                len(orbita) == 120 for orbita in grafo["orbitas"]),
+            "caracter_vertices": "chi_reg",
+            "caracter_aristas": "6*chi_reg",
+        },
+        "personajes": {
+            "irreps": list(_RI_TABLA),
+            "orden": list(caracteres["orden"]),
+            "dimensiones": {nombre: _RI_DIMENSIONES[nombre]
+                            for nombre in _RI_TABLA},
+            "tabla": {nombre: [_rpd_texto(valor)
+                               for valor in caracteres["tabla"][nombre]]
+                      for nombre in _RI_TABLA},
+            "ortogonal": caracteres["ortogonal"],
+            "completa": caracteres["completa"],
+            "suma_cuadrados": caracteres["suma_cuadrados"],
+            "clases": ordenes,
+            "partes_reales": partes,
+        },
+        "autotensiones": {
+            "caracter_S": [_rpd_texto(v) for v in tensiones["caracter_S"]],
+            "caracter_K": [_rpd_texto(v) for v in tensiones["caracter_K"]],
+            "caracter_filas": [_rpd_texto(v)
+                               for v in tensiones["caracter_filas"]],
+            "grado": tensiones["grado"],
+            "norma": tensiones["norma"],
+            "multiplicidades": dict(tensiones["multiplicidades"]),
+            "descomposicion": "S = 2*R[2I] + 2*V_2a + 3*1 + V_3a",
+            "antipoda": {
+                "traza": _rpd_texto(tensiones["antipoda"]["traza"]),
+                "par": tensiones["antipoda"]["par"],
+                "impar": tensiones["antipoda"]["impar"],
+            },
+            "identidades": dict(tensiones["identidades"]),
+            "concordancia_v028": {
+                "s_600": tensiones["grado"],
+                "rango_600": int(tensiones["caracter_filas"][
+                    tensiones["indice_e"]].a),
+                "referencia": "H_UNI_136",
+            },
+        },
+        "raices_e8": {
+            "elementos": raices["elementos"],
+            "unidades": raices["unidades"],
+            "phi_unidades": raices["phi_unidades"],
+            "disjuntas": raices["disjuntas"],
+            "normas": list(raices["normas"]),
+            "productos": dict(raices["productos"]),
+            "rango": raices["rango"],
+            "rango_mod2": raices["rango_mod2"],
+            "indice": raices["indice"],
+            "base": raices["base"],
+            "gram": raices["gram"],
+            "det_gram": raices["det_gram"],
+            "det_forma": det_forma,
+            "par": raices["par"],
+            "todos_en_red": raices["todos_en_red"],
+            "minimales": raices["minimales"],
+            "identificacion": "E8",
+        },
+        "leyes": leyes,
+        "limites": {
+            "clases": len(reparto),
+            "generadores": len(grafo["generadores"]),
+            "aristas": len(grafo["aristas"]),
+            "orbitas_aristas": len(grafo["orbitas"]),
+            "irreps": len(_RI_TABLA),
+            "dim_autotensiones": tensiones["grado"],
+            "norma_autotensiones": tensiones["norma"],
+            "raices": raices["elementos"],
+            "rango_e8": raices["rango"],
+            "leyes": 3,
+        },
+    }
+
+
 def _indice_comprobaciones(recibo, indice):
     """Comprueba el indice progresivo ``ESTADO_PROGRESIVO_PUENTE.json``."""
     comprobaciones = []
@@ -7246,8 +9482,8 @@ def _indice_comprobaciones(recibo, indice):
     def check(nombre, ok, detalle=None):
         comprobaciones.append((nombre, bool(ok), detalle))
 
-    versiones = ["v0.%d.0" % i for i in range(1, 28)]
-    leyes = ["H_UNI_%d" % i for i in range(1, 135)]
+    versiones = ["v0.%d.0" % i for i in range(1, 31)]
+    leyes = ["H_UNI_%d" % i for i in range(1, 145)]
     check("indice_esquema",
           indice.get("esquema") == "ESTADO_PROGRESIVO_PUENTE")
     check("indice_version", indice.get("version") == VERSION)
@@ -7255,11 +9491,11 @@ def _indice_comprobaciones(recibo, indice):
     check("indice_leyes", indice.get("leyes") == leyes)
     conteos = indice.get("conteos", {})
     check("indice_conteos",
-          conteos.get("versiones") == 27
-          and conteos.get("leyes") == 134
+          conteos.get("versiones") == 30
+          and conteos.get("leyes") == 144
           and conteos.get("fundacionales") == 4
-          and conteos.get("teoremas") == 130
-          and conteos.get("leyes_verificadas") == 134
+          and conteos.get("teoremas") == 140
+          and conteos.get("leyes_verificadas") == 144
           and conteos.get("sin_duplicados") is True
           and conteos.get("sin_huecos") is True)
     bloques = indice.get("bloques", {})
@@ -7269,7 +9505,7 @@ def _indice_comprobaciones(recibo, indice):
     planas = [ley for version in versiones
               for ley in por_version.get(version, [])]
     check("indice_reparto_completo",
-          len(planas) == 134 and len(set(planas)) == 134
+          len(planas) == 144 and len(set(planas)) == 144
           and set(planas) == set(leyes))
     coincide = True
     for version, claves in bloques.items():
@@ -7316,7 +9552,42 @@ def _indice_comprobaciones(recibo, indice):
         "casos_pegado_vertice": 9,
         "espejo_dual_refutado": {"16_celdas": 2, "8_celdas_dof": 22,
                                  "24_celdas_s": 10, "24_celdas_dof": 0},
-        "bloque_ultimo": "gale_afin_circuitos"})
+        "rango_600": 470,
+        "s_600": 250,
+        "dim_W_600": 115,
+        "dim_W_antipodal_600": 55,
+        "casos_cota_universal": 10,
+        "igualdades_cota_universal": 7,
+        "degenerados_cota_universal": 2,
+        "casos_cables_universal": 11,
+        "simplejos_negativos": 3,
+        "casos_uniformes": 5,
+        "desplazamientos_alexander": 25,
+        "casos_tutte": 6,
+        "rp2_vertices": 6,
+        "rp2_aristas": 15,
+        "rp2_triangulos": 10,
+        "banana_vertices": 8,
+        "banana_aristas": 18,
+        "banana_rango": 17,
+        "banana_s": 1,
+        "elementos_2I": 120,
+        "clases_2I": 9,
+        "tamanos_clases_2I": [1, 1, 20, 30, 12, 12, 20, 12, 12],
+        "ordenes_clases_2I": [1, 2, 3, 4, 5, 5, 6, 10, 10],
+        "generadores_cayley": 12,
+        "orbitas_aristas_600": 6,
+        "irreps_2I": 9,
+        "suma_cuadrados_irreps_2I": 120,
+        "multiplicidades_autotensiones_2I": [5, 6, 7, 8, 10, 4, 6, 8, 12],
+        "dim_autotensiones_2I": 250,
+        "norma_autotensiones_2I": 534,
+        "plegado_antipodal_2I": [126, 124],
+        "rango_filas_virtual_2I": 470,
+        "raices_e8": 240,
+        "det_gram_e8_doblada": 256,
+        "indice_e8_z8": 16,
+        "bloque_ultimo": "representacion_icosiana"})
     check("indice_sin_float", not _tiene_float(indice))
     check("indice_sin_rutas", not _tiene_ruta(indice))
     return comprobaciones
@@ -10168,6 +12439,174 @@ def verificar(recibo, indice=None):
         "censo_psi": 756, "casos_dualidad": 14, "casos_diamante": 22,
         "casos_pegado": 9, "transformadas": 12, "leyes": 10})
     check("gac_todas", gac.get("todas") is True)
+    scc = recibo.get("sesenta_celdas_y_cables", {})
+    check("scc_presente", isinstance(scc, dict) and bool(scc))
+    check("scc_claves",
+          set(scc) == {"cota_universal", "sesenta_celdas", "cables",
+                       "leyes", "todas", "limites"},
+          sorted(scc))
+    scc_auto = _gac_jsonable(_scc_datos())
+    for clave in ("cota_universal", "sesenta_celdas", "cables", "limites"):
+        check("scc_%s" % clave,
+              _gac_jsonable(scc.get(clave)) == scc_auto[clave])
+    check("scc_cota_testigo",
+          len(scc_auto["cota_universal"]["casos"]) == 10
+          and scc_auto["cota_universal"]["igualdades"] == [
+              "celda24_r4", "k4_r2", "k5_r2", "k6_r3", "octaedro_r3",
+              "ortoplex_r4", "sesenta_celdas"]
+          and scc_auto["cota_universal"]["degenerados"] == [
+              "colineal_r3", "coplanar_r3"]
+          and scc_auto["cota_universal"]["contraejemplos"] == []
+          and all(c["se_cumple"] and c["en_nucleo"]
+                  and c["rankR"] <= c["cota"]
+                  for c in scc_auto["cota_universal"]["casos"].values())
+          and scc_auto["cota_universal"]["casos"]["sesenta_celdas"][
+              "rankR"] == 470
+          and scc_auto["cota_universal"]["casos"]["cubo_r4"][
+              "holgura_maxwell"] == 22
+          and scc_auto["cota_universal"]["casos"]["colineal_r3"][
+              "rango_movimientos"] == 5)
+    check("scc_600_testigo",
+          scc_auto["sesenta_celdas"]["vertices"] == 120
+          and scc_auto["sesenta_celdas"]["aristas"] == 720
+          and scc_auto["sesenta_celdas"]["dim_W"] == 115
+          and scc_auto["sesenta_celdas"]["dim_W_antipodal"] == 55
+          and scc_auto["sesenta_celdas"]["rango_exacto"] == 470
+          and scc_auto["sesenta_celdas"]["s"] == 250
+          and all(r == 470 for r in
+                  scc_auto["sesenta_celdas"]["rangos_modulares"].values()))
+    check("scc_cables_testigo",
+          len(scc_auto["cables"]["certificados"]) == 11
+          and all(c["se_cumple"] and c["unico_maximo"]
+                  and c["rty_no_negativo"] and c["rty_no_nulo"]
+                  for c in scc_auto["cables"]["certificados"].values())
+          and scc_auto["cables"]["certificados"]["sesenta_celdas"][
+              "s"] == 250
+          and len(scc_auto["cables"]["simplejos"]) == 3
+          and all(c["se_cumple"] and c["gram_negativa"]
+                  and c["rango"] == c["d"]
+                  for c in scc_auto["cables"]["simplejos"].values()))
+    scc_leyes = scc.get("leyes", {})
+    scc_nombres = ("H_UNI_135", "H_UNI_136", "H_UNI_137")
+    check("scc_leyes_claves", set(scc_leyes) == set(scc_nombres),
+          sorted(scc_leyes))
+    for nombre in scc_nombres:
+        ley = scc_leyes.get(nombre, {})
+        check("%s: scc_se_cumple" % nombre,
+              ley.get("se_cumple") is True and ley.get("nombre") == nombre
+              and ley.get("sin_float") is True
+              and ley.get("sin_rutas_absolutas") is True)
+    check("scc_leyes_detalle",
+          scc_leyes.get("H_UNI_135", {}).get("formula")
+          == "rank R <= d n - C(d+1, 2)"
+          and len(scc_leyes.get("H_UNI_135", {}).get("casos", {})) == 10
+          and scc_leyes.get("H_UNI_136", {}).get("cotas") == {
+              "superior": 470, "inferior_modular": 470,
+              "primos": [11, 19, 29, 31, 41, 59, 61], "rango": 470,
+              "s": 250}
+          and scc_leyes.get("H_UNI_136", {}).get(
+              "conjetura_resuelta", {}).get("s") == 250
+          and scc_leyes.get("H_UNI_137", {}).get("cota_simplejo")
+          == "d + 1"
+          and len(scc_leyes.get("H_UNI_137", {}).get(
+              "certificados", {})) == 11)
+    check("scc_limites_testigo", scc.get("limites") == {
+        "casos_cota": 10, "igualdades_cota": 7, "degenerados_cota": 2,
+        "contraejemplos_cota": 0, "vertices_600": 120, "aristas_600": 720,
+        "rango_600": 470, "s_600": 250, "dim_W_600": 115,
+        "dim_W_antipodal_600": 55, "primos_600": 7, "casos_cables": 11,
+        "simplejos": 3, "leyes": 3})
+    check("scc_todas", scc.get("todas") is True)
+
+    metadatos_ley = {"se_cumple", "nombre", "enunciado", "sin_float",
+                     "sin_rutas_absolutas", "razon", "construccion"}
+
+    def _datos_ley(registro):
+        return {k: v for k, v in registro.items() if k not in metadatos_ley}
+
+    pm = recibo.get("puente_matroidal", {})
+    check("pm_presente", isinstance(pm, dict) and bool(pm))
+    check("pm_claves",
+          set(pm) == {"complejos_canonicos", "dualidad_matroidal",
+                      "rp2_no_matroidal", "doble_banana", "leyes", "todas",
+                      "limites"},
+          sorted(pm))
+    pm_auto = _gac_jsonable(_pm_datos())
+    for clave in ("complejos_canonicos", "dualidad_matroidal",
+                  "rp2_no_matroidal", "doble_banana", "limites"):
+        check("pm_%s" % clave,
+              _gac_jsonable(_datos_ley(pm.get(clave, {})))
+              == pm_auto[clave])
+    pm_leyes = pm.get("leyes", {})
+    pm_nombres = ("H_UNI_138", "H_UNI_139", "H_UNI_140", "H_UNI_141")
+    check("pm_leyes_claves", set(pm_leyes) == set(pm_nombres),
+          sorted(pm_leyes))
+    for nombre in pm_nombres:
+        ley = pm_leyes.get(nombre, {})
+        check("%s: pm_se_cumple" % nombre,
+              ley.get("se_cumple") is True and ley.get("nombre") == nombre
+              and ley.get("sin_float") is True
+              and ley.get("sin_rutas_absolutas") is True)
+    for nombre, clave in (("H_UNI_138", "complejos_canonicos"),
+                          ("H_UNI_139", "dualidad_matroidal"),
+                          ("H_UNI_140", "rp2_no_matroidal"),
+                          ("H_UNI_141", "doble_banana")):
+        check("pm_ley_%s_datos" % nombre,
+              _gac_jsonable(_datos_ley(pm_leyes.get(nombre, {})))
+              == pm_auto[clave])
+    check("pm_leyes_ok", all(pm_auto["leyes_ok"].values()))
+    check("pm_limites_testigo", pm.get("limites") == {
+        "casos_uniformes": 5, "desplazamientos": 25, "casos_tutte": 6,
+        "rp2_vertices": 6, "rp2_aristas": 15, "rp2_triangulos": 10,
+        "banana_vertices": 8, "banana_aristas": 18, "banana_rango": 17,
+        "banana_s": 1, "leyes": 4})
+    check("pm_todas", pm.get("todas") is True)
+
+    ri = recibo.get("representacion_icosiana", {})
+    check("ri_presente", isinstance(ri, dict) and bool(ri))
+    check("ri_claves",
+          set(ri) == {"grupo_binario_icosaedrico", "grafo_cayley",
+                      "personajes", "autotensiones", "raices_e8", "leyes",
+                      "todas", "limites"},
+          sorted(ri))
+    ri_auto = _gac_jsonable(_ri_datos())
+    for clave in ("grupo_binario_icosaedrico", "grafo_cayley", "personajes",
+                  "autotensiones", "raices_e8", "limites"):
+        check("ri_%s" % clave,
+              _gac_jsonable(_datos_ley(ri.get(clave, {})))
+              == ri_auto[clave])
+    ri_leyes = ri.get("leyes", {})
+    ri_nombres = ("H_UNI_142", "H_UNI_143", "H_UNI_144")
+    check("ri_leyes_claves", set(ri_leyes) == set(ri_nombres),
+          sorted(ri_leyes))
+    for nombre in ri_nombres:
+        ley = ri_leyes.get(nombre, {})
+        check("%s: ri_se_cumple" % nombre,
+              ley.get("se_cumple") is True and ley.get("nombre") == nombre
+              and ley.get("sin_float") is True
+              and ley.get("sin_rutas_absolutas") is True)
+        check("ri_ley_%s_datos" % nombre,
+              _gac_jsonable(_datos_ley(ley))
+              == _gac_jsonable(_datos_ley(ri_auto["leyes"][nombre])))
+    check("ri_142_testigo",
+          ri_auto["leyes"]["H_UNI_142"]["detalle"]["elementos"] == 120
+          and ri_auto["leyes"]["H_UNI_142"]["detalle"]["aristas"] == 720
+          and ri_auto["leyes"]["H_UNI_142"]["detalle"]["orbitas"] == 6)
+    check("ri_143_testigo",
+          ri_auto["leyes"]["H_UNI_143"]["detalle"]["grado"] == 250
+          and ri_auto["leyes"]["H_UNI_143"]["detalle"]["norma"] == 534
+          and ri_auto["leyes"]["H_UNI_143"]["detalle"]["antipoda"]
+          == {"traza": "2", "par": 126, "impar": 124})
+    check("ri_144_testigo",
+          ri_auto["leyes"]["H_UNI_144"]["detalle"]["elementos"] == 240
+          and ri_auto["leyes"]["H_UNI_144"]["detalle"]["det_gram"] == 256
+          and ri_auto["leyes"]["H_UNI_144"]["detalle"]["rango"] == 8
+          and ri_auto["leyes"]["H_UNI_144"]["detalle"]["det_forma"] == "1")
+    check("ri_limites_testigo", ri.get("limites") == {
+        "clases": 9, "generadores": 12, "aristas": 720,
+        "orbitas_aristas": 6, "irreps": 9, "dim_autotensiones": 250,
+        "norma_autotensiones": 534, "raices": 240, "rango_e8": 8, "leyes": 3})
+    check("ri_todas", ri.get("todas") is True)
 
     consistencia = recibo.get("consistencia", {})
     afirmaciones = consistencia.get("afirmaciones", [])

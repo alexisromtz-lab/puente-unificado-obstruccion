@@ -1,8 +1,8 @@
-"""Indice progresivo del corpus (``v0.27.0``, ``H_UNI_134``).
+"""Indice progresivo del corpus (``v0.30.0``, ``H_UNI_144``).
 
 El indice ``ESTADO_PROGRESIVO_PUENTE.json`` publica, de forma determinista,
-la lista de versiones ``v0.1.0``-``v0.27.0``, la lista completa de leyes
-``H_UNI_1``-``H_UNI_134``, el reparto de leyes por version y los conteos e
+la lista de versiones ``v0.1.0``-``v0.30.0``, la lista completa de leyes
+``H_UNI_1``-``H_UNI_144``, el reparto de leyes por version y los conteos e
 invariantes clave del corpus.  Se construye desde el recibo (solo nombres y
 estructura, nunca valores de sello) y no contiene ``float``, red, reloj ni
 rutas absolutas.
@@ -11,8 +11,8 @@ rutas absolutas.
 from . import __version__
 
 ESQUEMA = "ESTADO_PROGRESIVO_PUENTE"
-VERSIONES = tuple("v0.%d.0" % i for i in range(1, 28))
-LEYES = tuple("H_UNI_%d" % i for i in range(1, 135))
+VERSIONES = tuple("v0.%d.0" % i for i in range(1, 31))
+LEYES = tuple("H_UNI_%d" % i for i in range(1, 145))
 FUNDACIONALES = tuple("H_UNI_%d" % i for i in range(1, 5))
 
 #: Reparto aditivo: version -> claves de primer nivel del recibo.
@@ -45,9 +45,12 @@ BLOQUES = {
     "v0.25.0": ("estratos_gauge_afin",),
     "v0.26.0": ("gale_veronese",),
     "v0.27.0": ("gale_afin_circuitos",),
+    "v0.28.0": ("sesenta_celdas_y_cables",),
+    "v0.29.0": ("puente_matroidal",),
+    "v0.30.0": ("representacion_icosiana",),
 }
 
-#: Invariantes exactos del bloque ``v0.27.0`` (constantes del corpus).
+#: Invariantes exactos del bloque ``v0.28.0`` (constantes del corpus).
 INVARIANTES = {
     "aritmetica": "int, Fraction y Q(sqrt 5); sin float, red ni reloj",
     "casos_afines": 5,
@@ -79,7 +82,42 @@ INVARIANTES = {
     "casos_pegado_vertice": 9,
     "espejo_dual_refutado": {"16_celdas": 2, "8_celdas_dof": 22,
                              "24_celdas_s": 10, "24_celdas_dof": 0},
-    "bloque_ultimo": "gale_afin_circuitos",
+    "rango_600": 470,
+    "s_600": 250,
+    "dim_W_600": 115,
+    "dim_W_antipodal_600": 55,
+    "casos_cota_universal": 10,
+    "igualdades_cota_universal": 7,
+    "degenerados_cota_universal": 2,
+    "casos_cables_universal": 11,
+    "simplejos_negativos": 3,
+    "casos_uniformes": 5,
+    "desplazamientos_alexander": 25,
+    "casos_tutte": 6,
+    "rp2_vertices": 6,
+    "rp2_aristas": 15,
+    "rp2_triangulos": 10,
+    "banana_vertices": 8,
+    "banana_aristas": 18,
+    "banana_rango": 17,
+    "banana_s": 1,
+    "elementos_2I": 120,
+    "clases_2I": 9,
+    "tamanos_clases_2I": [1, 1, 20, 30, 12, 12, 20, 12, 12],
+    "ordenes_clases_2I": [1, 2, 3, 4, 5, 5, 6, 10, 10],
+    "generadores_cayley": 12,
+    "orbitas_aristas_600": 6,
+    "irreps_2I": 9,
+    "suma_cuadrados_irreps_2I": 120,
+    "multiplicidades_autotensiones_2I": [5, 6, 7, 8, 10, 4, 6, 8, 12],
+    "dim_autotensiones_2I": 250,
+    "norma_autotensiones_2I": 534,
+    "plegado_antipodal_2I": [126, 124],
+    "rango_filas_virtual_2I": 470,
+    "raices_e8": 240,
+    "det_gram_e8_doblada": 256,
+    "indice_e8_z8": 16,
+    "bloque_ultimo": "representacion_icosiana",
 }
 
 

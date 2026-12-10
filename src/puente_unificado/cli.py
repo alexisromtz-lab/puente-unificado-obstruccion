@@ -106,7 +106,10 @@ def _mutar(recibo):
     ``rigidez_4d_simetria_no_psd`` de ``v0.24.0`` y el bloque
     ``atlas_prestress_estructural`` de ``v0.24.0`` y el bloque
     ``estratos_gauge_afin`` de ``v0.25.0``, el bloque ``gale_veronese``
-    de ``v0.26.0`` y el bloque ``gale_afin_circuitos`` de ``v0.27.0``.
+    de ``v0.26.0``, el bloque ``gale_afin_circuitos`` de ``v0.27.0``, el
+    bloque ``sesenta_celdas_y_cables`` de ``v0.28.0``, el bloque
+    ``puente_matroidal`` de ``v0.29.0`` y el bloque
+    ``representacion_icosiana`` de ``v0.30.0``.
     El sello
     re-hecho es correcto, asi que la unica defensa posible es recalcular
     las matematicas.
@@ -373,16 +376,44 @@ def _mutar(recibo):
                    "H_UNI_133", "H_UNI_134"):
         gac["leyes"][nombre]["se_cumple"] = False
     gac["todas"] = False
+    scc = copia["sesenta_celdas_y_cables"]
+    scc["cota_universal"]["casos"]["k4_r2"]["rankR"] = 4
+    scc["sesenta_celdas"]["rango_exacto"] = 469
+    scc["sesenta_celdas"]["s"] = 251
+    scc["cables"]["certificados"]["k4_r2"]["s"] = 1
+    for nombre in ("H_UNI_135", "H_UNI_136", "H_UNI_137"):
+        scc["leyes"][nombre]["se_cumple"] = False
+    scc["todas"] = False
+    pm = copia["puente_matroidal"]
+    pm["complejos_canonicos"]["casos"]["4"]["h_vector"] = [1, 0, 1, 1]
+    pm["dualidad_matroidal"]["refutacion"]["coinciden"] = True
+    pm["rp2_no_matroidal"]["datos"]["campos"]["F_2"][
+        "cohen_macaulay"] = True
+    pm["doble_banana"]["datos"]["rango_rigidez"] = 18
+    pm["doble_banana"]["datos"]["s"] = 0
+    for nombre in ("H_UNI_138", "H_UNI_139", "H_UNI_140", "H_UNI_141"):
+        pm["leyes"][nombre]["se_cumple"] = False
+    pm["todas"] = False
+    ri = copia["representacion_icosiana"]
+    ri["grupo_binario_icosaedrico"]["tamanos"][0] = 2
+    ri["grafo_cayley"]["aristas"] = 719
+    ri["autotensiones"]["grado"] = 251
+    ri["autotensiones"]["norma"] = 535
+    ri["raices_e8"]["det_gram"] = 255
+    ri["raices_e8"]["indice"] = 32
+    for nombre in ("H_UNI_142", "H_UNI_143", "H_UNI_144"):
+        ri["leyes"][nombre]["se_cumple"] = False
+    ri["todas"] = False
     return sellar(copia)
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(
         prog="puente.py",
-        description="Puente unificado de obstrucciones de frontera (v0.27.0).",
+        description="Puente unificado de obstrucciones de frontera (v0.30.0).",
     )
     parser.add_argument("--self-test", action="store_true",
-                        help="prueba las seis lentes, la torre, la persistencia, la dualidad, los joins, la homologia entera, Stanley-Reisner/Morse, Hochster/Morse/copa, Auslander-Terai/colapso/UCT, BEH/Gorenstein/Hodge, Kirchhoff/Froberg/Macaulay, Hodge/Forman/Reisner, Betti/calor/Ollivier/rigidez, el nucleo fraccionario, independencia/nervio/evasividad, ortogonal/dual/curvatura Moore-Penrose/polinomio-K/Morse-Betti/Dehn-Sommerville, rigidez/Laman/geometria platonica y Laplaciano de rigidez/Cauchy-Dehn/dualidad polar y Maxwell-Calladine/autotensiones/prestress, rigidez 4D/simetria/no-PSD atlas estructural del prestress, estratos afin/escalar/gauge, dualidad de Gale-Veronese y capa afin/Gale/circuitos")
+                        help="prueba las seis lentes, la torre, la persistencia, la dualidad, los joins, la homologia entera, Stanley-Reisner/Morse, Hochster/Morse/copa, Auslander-Terai/colapso/UCT, BEH/Gorenstein/Hodge, Kirchhoff/Froberg/Macaulay, Hodge/Forman/Reisner, Betti/calor/Ollivier/rigidez, el nucleo fraccionario, independencia/nervio/evasividad, ortogonal/dual/curvatura Moore-Penrose/polinomio-K/Morse-Betti/Dehn-Sommerville, rigidez/Laman/geometria platonica y Laplaciano de rigidez/Cauchy-Dehn/dualidad polar y Maxwell-Calladine/autotensiones/prestress, rigidez 4D/simetria/no-PSD atlas estructural del prestress, estratos afin/escalar/gauge, dualidad de Gale-Veronese, capa afin/Gale/circuitos cierre de las 600-celdas, cota universal y cables, puente matroidal/doble banana y representacion icosiana/raices de E8")
     parser.add_argument("--generar", nargs="?", const=NOMBRE_POR_DEFECTO,
                         default=None, metavar="RUTA",
                         help="genera el recibo sellado (por defecto %s)"

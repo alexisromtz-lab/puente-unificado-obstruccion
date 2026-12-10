@@ -4144,12 +4144,440 @@ que sumar el defecto de `H_UNI_131` cuando alguna parte es plana.
 
 Cierre: `H_UNI_125`–`H_UNI_134` quedan como teoremas exactos y el índice sube a
 `134` leyes, `27` versiones y `130` teoremas.
-El corpus se cierra en `1 905` pruebas, un `--self-test` ampliado y un
+El corpus se cierra en `1 949` pruebas, un `--self-test` ampliado y un
 verificador autónomo que reconstruye todas las capas.
 
 ---
 
-## 33. Determinismo y verificabilidad
+## 33. Cierre de las 600-celdas, cota universal y cables (`v0.28.0`)
+
+El bloque `v0.27.0` dejó la conjetura `s = 250` de las 600-celdas apoyada en un
+solo primo y un censo de cables en `K₆/R³`. `v0.28.0` la cierra con tres leyes y
+un banco común de configuraciones. Todo se calcula con `int`, `Fraction` y
+`Q(√5)`; el bloque construido no contiene `float`, red, reloj ni rutas
+absolutas.
+
+### 33.1 Cota universal del rango (`H_UNI_135`)
+
+Sea `X = (p₁, …, pₙ)` un marco en `R^d`, `E` su conjunto de aristas y
+`R : R^{dn} → R^{E}` la matriz de rigidez
+`(R v)_{ij} = (pᵢ − pⱼ) · (vᵢ − vⱼ)`. Los **movimientos triviales** son los
+campos afines `vᵢ = t + A pᵢ` con `A` antisimétrica: `d` traslaciones y `C(d,2)`
+giros de `so(d)`, en total `C(d+1,2)`.
+
+**Proposición.** Si `aff(X) = R^d`, los `C(d+1,2)` campos son linealmente
+independientes y viven en `ker R`; por tanto
+
+```
+rango R ≤ d n − C(d+1, 2).
+```
+
+*Demostración.* Para un campo afín, `vᵢ − vⱼ = A(pᵢ − pⱼ)` y
+`(pᵢ − pⱼ) · A(pᵢ − pⱼ) = 0` porque `A` es antisimétrica; luego todo campo
+afín está en `ker R`, sea cual sea el grafo. Si una combinación lineal de los
+campos se anula en todos los puntos, el campo afín `p ↦ t + A p` se anula en `n`
+puntos que generan `R^d` afínmente, luego es idénticamente nulo: `t = 0` y
+`A = 0`. `∎`
+
+El banco determinista reúne `10` configuraciones: las `9` racionales y las
+600-celdas. La igualdad se alcanza en
+`K₄/R²` (`5`), `K₅/R²` (`7`), `K₆/R³` (`12`), el octaedro `R³` (`12`), el
+ortoplex `β₄` (`22`), el 24-celdas `R⁴` (`86`) y las 600-celdas (`470`). El cubo
+`R⁴` con aristas por distancia `2` tiene `n = 16`, `E = 32`, `rango R = 32` y
+cota `54`: la holgura de Maxwell `22` se publica como dato, sin retocar la cota.
+
+**Casos degenerados.** Si `r = dim aff(X) < d`, el número de movimientos
+independientes baja. Con `V` la dirección afín de dimensión `r`, los giros que
+anulan `V` son `so(d/V)` y las traslaciones quedan determinadas por el giro en
+un punto base; por tanto
+
+```
+rango(movimientos) = C(d+1, 2) − C(d−r, 2).
+```
+
+En `colineal_r3` (`r = 1`, `n = 4`, `E = 3`) resultan `5` movimientos y cota
+`12 − 5 = 7`; en `coplanar_r3` (`r = 2`, `n = 5`, `E = 10`) resultan `6` y cota
+`15 − 6 = 9`. La cota de Maxwell `dn − C(d+1,2)` (que usa `6` movimientos) no se
+aplica cuando `r < d`; se usa el valor real `dn − rango(movimientos)` y la
+diferencia con Maxwell se registra como holgura. Ningún caso degenerado produce
+contraejemplo (`0`).
+
+### 33.2 Cierre de las 600-celdas (`H_UNI_136`)
+
+Las 600-celdas se construyen sobre `Q(√5)` con `φ = (1 + √5)/2`:
+
+- `8` vértices `±e₁, …, ±e₄`;
+- `16` vértices `(±½, ±½, ±½, ±½)`;
+- `96` vértices obtenidos de `(φ/2, ½, 1/(2φ), 0)` por permutaciones pares y
+  cambios de signo en las tres primeras coordenadas.
+
+Las aristas son los pares a **distancia mínima**. Resultan `120` vértices, `720`
+aristas, grafo `12`-regular, `60` pares antipodales, sin puntos fijos de
+`σ(v) = −v`, con `σ` una involución que preserva el conjunto de aristas. El rango
+homogéneo de los vértices es `5` (dimensión afín `4`), de donde
+`dim W = 120 − 5 = 115`.
+
+`R` es una matriz `720 × 480` sobre `Q(√5)`. Los `10` campos triviales son
+independientes (rango de la matriz de movimientos `10`) y viven en `ker R`,
+luego `rango R ≤ 480 − 10 = 470`. Para la cota inferior se reduce `R` módulo
+cada primo `p ∈ {11, 19, 29, 31, 41, 59, 61}` eligiendo `r` con `r² ≡ 5 (mod p)`
+y enviando `a + b√5 ↦ a + b r`; los denominadores son invertibles módulo `p`.
+La eliminación de Gauss exacta sobre `F_p` da rango `470` en los siete primos,
+y como el rango modular nunca supera al racional, `rango R = 470` sobre
+`Q(√5)`.
+
+Por el puente `H_UNI_122`, `s = |E| − rango R = 720 − 470 = 250`. El plegado
+antipodal (`120` vértices → `60` representantes, rango `5`) da
+`dim W₊ = 60 − 5 = 55`. La conjetura `s = 250` registrada en `H_UNI_124` queda
+resuelta: ya no es evidencia modular de un primo, sino una igualdad exacta entre
+cota superior y cota inferior.
+
+### 33.3 Teorema universal de cables (`H_UNI_137`)
+
+Una **autotensión** es `Ω ∈ R^{E}` con `Rᵀ Ω = 0`. Decimos que es de **solo
+cables** si `Ω_e < 0` en todas las aristas (compresión pura, sin barras).
+
+**Teorema.** Para todo marco `X` en `R^d` y todo grafo con al menos una arista,
+no existe autotensión no nula de solo cables.
+
+*Demostración.* Por la alternativa de Gordan, o bien existe `Ω > 0` con
+`Rᵀ Ω = 0`, o bien existe `y` con `R y ≥ 0` y `R y ≠ 0`. Construimos el segundo:
+sea `ℓ = (1, M, M², …, M^{d−1})` con `M` entero mayor que el doble de la cota
+`max_{i,t} |pᵢ[t]|`, y sea `i` el vértice que maximiza `ℓ · pᵢ` (único, porque
+el orden lexicográfico de coordenadas no tiene empates). Con `y = eᵢ ⊗ ℓ`,
+
+```
+(R y)_{ij} = (pᵢ − pⱼ) · ℓ = ℓ·pᵢ − ℓ·pⱼ > 0   si j es vecino de i,
+(R y)_{ab} = 0                                  si ni a ni b es i.
+```
+
+Así `R y ≥ 0` y `R y ≠ 0`. Si existiera `Ω` con `Rᵀ Ω = 0` y `Ω_e < 0` en todas
+las aristas, entonces `Ω · (R y) = (Rᵀ Ω) · y = 0`; pero cada sumando
+`Ω_e (R y)_e ≤ 0` y al menos uno es estrictamente negativo, contradicción. `∎`
+
+La cota de unicidad del máximo es exacta: como
+`|a + b√5| ≤ |a| + 3|b|` para `a, b ∈ Q`, la base entera `M` se elige a partir
+de esa cota y el funcional separa estrictamente al vértice extremo de todos sus
+vecinos. Se certifican `11` casos —los `9` del banco racional de la cota, el
+`K₃,₃` plano de `H_UNI_133` (con `s = 1` y sin rigidez) y las 600-celdas— con
+máximo único, `R y` no negativo y `R y` no nulo en cada uno; en las 600-celdas
+el certificado usa `s = 250`.
+
+**Símplex regular.** En `R^d`, los `d+1` vectores `vᵢ = eᵢ − (1/(d+1))·1`
+cumplen `vᵢ · vⱼ = −1/(d+1)` para `i ≠ j`, `vᵢ · vᵢ = d/(d+1)`, suma nula y Gram
+de rango `d`. Son `d+1` direcciones con productos dos a dos negativos. La cota
+de Danzer–Grünbaum dice que no puede haber `d+2`; el bloque certifica el caso
+`d = 2, 3, 4` con `3, 6, 10` pares respectivamente. En particular, un cable
+adicional no puede ser negativo contra todos los anteriores en `R^d`.
+
+### 33.4 Cierre del bloque (`H_UNI_137`)
+
+El bloque `sesenta_celdas_y_cables` es aditivo: no toca ninguna ley anterior,
+recomputa sus tres leyes desde cero, se autoverifica con el verificador
+autónomo (que no importa la biblioteca) y publica `limites` con los invariantes
+del banco: `10` casos de cota, `7` igualdades, `2` degenerados, `0`
+contraejemplos, `120` vértices, `720` aristas, `470` de rango, `250` de `s`,
+`115` y `55` de dimensiones de `W` y `W₊`, `7` primos, `11` casos de cables y
+`3` símplex. El índice progresivo sube a `v0.28.0` y `H_UNI_1`–`H_UNI_137`
+(`4` fundacionales y `133` teoremas).
+
+---
+
+## 34. El puente matroidal: esferas canónicas, dualidad y la doble banana (`v0.29.0`)
+
+El corpus certifica desde `v0.4.0` que, cuando todas las coaliciones propias
+cierran y solo falla la total, el complejo de consistencia es la frontera
+del símplex. `v0.29.0` no añade una lente computacional más: identifica ese
+objeto con una estructura **matroidal** y separa dos niveles que la intuición
+suele confundir. El bloque es aditivo, recomputa sus cuatro leyes desde cero y
+no contiene `float`, red, reloj ni rutas absolutas.
+
+### 34.1 Los complejos canónicos son matroidales (`H_UNI_138`)
+
+Sea `M = U_{r,n}` el matroide uniforme de rango `r` sobre `[n]`. Su complejo de
+independencia es
+
+```
+Ind(U_{r,n}) = { S ⊆ [n] : |S| ≤ r },
+```
+
+es decir, el `(r−1)`-esqueleto de `Δ^{n−1}`. El complejo de consistencia de un
+testigo que solo falla en la coalición total es `∂Δ^{n−1}`: todas las caras
+propias, de tamaños `1 … n−1`. Por tanto
+
+```
+Ind(U_{n−1,n}) = ∂Δ^{n−1}   y   Ind(M^*) = {∅},
+```
+
+con un único no-cara minimal: el conjunto total `[n]`. Las caras son **todos**
+los subconjuntos propios, no solo los de tamaño `≤ n−2`: la identificación
+correcta es `U_{n−1,n}`, no `U_{n−2,n}`.
+
+El complejo es una esfera de dimensión `n−2`, Cohen–Macaulay sobre todo cuerpo,
+con `f`-vector
+
+```
+f = (n, 2C(n,2), …, n)   (sin el vértice vacío),
+```
+y `h`-vector `(1, …, 1)` de longitud `n`. El bloque certifica `n = 3 … 7`:
+
+```
+n=3: f [3,3]              h [1,1,1]
+n=4: f [4,6,4]            h [1,1,1,1]
+n=5: f [5,10,10,5]        h [1,1,1,1,1]
+n=6: f [6,15,20,15,6]     h [1,…,1]
+n=7: f [7,21,35,35,21,7]  h [1,…,1]
+```
+
+**Contraste documentado.** El esqueleto `Ind(U_{n−2,n})` excluye las
+`(n−1)`-caras y **no** es una esfera: para `n = 4` es el `1`-esqueleto de
+`Δ³` con `h`-vector `[1,2,3]`, homología no concentrada en grado medio y
+Euler distinto. Sigue siendo matroidal (todo esqueleto de símplex lo es), pero
+no es el complejo canónico del corpus. Los testigos del corpus
+`ciclo_3_frustrado` (`n = 3`) e `hipergrafo_ternario` (`n = 4`) coinciden
+cara a cara con `Ind(U_{n−1,n})`.
+
+### 34.2 Desplazamiento de rango en la dualidad de Alexander (`H_UNI_139`)
+
+Para `0 ≤ r ≤ n−1`,
+
+```
+Ind(U_{r,n})^v = Ind(U_{n−r−1,n}),
+```
+
+de modo que la dualidad de Alexander **desplaza el rango** y no conmuta con el
+dual matroidal: `Ind(U_{r,n})^v ≠ Ind(U_{r,n}^*)` en general. El testigo mínimo
+es `U_{2,3}`: su dual de Alexander es `{∅}` mientras que
+`Ind(U_{2,3}^*) = Ind(U_{1,3})` son tres vértices aislados. La invariancia
+exacta no vive en el complejo sino en el polinomio de Tutte:
+
+```
+T_{M^*}(x, y) = T_M(y, x)      y      T_{M ⊕ N} = T_M · T_N.
+```
+
+Se certifican los `25` desplazamientos de `n = 3 … 7` (`3+4+5+6+7`), la
+refutación `U_{2,3}` y la dualidad multiplicativa en `6` casos de suma
+directa.
+
+### 34.3 `RP²` no es matroidal (`H_UNI_140`)
+
+Un complejo de independencia de matroide es Cohen–Macaulay sobre **todo**
+cuerpo: la homología reducida de `Ind(M)` solo puede vivir en grado `r−1`, y
+sobre cualquier cuerpo. La triangulación minimal de `RP²` (`6` vértices, `15`
+aristas, `10` triángulos) es Cohen–Macaulay sobre `Q` y sobre `F₃`, pero falla
+sobre `F₂`:
+
+```
+b̃_*(RP²; F₂) = [0, 0, 1, 1, 0, 0, 0].
+```
+
+Luego **no existe matroide `M` con `Ind(M) = RP²`**. El certificado es
+exactamente la sensibilidad al cuerpo: el mismo complejo pasa la prueba en dos
+primos y la rompe en el tercero, de modo que ninguna elección de cuerpo de
+coeficientes puede rescatar la matroidalidad.
+
+### 34.4 La doble banana: la esparsidad `(3,6)` no es la rigidez (`H_UNI_141`)
+
+La **doble banana** son dos copias de `K₅` menos una arista, pegadas por los dos
+vértices de la arista ausente. Datos exactos:
+
+```
+n = 8,  |E| = 18 = 3n − 6,  grados [4,4,4,4,4,4,6,6],
+esparsidad (3,6): 255 subconjuntos, exceso máximo 0, 0 fallos, tight = True,
+rango R = 17,  s = 1,  dof = 7.
+```
+
+Es `(3,6)`-**tight** en todos sus subconjuntos —el recuento de Laman se cumple
+sin una sola violación— y sin embargo `rango R = 17 < 18`. El núcleo de `R`
+contiene la flexión que gira cada mitad alrededor de la recta que une los dos
+vértices compartidos; es no trivial y da `s = 1`.
+
+La consecuencia es estructural: el matroide de esparsidad `(3,6)` **no** es el
+matroide de rigidez en `R³`. La igualdad `s = |E| − rango R` de `H_UNI_122`
+sigue siendo universal, pero el rango no se lee del recuento combinatorio. Este
+es el contraejemplo minimal que impide llamar "matroide de rigidez" al matroide
+de esparsidad, y es el análogo en `d = 3` del papel que `K₃,₃` juega en `d = 2`.
+
+### 34.5 Cierre del bloque (`H_UNI_138`–`H_UNI_141`)
+
+El bloque `puente_matroidal` publica `limites` con `5` casos uniformes, `25`
+desplazamientos, `6` casos de Tutte, la triangulación de `RP²` (`6`, `15`,
+`10`), la doble banana (`8` vértices, `18` aristas, rango `17`, `s = 1`) y `4`
+leyes. El índice progresivo sube a `v0.29.0` y `H_UNI_1`–`H_UNI_141` (`4`
+fundacionales y `137` teoremas).
+
+---
+
+## 35. La representación icosiana: 600-celdas, autotensiones y `E₈` (`v0.30.0`)
+
+`v0.29.0` cerró el puente matroidal. `v0.30.0` cambia de registro: no añade
+una lente más sobre los mismos datos, sino que identifica tres objetos del
+corpus —el grafo de las 600-celdas, el espacio de autotensiones y el sistema de
+raíces de `E₈`— con una única estructura algebraica. La diferencia es
+metodológica: una lista de nueve números no explica nada; la **identidad de
+módulos** que los produce, sí.
+
+### 35.1 Las 600-celdas como grafo de Cayley de `2I` (`H_UNI_142`)
+
+Los icosianos unitarios son los cuaterniones de norma `1` con coordenadas en
+`Q(√5)`. El bloque los toma del modelo de `H_UNI_136`, repartidos en tres
+órbitas:
+
+```
+8  vértices   ±e_a
+16 vértices   (±1/2, ±1/2, ±1/2, ±1/2)
+96 vértices   (φ/2, 1/2, 1/(2φ), 0) por permutaciones pares y cambios de signo,
+```
+
+en total `120` elementos. El producto de cuaterniones es cerrado sobre ellos
+(`faltan = 0`): `U = 2I`, el grupo binario icosaédrico, con centro `{±1}`,
+cociente `A₅` y orden `120`. Sus clases de conjugación son
+
+```
+tamaños:  [1, 1, 20, 30, 12, 12, 20, 12, 12]
+órdenes:  [1, 2,  3,  4,  5,  5,  6, 10, 10]
+```
+
+Los `12` elementos con parte real `φ/2` forman exactamente la clase de orden
+`10` cerrada por inverso. Sea `S` esa clase: las `720` aristas de las
+600-celdas son los pares `{g, gs}` con `g ∈ 2I`, `s ∈ S`. La comprobación es
+doble: el grafo de Cayley coincide arista a arista con el grafo de distancia
+mínima del modelo geométrico `(1, φ)` de `H_UNI_136`, y en toda arista
+
+```
+w · conj(v) = φ/2,
+```
+
+de modo que la geometría queda determinada por el producto de cuaterniones.
+
+La multiplicación izquierda actúa **libremente** (los estabilizadores son
+triviales): hay una órbita de vértices y `6` órbitas de aristas, todas de
+tamaño `120`. Por el lema de Burnside, los caracteres de la acción son
+
+```
+χ_V(g) = |Fix_V(g)|,   χ_E(g) = |Fix_E(g)|,
+χ_V = χ_reg,           χ_E = 6·χ_reg,
+```
+
+que es la lectura combinatoria de que la acción es libre y de que el grado es
+`12`. Como control independiente, el automorfismo exterior de `2I ≅ SL(2,5)`
+—inducido por `diag(1,2)` sobre `P¹(F₅)`— se certifica biyectivo, homomorfo y
+de imagen completa (`120` elementos).
+
+### 35.2 La tabla de caracteres y el módulo de autotensiones (`H_UNI_143`)
+
+`2I` tiene `9` clases y por tanto `9` irreps complejas. La tabla es exacta:
+
+```
+irrep   1   2a  2b  3a  3b  4odd 4par  5   6
+dim     1   2   2   3   3   4    4    5   6
+```
+
+con `Σ dim² = 120` y relaciones de ortogonalidad verificadas clase a clase en
+`Q(√5)`. El punto delicado es identificar los caracteres que entran en la
+cuenta de Maxwell–Calladine:
+
+* `χ_4 = 2χ_{2a}`: la representación de rotaciones infinitesimales, de
+  dimensión `4` reales, es dos veces la irrep `2a` (el recubrimiento
+  `2I → SO(3)`).
+* `χ_{Λ²}`: la segunda exterior de `χ_4` se descompone como
+  `χ_{Λ²} = 3·1 + χ_{3a}`, con lo que la parte de rotaciones infinitesimales
+  del espacio de configuraciones tiene dimensión `3 + 3 = 6`.
+* `χ_K = χ_4 + χ_{Λ²}`: el carácter del complejo de cadenas infinitesimal
+  (vértices y aristas).
+
+La cuenta de Maxwell–Calladine `dim S = |E| − rank R` se escribe entonces como
+carácter virtual:
+
+```
+χ_S = χ_E − χ_V·χ_4 + χ_K
+    = 6χ_reg − χ_reg·(2χ_{2a}) + (2χ_{2a} + 3·1 + χ_{3a})
+    = 2χ_reg + χ_K.
+```
+
+Al evaluar en la identidad (`χ_E(1) = 720`, `χ_V(1) = 120`, `χ_4(1) = 4`,
+`χ_K(1) = 10`):
+
+```
+dim S = χ_S(1) = 720 − 120·4 + 10 = 250,
+```
+
+y el producto interno
+
+```
+⟨χ_S, χ_S⟩ = 534
+```
+
+descompone el espacio como módulo:
+
+```
+S = 2·R[2I] + 2·V_{2a} + 3·1 + V_{3a},
+```
+
+con multiplicidades, en el orden `1, 2a, 3a, 4odd, 5, 2b, 3b, 4par, 6`,
+
+```
+(5, 6, 7, 8, 10, 4, 6, 8, 12).
+```
+
+La antípoda `−1 ∈ 2I` actúa con traza `2` sobre `S` y parte el espacio en
+`250 = 126 + 124` (parte par e impar). El carácter virtual de filas
+`χ_filas = 4χ_reg − χ_K` tiene grado `470`, que **coincide** con el rango de
+rigidez publicado en `H_UNI_136`: la identificación no solo es compatible, es
+la razón estructural de esa cuenta.
+
+Dos advertencias de método. Primero, el orden de las irreps es una etiqueta:
+las multiplicidades se indexan por **nombre**, no por posición, y reordenar la
+tabla no cambia ningún resultado. Segundo, `dim S`, `⟨χ_S,χ_S⟩`, la traza de la
+antípoda y el grado `470` son **invariantes**; el reparto concreto `126 + 124`
+y el signo de cada carácter son **datos del representante** elegido.
+
+### 35.3 Las `240` raíces de `E₈` (`H_UNI_144`)
+
+El modelo `(1, φ)` da coordenadas en `Q(√5)`. Para trabajar sobre enteros se
+duplican:
+
+```
+d = 2(p, r) ∈ Z⁸,   U = 2I,
+V = U ∪ φU,   |V| = 240.
+```
+
+Los `240` vectores son disjuntos, todos de norma `4`, y sus productos
+escalares caen en `{0, ±2, ±4}`; el recuento exacto es
+
+```
+-4: 120,  -2: 6720,  0: 15120,  2: 6720,  4: 240.
+```
+
+El Gram `G` de una base es entero, simétrico, con diagonal `4` y entradas
+pares; su determinante es `256`. La forma dividida `G/2` es entera, par,
+unimodular (`det = 1`) y definida positiva. Por el **teorema de clasificación
+de redes pares unimodulares**, existe una única red de este tipo en rango `8`:
+`E₈`. Por tanto
+
+```
+L = ⟨V⟩ = E₈,   rango 8,   índice [Z⁸ : L] = 16,   rango módulo 2 = 4,
+```
+
+y los `240` vectores de norma `4` son **todas** las raíces de `E₈` (el número
+de raíces de `E₈` es `240`). El bloque cita la clasificación; no la deriva, y
+lo declara. La comprobación directa de que los `240` vectores están en la red
+(`todos_en_red`) y el recuento de productos escalares son el certificado
+computacional que acompaña a la cita.
+
+### 35.4 Cierre del bloque (`H_UNI_142`–`H_UNI_144`)
+
+El bloque `representacion_icosiana` publica `limites` con `9` clases, `12`
+generadores, `720` aristas, `6` órbitas de aristas, `9` irreps,
+`dim S = 250`, `⟨χ_S,χ_S⟩ = 534`, `240` raíces y rango `8`. El índice
+progresivo sube a `v0.30.0` y `H_UNI_1`–`H_UNI_144` (`4` fundacionales y `140`
+teoremas). El testigo de concordancia `v0.28.0` enlaza `dim S = 250` con
+`s = 250` y el grado `470` con el rango de rigidez, de modo que el bloque no
+introduce una cuenta paralela sino la explicación de la anterior.
+
+---
+
+## 36. Determinismo y verificabilidad
 
 
 
@@ -4169,7 +4597,7 @@ solo la biblioteca estándar.
 
 ---
 
-## 34. Resumen de magnitudes exactas
+## 37. Resumen de magnitudes exactas
 
 ```
 C_3:  det A = 2,  SNF (1,1,2),  torsión Z/2,  Δ = 1,
@@ -4340,3 +4768,20 @@ Auditoria n <= 4: 188 complejos propios, 0 fallos (4+18+166);
 ```
 
 Todas las cantidades son `int` o `Fraction`; ninguna es `float`.
+
+```
+2I y las 600-celdas (v0.30.0):
+  clases [1,1,20,30,12,12,20,12,12],  ordenes [1,2,3,4,5,5,6,10,10],
+  Cayley 720 aristas en 6 orbitas de 120,  w conj(v) = phi/2,
+  chi_V = chi_reg,  chi_E = 6 chi_reg.
+
+Autotensiones:
+  chi_S = chi_E - chi_V chi_4 + chi_K = 2 chi_reg + chi_K,   chi_4 = 2 chi_2a,
+  chi_L2 = 3*1 + chi_3a,  S = 2 R[2I] + 2 V_2a + 3*1 + V_3a,
+  dim 250,  <chi_S,chi_S> = 534,  antipoda 250 = 126 + 124,  filas 470.
+
+E8:
+  240 raices U + phi U (U = 2I),  normas 4,
+  productos {-4:120, -2:6720, 0:15120, 2:6720, 4:240},
+  det Gram 256,  indice en Z^8 16,  G/2 par unimodular => E8.
+```

@@ -1,4 +1,4 @@
-# Visión estratégica del corpus unificado (`v0.27.0`)
+# Visión estratégica del corpus unificado (`v0.30.0`)
 
 Documento de trabajo. **No es un teorema**: es el mapa de lo certificado, las
 conexiones que lo sostienen y los caminos de expansión que se pueden recorrer
@@ -10,9 +10,9 @@ autónomo.
 
 ## 1. Qué está certificado hoy
 
-- `27` versiones (`v0.1.0`–`v0.27.0`), `134` leyes (`4` fundacionales y `130`
-  teoremas), `28` bloques aditivos.
-- `1 905` pruebas exactas; `--self-test` reconstruye estructura, recomputo,
+- `30` versiones (`v0.1.0`–`v0.30.0`), `144` leyes (`4` fundacionales y `140`
+  teoremas), `31` bloques aditivos.
+- `2 006` pruebas exactas; `--self-test` reconstruye estructura, recomputo,
   índice y mutaciones; el verificador autónomo no importa la biblioteca.
 - Invariantes transversales ya fijados: torsión `Δ`, complejo `C_3`/`C_4`,
   rigidez de Maxwell–Calladine en `d = 2,3,4`, censo de `K₃,₃`
@@ -173,11 +173,177 @@ pares (`8` por vértice y `1` por arista); la suma de tensiones es inyectiva.
 
 ---
 
-## 5. Caminos de expansión de mayor alcance
+## 5. Bloque `v0.28.0` adoptado: 600-celdas, cota universal y cables
+
+La conjetura abierta de `v0.26.0` (`s = 250` en las 600-celdas) se cierra sin
+añadir aritmética nueva: el mismo `Q(√5)` de `H_UNI_130`, con rango modular
+exacto en siete primos y una cota universal de movimientos triviales. El bloque
+es aditivo y recomputable y no retoca ninguna ley anterior.
+
+### `H_UNI_135` — Cota universal del rango
+
+Si `n` puntos generan afínmente `R^d`, los `d` campos de traslación y los
+`C(d,2)` giros de `so(d)` son `C(d+1,2)` campos independientes en `ker R`, luego
+`rango R ≤ d n − C(d+1,2)`. La igualdad se alcanza en `K₄/R²` (`5`), `K₅/R²`
+(`7`), `K₆/R³` (`12`), el octaedro (`12`), el ortoplex `β₄` (`22`), el 24-celdas
+(`86`) y las 600-celdas (`470`). El cubo `R⁴` con aristas por distancia `2` da
+`32` frente a `54`: holgura de Maxwell `22`, publicada como dato. En los dos
+casos degenerados (`colineal_r3`, `coplanar_r3`) el rango de los movimientos baja
+(`5 < 6` en el colineal) y la cota se usa con su valor real `dn − rango(mov)`; la
+diferencia con Maxwell se registra aparte. Ningún caso produce contraejemplo.
+
+### `H_UNI_136` — Cierre exacto de las 600-celdas
+
+`120` vértices, `720` aristas, `12`-regular, `60` pares antipodales, rango afín
+`4`, `dim W = 115`. Los `10` movimientos triviales son independientes y viven en
+`ker R`, luego `rango R ≤ 470`. La reducción módulo `11, 19, 29, 31, 41, 59, 61`
+con `√5 ↦ r` (`r² = 5`) da rango `470` en los siete primos; como el rango modular
+nunca supera al racional, `rango R = 470` sobre `Q(√5)`. Por `H_UNI_122`,
+`s = 720 − 470 = 250` y `dim W₊ = 60 − 5 = 55`. La conjetura de `H_UNI_124` pasa
+a teorema.
+
+### `H_UNI_137` — Teorema universal de cables
+
+No existe autotensión no nula `Ω` con `Ω_e < 0` en todas las aristas, en ninguna
+dimensión. El certificado es la alternativa de Gordan: con `ℓ = (1, M, M², …)` y
+`M` entero mayor que el doble de la cota de las coordenadas, el vértice que
+maximiza `ℓ·p` es único y `y = e_i ⊗ ℓ` cumple `R y ≥ 0`, `R y ≠ 0`; si
+`Rᵀ Ω = 0`, entonces `Ω · (R y) = 0` con sumandos todos `≤ 0` y uno estrictamente
+negativo. Se certifica en los `11` casos del banco: los `9` racionales de la
+cota, el `K₃,₃` plano de `H_UNI_133` (con `s = 1`) y las 600-celdas. En `R^d` el máximo de
+direcciones con productos dos a dos negativos es `d + 1` (Danzer–Grünbaum),
+alcanzado por el símplex regular con `Gram` de rango `d`, fuera de la diagonal
+`−1/(d+1)` y suma nula; se certifica en `d = 2, 3, 4`.
+
+### Cierre del bloque
+
+`limites` publica `10` casos de cota, `7` igualdades, `2` degenerados, `0`
+contraejemplos, `120` vértices, `720` aristas, rango `470`, `s = 250`,
+`dim W = 115`, `dim W₊ = 55`, `7` primos, `11` casos de cables y `3` símplex. El
+índice sube a `v0.28.0` y `H_UNI_1`–`H_UNI_137`.
+
+---
+
+## 6. Bloque `v0.29.0` adoptado: el puente matroidal y la doble banana
+
+La tentación era usar el matroide como una lente más. La lectura correcta es
+más fuerte: el objeto canónico del corpus **ya era** matroidal, y esa
+identificación ordena varias leyes dispersas en un solo enunciado. El bloque es
+aditivo, recomputa sus cuatro leyes y solo usa `int`, `Fraction` y aritmética
+modular exacta.
+
+### `H_UNI_138` — Los complejos canónicos son `Ind(U_{n−1,n})`
+
+El complejo de coaliciones consistentes de un testigo que solo falla en el total
+es `∂Δ^{n−1}`, con caras **todas** las propias (`1 … n−1`). Por tanto es
+`Ind(U_{n−1,n})`, no `Ind(U_{n−2,n})`: el esqueleto `(n−2)`-dimensional excluye
+las `(n−1)`-caras y **no** es una esfera. `Ind(U_{n−1,n})` es una esfera de
+dimensión `n−2`, Cohen–Macaulay sobre todo cuerpo, con `h = (1,…,1)` de longitud
+`n` y un único no-cara minimal, `[n]`. Se certifican `n = 3 … 7` con `f`-vector
+`[3,3]`, `[4,6,4]`, `[5,10,10,5]`, `[6,15,20,15,6]`, `[7,21,35,35,21,7]`; los
+testigos `ciclo_3_frustrado` e `hipergrafo_ternario` coinciden cara a cara.
+
+### `H_UNI_139` — La dualidad de Alexander desplaza el rango
+
+`Ind(U_{r,n})^v = Ind(U_{n−r−1,n})`, luego la dualidad de Alexander **no**
+conmuta con el dual matroidal. El testigo mínimo es `U_{2,3}`: su dual de
+Alexander es `{∅}` y `Ind(U_{2,3}^*)` son tres vértices aislados. La invariancia
+exacta vive en el polinomio de Tutte: `T_{M^*}(x,y) = T_M(y,x)` y `T_{M⊕N} =
+T_M T_N`. Se certifican los `25` desplazamientos de `n = 3 … 7` y `6` casos de
+suma directa.
+
+### `H_UNI_140` — `RP²` no es matroidal
+
+Todo complejo de independencia de matroide es Cohen–Macaulay sobre **todo**
+cuerpo. La triangulación minimal de `RP²` (`6` vértices, `15` aristas, `10`
+triángulos) es Cohen–Macaulay sobre `Q` y `F₃` y falla sobre `F₂`, con
+`b̃_* = [0,0,1,1,0,0,0]`. Luego no existe `M` con `Ind(M) = RP²`; la
+sensibilidad al cuerpo es el certificado, no un defecto del cálculo.
+
+### `H_UNI_141` — La doble banana: `(3,6)`-tight y con `s = 1`
+
+Dos copias de `K₅` menos una arista, pegadas por los dos vértices de la arista
+ausente: `n = 8`, `|E| = 18 = 3n − 6`, grados `[4,4,4,4,4,4,6,6]`,
+`(3,6)`-tight en los `255` subconjuntos (`0` fallos, exceso máximo `0`), y sin
+embargo `rango R = 17`, `s = 1`, `dof = 7`. El núcleo contiene la flexión que
+gira cada mitad alrededor de la recta de los dos vértices compartidos. El
+matroide de esparsidad `(3,6)` **no** es el matroide de rigidez en `R³`; es el
+análogo tridimensional del papel de `K₃,₃` en `d = 2`.
+
+### Cierre del bloque
+
+`limites` publica `5` casos uniformes, `25` desplazamientos, `6` casos de Tutte,
+la triangulación de `RP²` (`6`, `15`, `10`) y la doble banana (`8`, `18`, rango
+`17`, `s = 1`). El índice sube a `v0.29.0` y `H_UNI_1`–`H_UNI_141` (`4`
+fundacionales y `137` teoremas).
+
+---
+
+## 7. Bloque `v0.30.0` adoptado: la representación icosiana
+
+La tentación era añadir la tabla de caracteres de `2I` como un dato más. La
+lectura correcta es estructural: los vértices, las aristas y el espacio de
+autotensiones de las 600-celdas son **el mismo objeto** visto como grupo,
+grafo y módulo, y las `240` raíces de `E₈` cierran el círculo. El bloque es
+aditivo, recomputa sus tres leyes con `int`, `Fraction` y `Q(√5)` exactos y no
+importa nada del bloque anterior salvo los invariantes publicados.
+
+### `H_UNI_142` — Las 600-celdas son `Cay(2I, S)`
+
+Los `120` icosianos unitarios forman un subgrupo cerrado de los cuaterniones de
+norma `1`, el grupo binario icosaédrico `2I` (centro `{±1}`, cociente `A₅`).
+Las `9` clases de conjugación tienen tamaños `[1,1,20,30,12,12,20,12,12]` y
+órdenes `[1,2,3,4,5,5,6,10,10]`. Los `12` elementos de parte real `φ/2` forman
+una clase de orden `10` cerrada por inverso, y las `720` aristas son los pares
+`{g, gs}` con `s` en esa clase. La acción izquierda es libre: `6` órbitas de
+aristas de tamaño `120`, `χ_V = χ_reg` y `χ_E = 6χ_reg`. En cada arista
+`w·conj(v) = φ/2`, de modo que la geometría de las 600-celdas queda fijada por
+la multiplicación de cuaterniones y no por coordenadas elegidas.
+
+### `H_UNI_143` — La descomposición de las autotensiones
+
+La tabla de las `9` irreps (`1`, `2a`, `2b`, `3a`, `3b`, `4odd`, `4par`, `5`,
+`6`; dimensiones `1,2,2,3,3,4,4,5,6`) es ortogonal y cumple `Σ dim² = 120`.
+Con `χ_4 = 2χ_{2a}`, `χ_{Λ²} = 3·1 + χ_{3a}` y `χ_K = χ_4 + χ_{Λ²}`, la cuenta
+de Maxwell–Calladine se lee como carácter:
+
+```
+χ_S = χ_E − χ_V·χ_4 + χ_K = 2·χ_reg + χ_K,
+```
+
+es decir `S = 2·R[2I] + 2·V_{2a} + 3·1 + V_{3a}`, con `dim S = 250` y
+`⟨χ_S,χ_S⟩ = 534`; multiplicidades `(5,6,7,8,10,4,6,8,12)`. La antípoda actúa
+con traza `2` y parte el espacio como `250 = 126 + 124`, y el carácter virtual
+de filas `4χ_reg − χ_K` tiene grado `470`, que **coincide** con el rango de
+rigidez publicado en `H_UNI_136`. El orden de las irreps es solo una etiqueta:
+las multiplicidades se indexan por nombre y no por posición.
+
+### `H_UNI_144` — Las `240` raíces de `E₈`
+
+En coordenadas dobladas `d = 2(p,r) ∈ Z⁸` del modelo `(1,φ)`, los `240`
+vectores `U ∪ φU` (`U = 2I`) son disjuntos, de norma `4`, con productos
+escalares en `{0,±2,±4}`. Generan una red de rango `8` con Gram entera de
+determinante `256`, entradas pares y diagonal `4`. La forma `G/2` es entera,
+par, unimodular y definida positiva; por el teorema de clasificación de redes
+pares unimodulares la red es `E₈` y los `240` vectores son todas sus raíces. El
+índice en `Z⁸` es `16`. El bloque **cita** la clasificación: no la deriva, y lo
+dice explícitamente.
+
+### Cierre del bloque
+
+`limites` publica `9` clases, `12` generadores, `720` aristas, `6` órbitas de
+aristas, `9` irreps, `dim S = 250`, `⟨χ_S,χ_S⟩ = 534`, `240` raíces y rango
+`8`. El índice sube a `v0.30.0` y `H_UNI_1`–`H_UNI_144` (`4` fundacionales y
+`140` teoremas).
+
+---
+
+## 8. Caminos de expansión de mayor alcance
 
 | camino | qué añade | coste | riesgo |
 |---|---|---|---|
 | dimensión `d ≥ 5` | universalidad de `s = \|E\| − rank R` y de la cota `d+2` | medio | tensión de `Ω` crece como `n²`; usar `Fraction` disperso |
+| matroide de rigidez verdadero | sustituir la esparsidad por el matroide de `R` en `d = 3` y `4` | alto | requiere eliminación exacta sobre funciones racionales |
 | cuerpos `Q(√5) ⊂ Q(ζ₅)` | unifica la cónica y los 24-celdas en un solo cuerpo | alto | hay que certificar la traza y el determinante en la extensión |
 | estratos no genéricos | clasificación de soportes (`H5` refutada pide esto) | alto | requiere álgebra de eliminación exacta |
 | complejidad del recibo | caché determinista del recibo por `(version, sha)` | bajo | no debe alterar el sello ni el recomputo |
@@ -191,7 +357,7 @@ mejora de herramienta con mejor relación coste/beneficio y no toca ninguna ley.
 
 ---
 
-## 6. Reglas de oro para cualquier extensión
+## 9. Reglas de oro para cualquier extensión
 
 1. Solo `int`, `Fraction`, `F_p` y `Q(√5)`; cero `float`, red, reloj y rutas
    absolutas en los artefactos.
@@ -207,14 +373,19 @@ mejora de herramienta con mejor relación coste/beneficio y no toca ninguna ley.
 
 ---
 
-## 7. Hipótesis abiertas
+## 10. Hipótesis abiertas
 
 - `H2` (mapa `B` y su compatibilidad con las lentes) sigue abierta.
 - `H5` queda **refutada** en su forma fuerte; la versión estratificada
   ("mismos invariantes *y* mismo estrato") es el sustituto natural.
 - La conjetura de que toda `Ω` de rango `1` proviene de un clique es un teorema
   en posición genérica (`H_UNI_117`); el caso `|Z| = d + 1` es el frente abierto.
-- **600-celdas:** `s = 250` solo está respaldado por rango `R ≡ 470 (mod 11)`
-  sobre `Q(√5)`; falta el certificado racional exacto. No se adopta como ley.
-- Auditor externo `--auditar-marco-externo` y certificación racional de
-  las 600-celdas: propuestos para `v0.28.0`.
+- **Matroidal:** `RP²` queda cerrada en negativo (`H_UNI_140`); la doble banana
+  refuta que la esparsidad `(3,6)` sea el matroide de rigidez. Queda abierto
+  caracterizar qué complejos de independencia admiten una única esfera y cómo
+  se comporta el rango de `R` frente al rango matroidal en `d = 3, 4`.
+- **600-celdas:** cerrada. `H_UNI_136` certifica `rango R = 470` sobre `Q(√5)`
+  con cota superior de movimientos triviales y rango modular exacto en siete
+  primos; `s = 250`, `dim W = 115` y `dim W₊ = 55` son ya invariantes publicados.
+- Auditor externo `--auditar-marco-externo`, certificación en `Z[ζ₅]` y familia
+  simétrica `t = 2` (`H3`): propuestos para `v0.31.0`.

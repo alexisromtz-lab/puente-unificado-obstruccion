@@ -415,7 +415,7 @@ class PruebasRecibo(Base):
         self.assertIn(CLAVE, self.recibo)
         self.assertEqual(json_canonico(self.recibo[CLAVE]),
                          json_canonico(self.bloque))
-        self.assertEqual(self.recibo["version"], "0.27.0")
+        self.assertEqual(self.recibo["version"], "0.30.0")
 
     def test_sello(self):
         self.assertTrue(verificar_sello(self.recibo))
@@ -448,23 +448,23 @@ class PruebasIndice(Base):
     def test_estructura_base(self):
         base = epg.estructura()
         self.assertEqual(base["esquema"], "ESTADO_PROGRESIVO_PUENTE")
-        self.assertEqual(base["version"], "0.27.0")
+        self.assertEqual(base["version"], "0.30.0")
         self.assertEqual(base["versiones"],
-                         ["v0.%d.0" % i for i in range(1, 28)])
+                         ["v0.%d.0" % i for i in range(1, 31)])
         self.assertEqual(base["leyes"],
-                         ["H_UNI_%d" % i for i in range(1, 135)])
-        self.assertEqual(base["conteos"]["versiones"], 27)
-        self.assertEqual(base["conteos"]["leyes"], 134)
+                         ["H_UNI_%d" % i for i in range(1, 145)])
+        self.assertEqual(base["conteos"]["versiones"], 30)
+        self.assertEqual(base["conteos"]["leyes"], 144)
         self.assertEqual(base["conteos"]["fundacionales"], 4)
-        self.assertEqual(base["conteos"]["teoremas"], 130)
+        self.assertEqual(base["conteos"]["teoremas"], 140)
 
     def test_indice_desde_recibo(self):
         indice = epg.estado_progresivo(self.recibo)
         self.assertEqual(indice["leyes"],
-                         ["H_UNI_%d" % i for i in range(1, 135)])
+                         ["H_UNI_%d" % i for i in range(1, 145)])
         self.assertTrue(indice["conteos"]["sin_duplicados"])
         self.assertTrue(indice["conteos"]["sin_huecos"])
-        self.assertEqual(indice["conteos"]["leyes_verificadas"], 134)
+        self.assertEqual(indice["conteos"]["leyes_verificadas"], 144)
         planas = [ley for version in indice["versiones"]
                   for ley in indice["leyes_por_version"][version]]
         self.assertEqual(sorted(planas), sorted(indice["leyes"]))
@@ -621,7 +621,7 @@ class PruebasMutacion(Base):
             self.assertIn("est_", proceso.stdout)
 
     def test_version(self):
-        self.assertEqual(__version__, "0.27.0")
+        self.assertEqual(__version__, "0.30.0")
 
 
 if __name__ == "__main__":

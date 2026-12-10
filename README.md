@@ -1,6 +1,6 @@
 # Puente Unificado de Obstrucciones de Frontera
 
-**v0.27.0** — una misma obstrucción de frontera, vista por seis lentes exactas,
+**v0.29.0** — una misma obstrucción de frontera, vista por seis lentes exactas,
 con sus correcciones de orden superior (copa, Massey y Möbius ternario), su
 geometría (el complejo de consistencia y la torre de la obstrucción), su
 **progresión** (la persistencia exacta de la filtración por tamaño de coalición),
@@ -66,7 +66,10 @@ rango uno, la refutación de `H5`, el índice progresivo del corpus y la
 ausencia de direcciones de rango uno, y su **capa afín y de circuitos**: la
 unicidad de `X`, la cota `|supp| = dim_afín + 2`, el límite de Colin de
 Verdière, la dualidad de pares `Φ`/`R` con su diamante de identidades y la
-refutación del espejo dual de politopos.
+refutación del espejo dual de politopos, y su **cierre geométrico**: la
+cota universal `rango R ≤ dn − C(d+1,2)`, el rango exacto `470` de las
+600-celdas sobre `Q(√5)` en siete primos con `s = 250`, y el teorema de
+ausencia de autotensión de solo cables en cualquier dimensión.
 
 Este repositorio es una *piedra de Rosetta ejecutable*: no afirma que seis teorías
 "se parezcan", sino que **calcula** un único sistema acoplado canónico y demuestra,
@@ -77,7 +80,7 @@ proyecciones del mismo hecho algebraico.
 - Cero `float`, cero red, cero reloj, cero dependencias externas.
 - Un recibo determinista `RECIBO_UNIFICADO_CORPUS.json` con sello SHA-256
   autorreferente y verificador autónomo independiente.
-- 1835 pruebas, `--self-test` ampliado y verificador autónomo independiente.
+- 1949 pruebas, `--self-test` ampliado y verificador autónomo independiente.
 
 ---
 
@@ -2076,7 +2079,154 @@ determinista y exacto: no usa `float`, red, reloj ni rutas absolutas.
 
 ---
 
-## 28. Hipótesis del puente
+## 28. Cierre de las 600-celdas, cota universal y cables (`v0.28.0`)
+
+`v0.27.0` dejó la conjetura `s = 250` de las 600-celdas apoyada en un solo primo
+y un censo de cables en `K₆/R³`. `v0.28.0` la **cierra**: una cota universal de
+movimientos triviales, el rango exacto sobre `Q(√5)` verificado en siete primos
+y un teorema de inexistencia de autotensión de solo cables válido en toda
+dimensión. Sin un `float`.
+
+**Cota universal del rango (`H_UNI_135`).** Si `n` puntos generan afínmente
+`R^d`, los `d` campos de traslación y los `C(d,2)` giros de `so(d)` son
+`C(d+1,2)` campos independientes que viven en `ker R`, luego
+`rango R ≤ d n − C(d+1,2)`. La igualdad se alcanza en `K₄/R²` (`5`), `K₅/R²`
+(`7`), `K₆/R³` (`12`), el octaedro `R³` (`12`), el ortoplex `β₄` (`22`), el
+24-celdas `R⁴` (`86`) y las 600-celdas (`470`). El cubo `R⁴` con aristas por
+distancia `2` solo alcanza `32` frente a la cota `54`: holgura de Maxwell `22`,
+documentada sin retocar la cota. Dos configuraciones **degeneradas**
+(`colineal_r3`, `coplanar_r3`) tienen rango afín `r < d`; la cota se usa con su
+valor real `dn − rango(movimientos)` y la diferencia con el conteo de Maxwell se
+registra aparte. En `colineal_r3` el rango de los movimientos baja a `5 < 6` y
+la cota sube a `7`; el caso se documenta, no se ajusta.
+
+**Cierre de las 600-celdas (`H_UNI_136`).** Cota superior `4·120 − 10 = 470` por
+los movimientos triviales y cota inferior por reducción modular exacta sobre
+`F_p` con `√5 ↦ r` (`r² = 5`) para `p = 11, 19, 29, 31, 41, 59, 61`: los siete
+rangos valen `470`, luego `rango R = 470` sobre `Q(√5)`. Por `H_UNI_122`,
+`s = 720 − 470 = 250`; el plegado antipodal da `dim W = 115` y `dim W₊ = 55`.
+La conjetura de `H_UNI_124` queda resuelta como teorema.
+
+**Teorema universal de cables (`H_UNI_137`).** No existe autotensión no nula
+`Ω` con `Ω_e < 0` en todas las aristas, en ninguna dimensión. El certificado es
+la alternativa de Gordan: un funcional entero genérico `ℓ = (1, M, M², …)` en un
+vértice extremo produce `y = e_i ⊗ ℓ` con `R y ≥ 0` y `R y ≠ 0`; si `Rᵀ Ω = 0`,
+entonces `Ω · (R y) = 0` con todos los sumandos estrictamente negativos. Se
+certifica en los `11` casos del banco —los `9` racionales de la cota, el `K₃,₃`
+plano de `H_UNI_133` (con `s = 1` y sin rigidez) y las 600-celdas—,
+con máximo único y `R y` no negativo y no nulo en cada uno. En `R^d` el máximo
+de direcciones con productos escalares dos a dos negativos es `d + 1` (cota de
+Danzer–Grünbaum), alcanzado por el símplex regular: `Gram` de rango `d` con
+diagonal `d/(d+1)`, fuera de la diagonal `−1/(d+1)` y suma nula; se certifica en
+`d = 2, 3, 4`.
+
+**Índice, cierre (`H_UNI_137`).** El bloque publica `v0.1.0`–`v0.28.0` y
+`H_UNI_1`–`H_UNI_137` (`4` fundacionales y `133` teoremas). Es aditivo,
+determinista y exacto: no usa `float`, red, reloj ni rutas absolutas.
+
+---
+
+## 29. El puente matroidal y la doble banana (`v0.29.0`)
+
+`v0.28.0` cerró la rigidez de las 600-celdas. `v0.29.0` mira la estructura
+combinatoria que sostiene esas cuentas: cuándo el complejo de consistencia es un
+complejo de independencia, cómo se comporta la dualidad de Alexander y por qué
+la esparsidad `(3,6)` **no** puede llamarse "matroide de rigidez" en `R³`.
+
+**Complejos canónicos (`H_UNI_138`).** Si todas las coaliciones propias cierran
+y solo falla la total, el complejo es `Ind(U_{n−1,n})`, es decir la frontera
+`∂Δ^{n−1}`: todas las caras propias, un único no-cara minimal (el conjunto
+total), dimensión `n−2`, `h`-vector `(1,…,1)` y Cohen–Macaulay sobre todo
+cuerpo. No es `Ind(U_{n−2,n})`: ese esqueleto excluye las `(n−1)`-caras y, para
+`n = 4`, es el 1-esqueleto de `Δ³` con `H₁` de rango `3`; sigue siendo
+matroidal, pero no es el complejo de consistencia. El corpus lo confirma en
+`ciclo_3_frustrado` (`n = 3`) y en el hipergrafo ternario (`n = 4`).
+
+**Desplazamiento de rango (`H_UNI_139`).** Para `0 ≤ r ≤ n−1`,
+`Ind(U_{r,n})^∨ = Ind(U_{n−r−1,n})`. La dualidad de Alexander **no** conmuta con
+el dual matroidal: en `U_{2,3}` el dual de Alexander es `{∅}` mientras que
+`Ind(U_{1,3})` son tres vértices aislados. La invariancia exacta vive en el
+polinomio de Tutte: `T_{M*}(x,y) = T_M(y,x)` y `T_{M⊕N} = T_M · T_N`, certificado
+en `U_{2,3}`, `U_{1,3}`, `U_{2,4}`, `U_{3,4}` y dos sumas directas.
+
+**`RP²` no es matroidal (`H_UNI_140`).** Todo complejo de independencia de
+matroide es Cohen–Macaulay sobre todo cuerpo. La triangulación minimal de `RP²`
+(`6` vértices, `15` aristas, `10` triángulos) es Cohen–Macaulay sobre `Q` y
+`F₃`, pero falla sobre `F₂`, donde `H₁(RP²; F₂) = F₂` y `H₂ = F₂`. Luego no
+existe matroide `M` con `Ind(M) = RP²`.
+
+**La doble banana (`H_UNI_141`).** Dos copias de `K₅` menos la arista `{u,v}`,
+pegadas por `u` y `v`: `n = 8`, `|E| = 18 = 3n−6`, `(3,6)`-tight en todos sus
+subconjuntos. Sin embargo `rango R = 17 < 18`, con `s = 1` y `dof = 7 = 6`
+triviales `+ 1` flexión: las dos mitades giran alrededor de la recta `uv`. El
+certificado de flexión es exacto en `Q³` y no pertenece al espacio de
+movimientos triviales. Es el contraejemplo minimal que impide identificar el
+matroide de esparsidad `(3,6)` con la rigidez genérica en `d = 3`.
+
+**Índice, cierre (`H_UNI_141`).** El bloque publica `v0.1.0`–`v0.29.0` y
+`H_UNI_1`–`H_UNI_141` (`4` fundacionales y `137` teoremas). Es aditivo,
+determinista y exacto: no usa `float`, red, reloj ni rutas absolutas.
+
+---
+
+## 30. La representación icosiana: 600-celdas, autotensiones y `E₈` (`v0.30.0`)
+
+`v0.29.0` cerró el puente matroidal. `v0.30.0` no añade otra lente
+computacional: identifica los objetos del corpus con una estructura de
+representación. Los `120` vértices de las 600-celdas son los `120` icosianos
+unitarios, el espacio de autotensiones es un módulo del grupo binario
+icosaédrico `2I` y las `240` raíces `U + φU` son el sistema de raíces de `E₈`.
+El bloque publica la **identidad de módulos** que produce las cuentas, no una
+lista de nueve números sin estructura.
+
+**Las 600-celdas como grafo de Cayley (`H_UNI_142`).** Los `120` icosianos
+unitarios —`8` de la forma `±e_a`, `16` con todas las coordenadas `±1/2` y
+`96` obtenidos de `(φ/2, 1/2, 1/(2φ), 0)` por permutaciones pares y cambios de
+signo— forman un subgrupo cerrado de los cuaterniones de norma `1`: el grupo
+binario icosaédrico `2I`, de centro `{±1}` y cociente `A₅`. Sus `9` clases de
+conjugación tienen tamaños `[1,1,20,30,12,12,20,12,12]` y órdenes
+`[1,2,3,4,5,5,6,10,10]`. Los `12` elementos con parte real `φ/2` forman una
+clase de orden `10`, cerrada por inverso; las `720` aristas de las 600-celdas
+son exactamente los pares `{g, gs}` con `s` en esa clase. La multiplicación
+izquierda actúa **libremente**: hay `6` órbitas de aristas de tamaño `120`, el
+carácter de vértices es `χ_reg` y el de aristas `6χ_reg`, y en toda arista
+`w·conj(v) = φ/2`.
+
+**La descomposición de las autotensiones (`H_UNI_143`).** La tabla de
+caracteres de `2I` tiene `9` irreps —`1`, `2a`, `2b`, `3a`, `3b`, `4odd`,
+`4par`, `5`, `6`, de dimensiones `1,2,2,3,3,4,4,5,6`— y satisface
+`Σ dim² = 120` con ortogonalidad exacta. Con `χ_4 = 2χ_{2a}` (la rotación
+infinitesimal), `χ_{Λ²} = 3·1 + χ_{3a}` y `χ_K = χ_4 + χ_{Λ²}`, la cuenta de
+Maxwell–Calladine de las 600-celdas se lee como carácter:
+
+```
+χ_S = χ_E − χ_V·χ_4 + χ_K = 2·χ_reg + χ_K,
+```
+
+es decir `S = 2·R[2I] + 2·V_{2a} + 3·1 + V_{3a}`, con `dim S = 250` y
+`⟨χ_S,χ_S⟩ = 534`. Las multiplicidades son `(5,6,7,8,10,4,6,8,12)`. La
+antípoda actúa con traza `2` y parte el espacio como `250 = 126 + 124`; el
+carácter virtual de filas `4χ_reg − χ_K` tiene grado `470`, que coincide con
+`rango R = 470` de `H_UNI_136`. El dato de representación es el que sostiene
+la igualdad; el desglose por clases es consecuencia.
+
+**Las `240` raíces de `E₈` (`H_UNI_144`).** En coordenadas dobladas
+`d = 2(p,r) ∈ Z⁸` del modelo `(1,φ)`, los `240` vectores `U ∪ φU` (con
+`U = 2I`) son disjuntos, de norma `4`, y sus productos escalares caen en
+`{0,±2,±4}`. Generan una red de rango `8` cuya matriz de Gram es entera, de
+determinante `256`, con entradas pares y diagonal `4`. La forma dividida `G/2`
+es entera, par, unimodular y definida positiva: por el teorema de
+clasificación de redes pares unimodulares, la red es `E₈`, y los `240`
+vectores son **todas** sus raíces. El índice en `Z⁸` es `16` y el rango
+módulo `2` es `4`; la identificación es estructural, no un ajuste numérico.
+
+**Índice, cierre (`H_UNI_144`).** El bloque publica `v0.1.0`–`v0.30.0` y
+`H_UNI_1`–`H_UNI_144` (`4` fundacionales y `140` teoremas). Es aditivo,
+determinista y exacto: no usa `float`, red, reloj ni rutas absolutas.
+
+---
+
+## 31. Hipótesis del puente
 
 - **H_UNI_1 (misma familia):** las seis lentes se calculan sobre la misma matriz
   de incidencia y el mismo vector de holonomía.
@@ -2180,7 +2330,7 @@ verificador como en el autónomo.
 
 ---
 
-## 29. Grados de libertad
+## 32. Grados de libertad
 
 El sistema tiene `k` variables `x_i` y `k` restricciones. Para `C_3` el sistema es
 cuadrado con `det A = 2`, sin grados de libertad racionales: la solución es única
@@ -2193,7 +2343,7 @@ reaparece como clase topológica esencial de `K` (`dof_algebraico + dof_topologi
 
 ---
 
-## 30. Uso
+## 33. Uso
 
 ```bash
 # Pruebas
@@ -2219,7 +2369,7 @@ Dos emisiones consecutivas son **byte a byte idénticas** (`cmp` RC 0).
 
 ---
 
-## 31. Estructura
+## 34. Estructura
 
 ```
 puente.py                          lanzador de la CLI
@@ -2259,12 +2409,15 @@ src/puente_unificado/
   estratos_gauge_afin.py  capas afin/escalar/gauge, rango 1 y H5 H_UNI_114-119
   gale_veronese.py    dualidad de Gale, Veronese y rango uno H_UNI_120-124
   gale_afin_circuitos.py  capa afin, circuitos y dualidad de pares H_UNI_125-134
+  sesenta_celdas_y_cables.py  cierre 600-celdas, cota universal y cables H_UNI_135-137
+  puente_matroidal.py  complejos canonicos, dualidad y doble banana H_UNI_138-141
+  representacion_icosiana.py  grafo 2I, autotensiones y raices E8 H_UNI_142-144
   estado_progresivo.py  indice progresivo del corpus
   recibo.py           construcción y esquema del recibo
   verificador.py      verificación estructural y por recomputo
   cli.py              códigos de salida
-tests/                1905 pruebas exactas
-ESTADO_PROGRESIVO_PUENTE.json  indice progresivo v0.1.0-v0.27.0 (raiz)
+tests/                2006 pruebas exactas
+ESTADO_PROGRESIVO_PUENTE.json  indice progresivo v0.1.0-v0.30.0 (raiz)
 TEORIA_UNIFICADA.md   desarrollo matemático
 VISION_ESTRATEGICA.md mapa de conexiones y caminos de expansion
 ```
@@ -2273,12 +2426,12 @@ Todas las rutas son relativas; el recibo no contiene rutas absolutas ni variable
 
 ---
 
-## 32. Visión estratégica y caminos de expansión
+## 35. Visión estratégica y caminos de expansión
 
 `VISION_ESTRATEGICA.md` reúne el mapa de conexiones que sostiene el corpus y los
 caminos de expansión propuestos. No es un teorema: es la agenda de trabajo.
 
-- **Lo certificado:** `27` versiones, `134` leyes y `1 905` pruebas exactas.
+- **Lo certificado:** `30` versiones, `144` leyes y `2 006` pruebas exactas.
 - **La separación que ordena todo:** la combinatoria de `Ω` (rango, núcleo,
   inercia, indefinición) es *realization-independiente*; la geometría entra solo
   por `S(G,p)` y por el soporte canónico `ker R ∩ T^⊥`.
@@ -2288,9 +2441,20 @@ caminos de expansión propuestos. No es un teorema: es la agenda de trabajo.
 - **Bloque cerrado (`v0.27.0`):** capa afín, circuitos y dualidad de pares;
   el diamante `Φ`/`R` con `22` casos y `0` fallos, el espejo dual de
   politopos refutado y la trampa de la proyectividad singular.
-- **Siguiente bloque propuesto (`v0.28.0`):** auditor externo
-  `--auditar-marco-externo`, certificación racional de las 600-celdas y
-  métricas `Q(√5)` (`sin 36° ∉ Q(√5)`).
+- **Bloque cerrado (`v0.28.0`):** cota universal del rango con `7`
+  igualdades, cierre exacto de las 600-celdas (`rango 470`, `s = 250`)
+  y teorema universal de cables; `2` casos degenerados documentados.
+- **Bloque cerrado (`v0.29.0`):** complejos canónicos `Ind(U_{n−1,n})`,
+  desplazamiento de Alexander, `RP²` no matroidal y la doble banana
+  `(3,6)`-tight con `s = 1`; el puente matroidal queda separado del dual
+  matroidal y de la rigidez genérica en `d = 3`.
+- **Bloque cerrado (`v0.30.0`):** las 600-celdas como `Cay(2I,S)`, la tabla de
+  caracteres de `2I`, la identidad de módulos
+  `χ_S = 2χ_reg + χ_K` con `dim S = 250` y `⟨χ_S,χ_S⟩ = 534`, y las `240`
+  raíces `U + φU` como `E₈` (Gram de determinante `256`, índice `16` en `Z⁸`).
+- **Siguiente bloque propuesto (`v0.31.0`):** auditoría externa del puente con
+  `--auditar-marco-externo` y reproducción del sello por un tercero con solo la
+  biblioteca estándar.
 - **Mejora de herramienta de mayor impacto:** caché determinista del recibo
   (dominado por `construir_recibo`, ≈ 90–150 s) invalidada por versión y hash de
   módulos, sin alterar el sello ni el recomputo.

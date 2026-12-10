@@ -3659,6 +3659,405 @@ def _estructura_gac(bloque):
     return comprobaciones
 
 
+def _estructura_scc(bloque):
+    """Comprueba ``sesenta_celdas_y_cables`` (v0.28.0).
+
+    Recalcula desde cero ``H_UNI_135``-``H_UNI_137`` (cota universal del
+    rango, cierre exacto de las 600-celdas y ausencia de autotension de
+    solo cables) y compara el bloque completo con el recibo.
+    """
+    if not isinstance(bloque, dict):
+        return [_comprobacion("scc_presente", False, None)]
+    comprobaciones = [_comprobacion("scc_presente", True)]
+    comprobaciones.append(_comprobacion(
+        "scc_claves",
+        set(bloque) == {"cota_universal", "sesenta_celdas", "cables",
+                        "leyes", "todas", "limites"},
+        sorted(bloque)))
+
+    from . import sesenta_celdas_y_cables as scc
+    from .exacto import a_jsonable
+
+    bloque = a_jsonable(bloque)
+    try:
+        actual = a_jsonable(scc.construir_sesenta_celdas_y_cables())
+    except (KeyError, TypeError, ValueError, IndexError, ZeroDivisionError):
+        actual = None
+    if actual is None:
+        return comprobaciones + [_comprobacion("scc_recomputo", False, None)]
+
+    cota = actual["cota_universal"]
+    comprobaciones.append(_comprobacion(
+        "scc_cota",
+        bloque.get("cota_universal") == cota
+        and cota["formula"] == "rank R <= d n - C(d+1, 2)"
+        and cota["movimientos_maxwell"] == "d + C(d, 2) = C(d+1, 2)"
+        and len(cota["casos"]) == 10
+        and all(c["se_cumple"] and c["en_nucleo"] and c["rankR"] <= c["cota"]
+                and (c["degenerada"] or c["rankR"] <= c["cota_maxwell"])
+                for c in cota["casos"].values())
+        and cota["igualdades"] == [
+            "celda24_r4", "k4_r2", "k5_r2", "k6_r3", "octaedro_r3",
+            "ortoplex_r4", "sesenta_celdas"]
+        and cota["degenerados"] == ["colineal_r3", "coplanar_r3"]
+        and cota["contraejemplos"] == []
+        and cota["casos"]["sesenta_celdas"]["igualdad"] is True
+        and cota["casos"]["sesenta_celdas"]["rankR"] == 470
+        and cota["casos"]["sesenta_celdas"]["cota_maxwell"] == 470
+        and cota["casos"]["cubo_r4"]["holgura_maxwell"] == 22
+        and cota["casos"]["coplanar_r3"]["rankR"] == 7
+        and cota["casos"]["colineal_r3"]["rango_movimientos"] == 5
+        and cota["casos"]["colineal_r3"]["transversal"] is False))
+    seis = actual["sesenta_celdas"]
+    comprobaciones.append(_comprobacion(
+        "scc_sesenta",
+        bloque.get("sesenta_celdas") == seis
+        and seis["vertices"] == 120
+        and seis["aristas"] == 720
+        and seis["grado"] == [12]
+        and seis["pares_antipodales"] == 60
+        and seis["sin_puntos_fijos"] is True
+        and seis["involucion"] is True
+        and seis["aristas_antipodales"] is True
+        and seis["rango_homogeneo"] == 5
+        and seis["dim_afin"] == 4
+        and seis["rango_representantes"] == 5
+        and seis["dim_W"] == 115
+        and seis["dim_W_antipodal"] == 55
+        and seis["movimientos"] == 10
+        and seis["movimientos_independientes"] == 10
+        and seis["movimientos_en_nucleo"] is True
+        and seis["cota_maxwell"] == 470
+        and seis["rango_modular_maximo"] == 470
+        and seis["rango_exacto"] == 470
+        and seis["s"] == 250
+        and sorted(seis["rangos_modulares"]) == [
+            "11", "19", "29", "31", "41", "59", "61"]
+        and all(r == 470 for r in seis["rangos_modulares"].values())))
+    cables = actual["cables"]
+    comprobaciones.append(_comprobacion(
+        "scc_cables",
+        bloque.get("cables") == cables
+        and cables["cota_simplejo"] == "d + 1"
+        and len(cables["certificados"]) == 11
+        and all(c["se_cumple"] and c["unico_maximo"] and c["rty_no_negativo"]
+                and c["rty_no_nulo"] for c in cables["certificados"].values())
+        and cables["certificados"]["sesenta_celdas"]["s"] == 250
+        and len(cables["simplejos"]) == 3
+        and all(c["se_cumple"] and c["gram_negativa"] and c["diagonal"]
+                and c["suma_nula"] and c["rango"] == c["d"]
+                and c["n"] == c["d"] + 1
+                for c in cables["simplejos"].values())))
+    comprobaciones.append(_comprobacion(
+        "scc_leyes",
+        bloque.get("leyes") == actual["leyes"]
+        and set(bloque.get("leyes", {})) == {
+            "H_UNI_135", "H_UNI_136", "H_UNI_137"}
+        and all(ley["se_cumple"] and ley["sin_float"]
+                and ley["sin_rutas_absolutas"]
+                for ley in actual["leyes"].values())))
+    comprobaciones.append(_comprobacion(
+        "scc_limites",
+        bloque.get("limites") == actual["limites"]
+        and actual["limites"] == {
+            "casos_cota": 10, "igualdades_cota": 7, "degenerados_cota": 2,
+            "contraejemplos_cota": 0, "vertices_600": 120,
+            "aristas_600": 720, "rango_600": 470, "s_600": 250,
+            "dim_W_600": 115, "dim_W_antipodal_600": 55, "primos_600": 7,
+            "casos_cables": 11, "simplejos": 3, "leyes": 3}))
+    comprobaciones.append(_comprobacion(
+        "scc_todas",
+        actual["todas"] is True and bloque.get("todas") is True))
+    return comprobaciones
+
+
+def _estructura_pm(bloque):
+    """Comprueba ``puente_matroidal`` (v0.29.0).
+
+    Recalcula desde cero ``H_UNI_138``-``H_UNI_141`` (complejos canonicos,
+    dualidad de Alexander y Tutte, ``RP^2`` no matroidal y la doble banana)
+    y compara el bloque completo con el recibo.
+    """
+    if not isinstance(bloque, dict):
+        return [_comprobacion("pm_presente", False, None)]
+    comprobaciones = [_comprobacion("pm_presente", True)]
+    comprobaciones.append(_comprobacion(
+        "pm_claves",
+        set(bloque) == {"complejos_canonicos", "dualidad_matroidal",
+                        "rp2_no_matroidal", "doble_banana", "leyes",
+                        "todas", "limites"},
+        sorted(bloque)))
+
+    from . import puente_matroidal as pm
+    from .exacto import a_jsonable
+
+    bloque = a_jsonable(bloque)
+    try:
+        actual = a_jsonable(pm.construir_puente_matroidal())
+    except (KeyError, TypeError, ValueError, IndexError, ZeroDivisionError):
+        actual = None
+    if actual is None:
+        return comprobaciones + [_comprobacion("pm_recomputo", False, None)]
+
+    canonicos = actual["complejos_canonicos"]
+    f_esperados = {
+        "3": [3, 3], "4": [4, 6, 4], "5": [5, 10, 10, 5],
+        "6": [6, 15, 20, 15, 6], "7": [7, 21, 35, 35, 21, 7]}
+    comprobaciones.append(_comprobacion(
+        "pm_canonicos",
+        bloque.get("complejos_canonicos") == canonicos
+        and canonicos["identificacion"] == "Ind(U_{n-1,n}) = d Delta^{n-1}"
+        and canonicos["identificacion_erronea"] == "Ind(U_{n-2,n})"
+        and sorted(canonicos["casos"]) == ["3", "4", "5", "6", "7"]
+        and all(c["es_esfera"] and c["es_matroid"]
+                and c["caras"] == (1 << int(n)) - 1
+                and c["f_vector"] == f_esperados[n]
+                and c["dimension"] == int(n) - 2
+                and c["h_vector"] == [1] * int(n)
+                and c["no_caras_minimales"] == [(1 << int(n)) - 1]
+                and all(campos["cohen_macaulay"]
+                        and campos["betti_reducida"][int(n) - 1] == 1
+                        for campos in c["campos"].values())
+                for n, c in canonicos["casos"].items())
+        and canonicos["corpus"]["ciclo_3_frustrado"][
+            "solo_falla_total"] is True
+        and canonicos["corpus"]["ciclo_3_frustrado"][
+            "igual_a_uniforme"] is True
+        and canonicos["corpus"]["hipergrafo_ternario"][
+            "igual_a_uniforme"] is True
+        and all(not c["es_esfera"] and not c["h_todo_unos"]
+                for c in canonicos["contraste_esqueleto"].values())))
+
+    dualidad = actual["dualidad_matroidal"]
+    comprobaciones.append(_comprobacion(
+        "pm_dualidad",
+        bloque.get("dualidad_matroidal") == dualidad
+        and all(d["todos"] for d in dualidad["dualidad"].values())
+        and sum(len(d["desplazamientos"])
+                for d in dualidad["dualidad"].values()) == 25
+        and dualidad["refutacion"]["coinciden"] is False
+        and dualidad["refutacion"]["desplazamiento"] == 1
+        and dualidad["refutacion"]["testigo_en_dual_alexander"] is False
+        and dualidad["refutacion"]["testigo_en_Ind_M_dual"] is True
+        and len(dualidad["tutte"]) == 6
+        and all(t["dual_invertido"] for t in dualidad["tutte"].values()
+                if "dual_invertido" in t)
+        and dualidad["tutte"]["U_{2,3} + U_{1,3}"]["multiplicativo"]
+        and dualidad["tutte"]["U_{2,3} + U_{2,3}"]["multiplicativo"]))
+
+    rp2 = actual["rp2_no_matroidal"]
+    comprobaciones.append(_comprobacion(
+        "pm_rp2",
+        bloque.get("rp2_no_matroidal") == rp2
+        and rp2["datos"]["vertices"] == 6
+        and rp2["datos"]["aristas"] == 15
+        and rp2["datos"]["triangulos"] == 10
+        and rp2["datos"]["dimension"] == 2
+        and rp2["datos"]["matroidal"] is False
+        and rp2["datos"]["campos"]["Q"]["cohen_macaulay"] is True
+        and rp2["datos"]["campos"]["F_3"]["cohen_macaulay"] is True
+        and rp2["datos"]["campos"]["F_2"]["cohen_macaulay"] is False
+        and rp2["datos"]["campos"]["F_2"]["betti_reducida"]
+        == [0, 0, 1, 1, 0, 0, 0]
+        and rp2["datos"]["campos"]["Q"]["betti_reducida"] == [0] * 7
+        and rp2["clase_caracteristica"] == 1))
+
+    banana = actual["doble_banana"]
+    comprobaciones.append(_comprobacion(
+        "pm_banana",
+        bloque.get("doble_banana") == banana
+        and banana["datos"]["vertices"] == 8
+        and banana["datos"]["aristas"] == 18
+        and banana["datos"]["grados"] == [4, 4, 4, 4, 4, 4, 6, 6]
+        and banana["datos"]["maxwell"] == 18
+        and banana["datos"]["sparsity"] == {
+            "subconjuntos": 255, "exceso_maximo": 0, "fallos": 0,
+            "tight": True}
+        and banana["datos"]["rango_rigidez"] == 17
+        and banana["datos"]["s"] == 1
+        and banana["datos"]["dof"] == 7
+        and banana["datos"]["rango_trivial"] == 6
+        and banana["datos"]["triviales_independientes"] is True
+        and banana["datos"]["flex_en_nucleo"] is True
+        and banana["datos"]["flex_no_nulo"] is True
+        and banana["datos"]["flex_no_trivial"] is True))
+
+    comprobaciones.append(_comprobacion(
+        "pm_leyes",
+        bloque.get("leyes") == actual["leyes"]
+        and set(bloque.get("leyes", {})) == {
+            "H_UNI_138", "H_UNI_139", "H_UNI_140", "H_UNI_141"}
+        and all(ley["se_cumple"] and ley["sin_float"]
+                and ley["sin_rutas_absolutas"]
+                for ley in actual["leyes"].values())))
+    comprobaciones.append(_comprobacion(
+        "pm_limites",
+        bloque.get("limites") == actual["limites"]
+        and actual["limites"] == {
+            "casos_uniformes": 5, "desplazamientos": 25,
+            "casos_tutte": 6, "rp2_vertices": 6, "rp2_aristas": 15,
+            "rp2_triangulos": 10, "banana_vertices": 8,
+            "banana_aristas": 18, "banana_rango": 17, "banana_s": 1,
+            "leyes": 4}))
+    comprobaciones.append(_comprobacion(
+        "pm_todas",
+        actual["todas"] is True and bloque.get("todas") is True))
+    return comprobaciones
+
+
+def _estructura_ri(bloque):
+    """Comprueba ``representacion_icosiana`` (v0.30.0).
+
+    Recalcula desde cero ``H_UNI_142``-``H_UNI_144`` (600-celdas como grafo
+    de Cayley de ``2I``, descomposicion del espacio de autotensiones como
+    modulo de ``2I`` y las 240 raices de ``E8``) y compara el bloque
+    completo con el recibo.
+    """
+    if not isinstance(bloque, dict):
+        return [_comprobacion("ri_presente", False, None)]
+    comprobaciones = [_comprobacion("ri_presente", True)]
+    comprobaciones.append(_comprobacion(
+        "ri_claves",
+        set(bloque) == {"grupo_binario_icosaedrico", "grafo_cayley",
+                        "personajes", "autotensiones", "raices_e8",
+                        "leyes", "todas", "limites"},
+        sorted(bloque)))
+
+    from . import representacion_icosiana as ri
+    from .exacto import a_jsonable
+
+    bloque = a_jsonable(bloque)
+    try:
+        actual = a_jsonable(ri.construir_representacion_icosiana())
+    except (KeyError, TypeError, ValueError, IndexError,
+            ZeroDivisionError, ArithmeticError):
+        actual = None
+    if actual is None:
+        return comprobaciones + [_comprobacion("ri_recomputo", False, None)]
+
+    grupo = actual["grupo_binario_icosaedrico"]
+    comprobaciones.append(_comprobacion(
+        "ri_grupo",
+        bloque.get("grupo_binario_icosaedrico") == grupo
+        and grupo["elementos"] == 120
+        and grupo["cerrado"] is True
+        and grupo["clases"] == [
+            {"orden": o, "parte_real": p, "tamano": t} for o, p, t in (
+                (1, "1", 1),
+                (2, "-1", 1),
+                (3, "-1/2", 20),
+                (4, "0", 30),
+                (5, "-1/4+1/4*r5", 12),
+                (5, "-1/4-1/4*r5", 12),
+                (6, "1/2", 20),
+                (10, "1/4+1/4*r5", 12),
+                (10, "1/4-1/4*r5", 12),
+            )]
+        and grupo["tamanos"] == [1, 1, 20, 30, 12, 12, 20, 12, 12]
+        and grupo["ordenes"] == [1, 2, 3, 4, 5, 5, 6, 10, 10]
+        and grupo["centro"] == 2
+        and grupo["cociente"] == 60
+        and grupo["automorfismo_exterior"] == {
+            "imagenes_sl2_5": 120, "homomorfo": True, "biyectiva": True,
+            "matriz": "diag(1, 2)"}))
+
+
+    grafo = actual["grafo_cayley"]
+    comprobaciones.append(_comprobacion(
+        "ri_grafo",
+        bloque.get("grafo_cayley") == grafo
+        and grafo["generadores"] == 12
+        and grafo["orden_generadores"] == [10]
+        and grafo["cerrado_inversos"] is True
+        and grafo["aristas"] == 720
+        and grafo["grado"] == [12]
+        and grafo["coincide_aristas_distancia"] is True
+        and grafo["producto_arista"] == "1/4+1/4*r5"
+        and grafo["orbitas_aristas"] == 6
+        and grafo["tamanos_orbitas"] == [120] * 6
+        and grafo["estabilizadores_triviales"] is True
+        and grafo["caracter_vertices"] == "chi_reg"
+        and grafo["caracter_aristas"] == "6*chi_reg"))
+
+    personajes = actual["personajes"]
+    comprobaciones.append(_comprobacion(
+        "ri_personajes",
+        bloque.get("personajes") == personajes
+        and personajes["irreps"] == [
+            "1", "2a", "2b", "3a", "3b", "4odd", "4par", "5", "6"]
+        and personajes["orden"] == [
+            "1", "2a", "3a", "4odd", "5", "2b", "3b", "4par", "6"]
+        and personajes["dimensiones"] == {
+            "1": 1, "2a": 2, "2b": 2, "3a": 3, "3b": 3,
+            "4odd": 4, "4par": 4, "5": 5, "6": 6}
+        and sum(d * d for d in personajes["dimensiones"].values()) == 120
+        and personajes["ortogonal"] is True
+        and personajes["completa"] is True
+        and personajes["suma_cuadrados"] == 120
+        and personajes["clases"] == [1, 2, 3, 4, 5, 5, 6, 10, 10]
+        and len(personajes["tabla"]) == 9
+        and all(len(fila) == 9 for fila in personajes["tabla"].values())))
+
+    tensiones = actual["autotensiones"]
+    comprobaciones.append(_comprobacion(
+        "ri_autotensiones",
+        bloque.get("autotensiones") == tensiones
+        and tensiones["multiplicidades"] == {
+            "1": 5, "2a": 6, "3a": 7, "4odd": 8, "5": 10,
+            "2b": 4, "3b": 6, "4par": 8, "6": 12}
+        and tensiones["grado"] == 250
+        and tensiones["norma"] == 534
+        and tensiones["antipoda"] == {
+            "traza": "2", "par": 126, "impar": 124}
+        and tensiones["descomposicion"]
+        == "S = 2*R[2I] + 2*V_2a + 3*1 + V_3a"
+        and all(tensiones["identidades"].values())
+        and tensiones["concordancia_v028"] == {
+            "s_600": 250, "rango_600": 470, "referencia": "H_UNI_136"}))
+
+    raices = actual["raices_e8"]
+    comprobaciones.append(_comprobacion(
+        "ri_raices_e8",
+        bloque.get("raices_e8") == raices
+        and raices["elementos"] == 240
+        and raices["unidades"] == 120
+        and raices["phi_unidades"] == 120
+        and raices["disjuntas"] is True
+        and raices["normas"] == [4]
+        and raices["productos"] == {"-4": 120, "-2": 6720, "0": 15120,
+                                    "2": 6720, "4": 240}
+        and raices["rango"] == 8
+        and raices["rango_mod2"] == 4
+        and raices["indice"] == 16
+        and raices["det_gram"] == 256
+        and raices["det_forma"] == "1"
+        and raices["par"] is True
+        and raices["todos_en_red"] is True
+        and raices["minimales"] == 240
+        and raices["identificacion"] == "E8"))
+
+    for nombre in ("H_UNI_142", "H_UNI_143", "H_UNI_144"):
+        ley = actual["leyes"][nombre]
+        comprobaciones.append(_comprobacion(
+            nombre,
+            bloque.get("leyes", {}).get(nombre) == ley
+            and ley["se_cumple"] is True
+            and ley["sin_float"] is True
+            and ley["sin_rutas_absolutas"] is True))
+    comprobaciones.append(_comprobacion(
+        "ri_limites",
+        bloque.get("limites") == actual["limites"]
+        and actual["limites"] == {
+            "clases": 9, "generadores": 12, "aristas": 720,
+            "orbitas_aristas": 6, "irreps": 9, "dim_autotensiones": 250,
+            "norma_autotensiones": 534, "raices": 240, "rango_e8": 8,
+            "leyes": 3}))
+    comprobaciones.append(_comprobacion(
+        "ri_todas",
+        actual["todas"] is True and bloque.get("todas") is True))
+    return comprobaciones
+
+
 def _estructura_gv(bloque):
     """Comprueba ``gale_veronese`` (v0.26.0).
 
@@ -4027,6 +4426,12 @@ def verificar_estructura(recibo):
         recibo.get("gale_veronese")))
     comprobaciones.extend(_estructura_gac(
         recibo.get("gale_afin_circuitos")))
+    comprobaciones.extend(_estructura_scc(
+        recibo.get("sesenta_celdas_y_cables")))
+    comprobaciones.extend(_estructura_pm(
+        recibo.get("puente_matroidal")))
+    comprobaciones.extend(_estructura_ri(
+        recibo.get("representacion_icosiana")))
 
     return {
         "ok": all(c["se_cumple"] for c in comprobaciones),
@@ -5688,7 +6093,214 @@ def self_test():
               "clique_veinticuatro_celdas": 3, "leyes": 5})
     check("gv_todas", bloque_gv["todas"])
 
-    # --- Indice progresivo (v0.27.0, H_UNI_134) ------------------------
+    # --- 600-celdas, cota universal y cables (v0.28.0) ------------------
+    from . import sesenta_celdas_y_cables as scc
+
+    bloque_scc = scc.construir_sesenta_celdas_y_cables()
+    check("scc_claves",
+          set(bloque_scc) == {"cota_universal", "sesenta_celdas", "cables",
+                              "leyes", "todas", "limites"})
+    cota_scc = bloque_scc["cota_universal"]
+    check("scc_cota_universal",
+          cota_scc["formula"] == "rank R <= d n - C(d+1, 2)"
+          and len(cota_scc["casos"]) == 10
+          and cota_scc["igualdades"] == [
+              "celda24_r4", "k4_r2", "k5_r2", "k6_r3", "octaedro_r3",
+              "ortoplex_r4", "sesenta_celdas"]
+          and cota_scc["degenerados"] == ["colineal_r3", "coplanar_r3"]
+          and cota_scc["contraejemplos"] == []
+          and all(c["se_cumple"] and c["en_nucleo"]
+                  and c["rankR"] <= c["cota"]
+                  and (c["degenerada"] or c["rankR"] <= c["cota_maxwell"])
+                  for c in cota_scc["casos"].values())
+          and cota_scc["casos"]["sesenta_celdas"]["rankR"] == 470
+          and cota_scc["casos"]["sesenta_celdas"]["cota_maxwell"] == 470
+          and cota_scc["casos"]["cubo_r4"]["holgura_maxwell"] == 22
+          and cota_scc["casos"]["coplanar_r3"]["rankR"] == 7
+          and cota_scc["casos"]["colineal_r3"]["rango_movimientos"] == 5
+          and cota_scc["casos"]["colineal_r3"]["transversal"] is False)
+    seis_scc = bloque_scc["sesenta_celdas"]
+    check("scc_sesenta_celdas",
+          seis_scc["vertices"] == 120 and seis_scc["aristas"] == 720
+          and seis_scc["grado"] == [12]
+          and seis_scc["pares_antipodales"] == 60
+          and seis_scc["sin_puntos_fijos"] is True
+          and seis_scc["involucion"] is True
+          and seis_scc["aristas_antipodales"] is True
+          and seis_scc["rango_homogeneo"] == 5
+          and seis_scc["dim_afin"] == 4
+          and seis_scc["dim_W"] == 115
+          and seis_scc["dim_W_antipodal"] == 55
+          and seis_scc["movimientos"] == 10
+          and seis_scc["movimientos_independientes"] == 10
+          and seis_scc["movimientos_en_nucleo"] is True
+          and seis_scc["cota_maxwell"] == 470
+          and seis_scc["rango_modular_maximo"] == 470
+          and seis_scc["rango_exacto"] == 470
+          and seis_scc["s"] == 250
+          and sorted(seis_scc["rangos_modulares"]) == [
+              "11", "19", "29", "31", "41", "59", "61"]
+          and all(r == 470 for r in seis_scc["rangos_modulares"].values()))
+    cables_scc = bloque_scc["cables"]
+    check("scc_cables",
+          cables_scc["cota_simplejo"] == "d + 1"
+          and len(cables_scc["certificados"]) == 11
+          and all(c["se_cumple"] and c["unico_maximo"]
+                  and c["rty_no_negativo"] and c["rty_no_nulo"]
+                  for c in cables_scc["certificados"].values())
+          and cables_scc["certificados"]["sesenta_celdas"]["s"] == 250
+          and len(cables_scc["simplejos"]) == 3
+          and all(c["se_cumple"] and c["gram_negativa"] and c["diagonal"]
+                  and c["suma_nula"] and c["rango"] == c["d"]
+                  and c["n"] == c["d"] + 1
+                  for c in cables_scc["simplejos"].values()))
+    for nombre in ("H_UNI_135", "H_UNI_136", "H_UNI_137"):
+        ley = bloque_scc["leyes"][nombre]
+        check(nombre, ley["se_cumple"] and ley["sin_float"]
+              and ley["sin_rutas_absolutas"])
+    check("scc_limites",
+          bloque_scc["limites"] == {
+              "casos_cota": 10, "igualdades_cota": 7, "degenerados_cota": 2,
+              "contraejemplos_cota": 0, "vertices_600": 120,
+              "aristas_600": 720, "rango_600": 470, "s_600": 250,
+              "dim_W_600": 115, "dim_W_antipodal_600": 55, "primos_600": 7,
+              "casos_cables": 11, "simplejos": 3, "leyes": 3})
+    check("scc_todas", bloque_scc["todas"])
+
+    # --- Puente matroidal y doble banana (v0.29.0) ---------------------
+    from . import puente_matroidal as pm
+
+    bloque_pm = pm.construir_puente_matroidal()
+    check("pm_claves",
+          set(bloque_pm) == {"complejos_canonicos", "dualidad_matroidal",
+                             "rp2_no_matroidal", "doble_banana", "leyes",
+                             "todas", "limites"})
+    can_pm = bloque_pm["complejos_canonicos"]
+    check("pm_canonicos",
+          can_pm["identificacion"] == "Ind(U_{n-1,n}) = d Delta^{n-1}"
+          and all(c["es_esfera"] and c["es_matroid"]
+                  and c["h_vector"] == [1] * (int(n))
+                  and c["dimension"] == int(n) - 2
+                  and all(campos["cohen_macaulay"]
+                          for campos in c["campos"].values())
+                  for n, c in can_pm["casos"].items())
+          and can_pm["corpus"]["ciclo_3_frustrado"][
+              "igual_a_uniforme"] is True
+          and can_pm["corpus"]["hipergrafo_ternario"][
+              "igual_a_uniforme"] is True)
+    dual_pm = bloque_pm["dualidad_matroidal"]
+    check("pm_dualidad",
+          all(d["todos"] for d in dual_pm["dualidad"].values())
+          and dual_pm["refutacion"]["coinciden"] is False
+          and dual_pm["refutacion"]["testigo_en_Ind_M_dual"] is True
+          and all(t["dual_invertido"] for t in dual_pm["tutte"].values()
+                  if "dual_invertido" in t)
+          and dual_pm["tutte"]["U_{2,3} + U_{1,3}"]["multiplicativo"]
+          and dual_pm["tutte"]["U_{2,3} + U_{2,3}"]["multiplicativo"])
+    rp2_pm = bloque_pm["rp2_no_matroidal"]
+    check("pm_rp2",
+          rp2_pm["datos"]["vertices"] == 6
+          and rp2_pm["datos"]["aristas"] == 15
+          and rp2_pm["datos"]["triangulos"] == 10
+          and rp2_pm["datos"]["campos"]["Q"]["cohen_macaulay"] is True
+          and rp2_pm["datos"]["campos"]["F_2"]["cohen_macaulay"] is False
+          and rp2_pm["datos"]["campos"]["F_2"]["betti_reducida"]
+          == [0, 0, 1, 1, 0, 0, 0]
+          and rp2_pm["clase_caracteristica"] == 1)
+    banana_pm = bloque_pm["doble_banana"]
+    check("pm_banana",
+          banana_pm["datos"]["vertices"] == 8
+          and banana_pm["datos"]["aristas"] == 18
+          and banana_pm["datos"]["sparsity"]["tight"] is True
+          and banana_pm["datos"]["sparsity"]["fallos"] == 0
+          and banana_pm["datos"]["rango_rigidez"] == 17
+          and banana_pm["datos"]["s"] == 1
+          and banana_pm["datos"]["dof"] == 7
+          and banana_pm["datos"]["flex_en_nucleo"] is True
+          and banana_pm["datos"]["flex_no_trivial"] is True)
+    for nombre in ("H_UNI_138", "H_UNI_139", "H_UNI_140", "H_UNI_141"):
+        ley = bloque_pm["leyes"][nombre]
+        check(nombre, ley["se_cumple"] and ley["sin_float"]
+              and ley["sin_rutas_absolutas"])
+    check("pm_limites",
+          bloque_pm["limites"] == {
+              "casos_uniformes": 5, "desplazamientos": 25,
+              "casos_tutte": 6, "rp2_vertices": 6, "rp2_aristas": 15,
+              "rp2_triangulos": 10, "banana_vertices": 8,
+              "banana_aristas": 18, "banana_rango": 17, "banana_s": 1,
+              "leyes": 4})
+    check("pm_todas", bloque_pm["todas"])
+
+    # --- Representacion icosiana de las 600-celdas (v0.30.0) -----------
+    from . import representacion_icosiana as ri
+
+    bloque_ri = ri.construir_representacion_icosiana()
+    check("ri_claves",
+          set(bloque_ri) == {"grupo_binario_icosaedrico", "grafo_cayley",
+                             "personajes", "autotensiones", "raices_e8",
+                             "leyes", "todas", "limites"})
+    grupo_ri = bloque_ri["grupo_binario_icosaedrico"]
+    check("ri_grupo",
+          grupo_ri["elementos"] == 120
+          and grupo_ri["cerrado"] is True
+          and grupo_ri["tamanos"] == [1, 1, 20, 30, 12, 12, 20, 12, 12]
+          and grupo_ri["ordenes"] == [1, 2, 3, 4, 5, 5, 6, 10, 10]
+          and grupo_ri["centro"] == 2
+          and grupo_ri["cociente"] == 60
+          and grupo_ri["automorfismo_exterior"]["biyectiva"] is True)
+    grafo_ri = bloque_ri["grafo_cayley"]
+    check("ri_grafo",
+          grafo_ri["generadores"] == 12
+          and grafo_ri["orden_generadores"] == [10]
+          and grafo_ri["cerrado_inversos"] is True
+          and grafo_ri["aristas"] == 720
+          and grafo_ri["grado"] == [12]
+          and grafo_ri["coincide_aristas_distancia"] is True
+          and grafo_ri["orbitas_aristas"] == 6
+          and grafo_ri["tamanos_orbitas"] == [120] * 6
+          and grafo_ri["producto_arista"] == "1/4+1/4*r5")
+    per_ri = bloque_ri["personajes"]
+    check("ri_personajes",
+          per_ri["ortogonal"] is True
+          and per_ri["completa"] is True
+          and per_ri["suma_cuadrados"] == 120
+          and sum(d * d for d in per_ri["dimensiones"].values()) == 120
+          and len(per_ri["tabla"]) == 9)
+    ten_ri = bloque_ri["autotensiones"]
+    check("ri_autotensiones",
+          ten_ri["grado"] == 250
+          and ten_ri["norma"] == 534
+          and ten_ri["multiplicidades"] == {
+              "1": 5, "2a": 6, "3a": 7, "4odd": 8, "5": 10,
+              "2b": 4, "3b": 6, "4par": 8, "6": 12}
+          and ten_ri["antipoda"] == {"traza": "2", "par": 126, "impar": 124}
+          and all(ten_ri["identidades"].values())
+          and ten_ri["concordancia_v028"]["rango_600"] == 470)
+    raiz_ri = bloque_ri["raices_e8"]
+    check("ri_raices_e8",
+          raiz_ri["elementos"] == 240
+          and raiz_ri["disjuntas"] is True
+          and raiz_ri["normas"] == [4]
+          and raiz_ri["productos"] == {"-4": 120, "-2": 6720, "0": 15120,
+                                       "2": 6720, "4": 240}
+          and raiz_ri["rango"] == 8
+          and raiz_ri["indice"] == 16
+          and raiz_ri["det_gram"] == 256
+          and raiz_ri["par"] is True
+          and raiz_ri["todos_en_red"] is True)
+    for nombre in ("H_UNI_142", "H_UNI_143", "H_UNI_144"):
+        ley = bloque_ri["leyes"][nombre]
+        check(nombre, ley["se_cumple"] and ley["sin_float"]
+              and ley["sin_rutas_absolutas"])
+    check("ri_limites",
+          bloque_ri["limites"] == {
+              "clases": 9, "generadores": 12, "aristas": 720,
+              "orbitas_aristas": 6, "irreps": 9, "dim_autotensiones": 250,
+              "norma_autotensiones": 534, "raices": 240, "rango_e8": 8,
+              "leyes": 3})
+    check("ri_todas", bloque_ri["todas"])
+
+    # --- Indice progresivo (v0.30.0, H_UNI_144) ------------------------
     import json
     import os
 
@@ -5696,12 +6308,12 @@ def self_test():
 
     base = epg.estructura()
     check("indice_estructura",
-          base["versiones"] == ["v0.%d.0" % i for i in range(1, 28)]
-          and base["leyes"] == ["H_UNI_%d" % i for i in range(1, 135)]
-          and base["conteos"]["versiones"] == 27
-          and base["conteos"]["leyes"] == 134
+          base["versiones"] == ["v0.%d.0" % i for i in range(1, 31)]
+          and base["leyes"] == ["H_UNI_%d" % i for i in range(1, 145)]
+          and base["conteos"]["versiones"] == 30
+          and base["conteos"]["leyes"] == 144
           and base["conteos"]["fundacionales"] == 4
-          and base["conteos"]["teoremas"] == 130)
+          and base["conteos"]["teoremas"] == 140)
     raiz = os.path.dirname(os.path.dirname(os.path.dirname(
         os.path.abspath(__file__))))
     ruta_indice = os.path.join(raiz, "ESTADO_PROGRESIVO_PUENTE.json")
@@ -5728,7 +6340,7 @@ def self_test():
                             "fundacionales"))
           and all(conteos_disco.get(clave) == valor
                   for clave, valor in base["conteos"].items())
-          and conteos_disco.get("leyes_verificadas") == 134
+          and conteos_disco.get("leyes_verificadas") == 144
           and disco.get("conteos", {}).get("sin_duplicados") is True
           and disco.get("conteos", {}).get("sin_huecos") is True)
     check("indice_sin_float", not contiene_float(disco))

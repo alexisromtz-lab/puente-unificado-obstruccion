@@ -357,7 +357,7 @@ class PruebasRecibo(Base):
         self.assertIn(CLAVE, self.recibo)
         self.assertEqual(json_canonico(self.recibo[CLAVE]),
                          json_canonico(self.bloque))
-        self.assertEqual(self.recibo["version"], "0.27.0")
+        self.assertEqual(self.recibo["version"], "0.30.0")
 
     def test_sello(self):
         self.assertTrue(verificar_sello(self.recibo))
@@ -480,7 +480,7 @@ class PruebasMutacion(Base):
             self.assertIn("r4d_", proceso.stdout)
 
     def test_version(self):
-        self.assertEqual(__version__, "0.27.0")
+        self.assertEqual(__version__, "0.30.0")
 
 
 class PruebasCompatibilidad(unittest.TestCase):
