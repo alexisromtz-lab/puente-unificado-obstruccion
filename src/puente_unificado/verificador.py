@@ -4343,6 +4343,107 @@ def _estructura_gi(bloque):
     return comprobaciones
 
 
+def _estructura_pg(bloque):
+    """Comprueba ``polarizacion_galois`` (v0.34.0).
+
+    Recalcula desde cero ``H_UNI_152``-``H_UNI_154`` -- autoespacios de
+    ``sigma``, reparto de las ``48`` raices minimas de ``L ^ sigma(L)``, la
+    forma hiperbolica sobre el pegamento ``F_2^4`` y la simetria ``2T`` --
+    y compara el bloque completo con el recibo.
+    """
+    if not isinstance(bloque, dict):
+        return [_comprobacion("pg_presente", False, None)]
+    comprobaciones = [_comprobacion("pg_presente", True)]
+    comprobaciones.append(_comprobacion(
+        "pg_claves",
+        set(bloque) == {"autoespacios", "polarizacion", "simetria", "leyes",
+                        "todas", "limites"},
+        sorted(bloque)))
+
+    from . import polarizacion_galois as pg
+    from .exacto import a_jsonable
+
+    bloque = a_jsonable(bloque)
+    try:
+        actual = a_jsonable(pg.construir_polarizacion_galois())
+    except (KeyError, TypeError, ValueError, IndexError,
+            ZeroDivisionError, ArithmeticError):
+        actual = None
+    if actual is None:
+        return comprobaciones + [_comprobacion("pg_recomputo", False, None)]
+
+    auto = actual["autoespacios"]
+    comprobaciones.append(_comprobacion(
+        "pg_autoespacios",
+        bloque.get("autoespacios") == auto
+        and auto["dim_plus"] == 4
+        and auto["dim_minus"] == 4
+        and auto["l_plus_rango"] == 4
+        and auto["l_plus_norma4"] == 24
+        and auto["l_plus_det_gram"] == 64
+        and auto["l_minus_rango"] == 4
+        and auto["l_minus_norma4"] == 0
+        and auto["l_minus_norma_minima"] == 20
+        and auto["ortogonales"] is False
+        and auto["indice_lint_plus_minus"] == 16
+        and auto["minimos_interseccion"] == 48
+        and auto["minimos_fijos"] == 24
+        and auto["minimos_mixtos"] == 24
+        and auto["minimos_anti"] == 0
+        and auto["mixtas_192"] == 192
+        and [f["tamano"] for f in auto["cosets"]] == [48, 64, 64, 64]
+        and auto["cada_coset_balanceado"] is True))
+
+    pol = actual["polarizacion"]
+    comprobaciones.append(_comprobacion(
+        "pg_polarizacion",
+        bloque.get("polarizacion") == pol
+        and pol["w_orden"] == 16
+        and pol["q_ceros"] == 10
+        and pol["q_unos"] == 6
+        and pol["arf"] == 0
+        and pol["bien_definida"] is True
+        and pol["lbar_isotropo"] is True
+        and pol["sigmalbar_isotropo"] is True
+        and pol["complementarios"] is True))
+
+    sim = actual["simetria"]
+    comprobaciones.append(_comprobacion(
+        "pg_simetria",
+        bloque.get("simetria") == sim
+        and sim["orden_2t"] == 24
+        and sim["cerrado"] is True
+        and sim["perfil_ordenes"] == {"1": 1, "2": 1, "3": 8, "4": 6,
+                                      "6": 8}
+        and sim["sigma_preserva_2i"] is False
+        and sim["interseccion_2i_sigma"] == 24
+        and sim["orbitas_240"] == 10
+        and sim["orbitas_48"] == 2
+        and sim["orbitas_192"] == 8
+        and sim["tamano_orbita"] == 24
+        and sim["preserva_l"] is True
+        and sim["preserva_sigma_l"] is True))
+
+    for nombre in ("H_UNI_152", "H_UNI_153", "H_UNI_154"):
+        ley = actual["leyes"][nombre]
+        comprobaciones.append(_comprobacion(
+            nombre,
+            bloque.get("leyes", {}).get(nombre) == ley
+            and ley["se_cumple"] is True
+            and ley["sin_float"] is True
+            and ley["sin_rutas_absolutas"] is True))
+    comprobaciones.append(_comprobacion(
+        "pg_limites",
+        bloque.get("limites") == actual["limites"]
+        and actual["limites"] == {
+            "dimension": 8, "cota": 20, "indice_lint": 64,
+            "orden_2t": 24, "orbitas_240": 10, "leyes": 3}))
+    comprobaciones.append(_comprobacion(
+        "pg_todas",
+        actual["todas"] is True and bloque.get("todas") is True))
+    return comprobaciones
+
+
 def _estructura_gv(bloque):
     """Comprueba ``gale_veronese`` (v0.26.0).
 
@@ -4723,6 +4824,8 @@ def verificar_estructura(recibo):
         recibo.get("clases_por_norma")))
     comprobaciones.extend(_estructura_gi(
         recibo.get("galois_icosiano")))
+    comprobaciones.extend(_estructura_pg(
+        recibo.get("polarizacion_galois")))
 
     return {
         "ok": all(c["se_cumple"] for c in comprobaciones),
@@ -6759,7 +6862,64 @@ def self_test():
               "orden_pegado": 16, "raices_sigma_l": 240, "leyes": 3})
     check("gi_todas", bloque_gi["todas"])
 
-    # --- Indice progresivo (v0.33.0, H_UNI_149-151) --------------------
+    # --- Polarizacion de Galois (v0.34.0) ------------------------------
+    from . import polarizacion_galois as pg
+
+    bloque_pg = pg.construir_polarizacion_galois()
+    check("pg_claves",
+          set(bloque_pg) == {"autoespacios", "polarizacion", "simetria",
+                             "leyes", "todas", "limites"})
+    aut_pg = bloque_pg["autoespacios"]
+    check("pg_autoespacios",
+          aut_pg["dim_plus"] == 4
+          and aut_pg["dim_minus"] == 4
+          and aut_pg["l_plus_rango"] == 4
+          and aut_pg["l_plus_norma4"] == 24
+          and aut_pg["l_plus_det_gram"] == 64
+          and aut_pg["l_minus_rango"] == 4
+          and aut_pg["l_minus_norma4"] == 0
+          and aut_pg["l_minus_norma_minima"] == 20
+          and aut_pg["ortogonales"] is False
+          and aut_pg["indice_lint_plus_minus"] == 16
+          and aut_pg["minimos_interseccion"] == 48
+          and aut_pg["minimos_fijos"] == 24
+          and aut_pg["minimos_mixtos"] == 24
+          and aut_pg["mixtas_192"] == 192
+          and [f["tamano"] for f in aut_pg["cosets"]] == [48, 64, 64, 64]
+          and aut_pg["cada_coset_balanceado"] is True)
+    pol_pg = bloque_pg["polarizacion"]
+    check("pg_polarizacion",
+          pol_pg["w_orden"] == 16
+          and pol_pg["q_ceros"] == 10
+          and pol_pg["q_unos"] == 6
+          and pol_pg["arf"] == 0
+          and pol_pg["bien_definida"] is True
+          and pol_pg["lbar_isotropo"] is True
+          and pol_pg["sigmalbar_isotropo"] is True
+          and pol_pg["complementarios"] is True)
+    sim_pg = bloque_pg["simetria"]
+    check("pg_simetria",
+          sim_pg["orden_2t"] == 24
+          and sim_pg["cerrado"] is True
+          and sim_pg["perfil_ordenes"] == {"1": 1, "2": 1, "3": 8, "4": 6,
+                                           "6": 8}
+          and sim_pg["sigma_preserva_2i"] is False
+          and sim_pg["interseccion_2i_sigma"] == 24
+          and sim_pg["orbitas_240"] == 10
+          and sim_pg["orbitas_48"] == 2
+          and sim_pg["orbitas_192"] == 8
+          and sim_pg["tamano_orbita"] == 24)
+    for nombre in ("H_UNI_152", "H_UNI_153", "H_UNI_154"):
+        ley = bloque_pg["leyes"][nombre]
+        check(nombre, ley["se_cumple"] and ley["sin_float"]
+              and ley["sin_rutas_absolutas"])
+    check("pg_limites",
+          bloque_pg["limites"] == {
+              "dimension": 8, "cota": 20, "indice_lint": 64,
+              "orden_2t": 24, "orbitas_240": 10, "leyes": 3})
+    check("pg_todas", bloque_pg["todas"])
+
+    # --- Indice progresivo (v0.34.0, H_UNI_152-154) --------------------
     import json
     import os
 
@@ -6767,12 +6927,12 @@ def self_test():
 
     base = epg.estructura()
     check("indice_estructura",
-          base["versiones"] == ["v0.%d.0" % i for i in range(1, 34)]
-          and base["leyes"] == ["H_UNI_%d" % i for i in range(1, 152)]
-          and base["conteos"]["versiones"] == 33
-          and base["conteos"]["leyes"] == 151
+          base["versiones"] == ["v0.%d.0" % i for i in range(1, 35)]
+          and base["leyes"] == ["H_UNI_%d" % i for i in range(1, 155)]
+          and base["conteos"]["versiones"] == 34
+          and base["conteos"]["leyes"] == 154
           and base["conteos"]["fundacionales"] == 4
-          and base["conteos"]["teoremas"] == 147)
+          and base["conteos"]["teoremas"] == 150)
     raiz = os.path.dirname(os.path.dirname(os.path.dirname(
         os.path.abspath(__file__))))
     ruta_indice = os.path.join(raiz, "ESTADO_PROGRESIVO_PUENTE.json")
@@ -6799,7 +6959,7 @@ def self_test():
                             "fundacionales"))
           and all(conteos_disco.get(clave) == valor
                   for clave, valor in base["conteos"].items())
-          and conteos_disco.get("leyes_verificadas") == 151
+          and conteos_disco.get("leyes_verificadas") == 154
           and disco.get("conteos", {}).get("sin_duplicados") is True
           and disco.get("conteos", {}).get("sin_huecos") is True)
     check("indice_sin_float", not contiene_float(disco))

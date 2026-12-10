@@ -423,7 +423,7 @@ def _mutar(recibo):
 def main(argv=None):
     parser = argparse.ArgumentParser(
         prog="puente.py",
-        description="Puente unificado de obstrucciones de frontera (v0.33.0).",
+        description="Puente unificado de obstrucciones de frontera (v0.34.0).",
     )
     parser.add_argument("--self-test", action="store_true",
                         help="prueba las seis lentes, la torre, la persistencia, la dualidad, los joins, la homologia entera, Stanley-Reisner/Morse, Hochster/Morse/copa, Auslander-Terai/colapso/UCT, BEH/Gorenstein/Hodge, Kirchhoff/Froberg/Macaulay, Hodge/Forman/Reisner, Betti/calor/Ollivier/rigidez, el nucleo fraccionario, independencia/nervio/evasividad, ortogonal/dual/curvatura Moore-Penrose/polinomio-K/Morse-Betti/Dehn-Sommerville, rigidez/Laman/geometria platonica y Laplaciano de rigidez/Cauchy-Dehn/dualidad polar y Maxwell-Calladine/autotensiones/prestress, rigidez 4D/simetria/no-PSD atlas estructural del prestress, estratos afin/escalar/gauge, dualidad de Gale-Veronese, capa afin/Gale/circuitos cierre de las 600-celdas, cota universal y cables, puente matroidal/doble banana, representacion icosiana/raices de E8, serie theta icosiana/W(H4) y clases por norma/acoplamiento con la paridad")

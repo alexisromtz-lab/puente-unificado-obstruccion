@@ -238,6 +238,14 @@ par unimodular y ``240`` minimos de norma ``4``).  Leida en ``F_2^8``, la torre
 pegado ``(Z/2)^4`` de orden ``16`` con forma bilineal no degenerada; los ``4``
 cosets caen en el subgrupo par y la dinamica de ``v0.32.0`` da las series de
 ``L ^ sigma(L)`` y ``L + sigma(L)`` hasta nivel ``20`` ``H_UNI_149``-``H_UNI_151``.
+El bloque ``polarizacion_galois`` (v0.34.0) lee los autoespacios de ``sigma``:
+``L_+`` aporta ``24`` raices de norma ``4`` (``sqrt 2 * D4``) y ``L_-``
+ninguna (norma minima ``20``); las ``48`` minimas de ``L ^ sigma(L)`` son
+``24`` fijas y ``24`` mixtas, el cociente ``L + sigma(L)`` es hiperbolico con
+Arf ``0`` (``10`` isotropos y ``6`` anisotropos en ``F_2^4``), y la simetria
+comun ``2I ^ sigma(2I)`` es ``2T`` de orden ``24``, que parte las ``240``
+raices en ``10`` orbitas (``2`` sobre las ``48`` y ``8`` sobre las ``192``)
+``H_UNI_152``-``H_UNI_154``.
 """
 
 from . import __version__
@@ -270,6 +278,7 @@ from . import (
     orden_superior,
     ortogonal_dual_curvatura,
     persistencia,
+    polarizacion_galois,
     laplaciano_rigidez_cauchy_dualidad,
     maxwell_calladine_prestress,
     rigidez_4d_simetria_no_psd,
@@ -618,6 +627,8 @@ def _cuerpo_recibo():
             clases_por_norma.construir_clases_por_norma(),
         "galois_icosiano":
             galois_icosiano.construir_galois_icosiano(),
+        "polarizacion_galois":
+            polarizacion_galois.construir_polarizacion_galois(),
     }
     cuerpo["consistencia"] = _consistencia(instancias)
     return sellar(cuerpo)

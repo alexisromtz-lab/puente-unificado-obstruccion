@@ -180,7 +180,7 @@ import sys
 from fractions import Fraction
 
 ESQUEMA = "RECIBO_UNIFICADO_CORPUS"
-VERSION = "0.33.0"
+VERSION = "0.34.0"
 INSTANCIAS = ["arbol_abierto", "ciclo_3_frustrado", "ciclo_4_consistente"]
 LENTES = [
     "algebra_fp",
@@ -10805,6 +10805,368 @@ def _gi_datos():
     return bloque
 
 
+# ---------------------------------------------------------------------------
+# Polarizacion de Galois (v0.34.0): recomputo autonomo de H_UNI_152-154
+# ---------------------------------------------------------------------------
+
+import itertools as _PG_IT
+
+_PG_MEMO = {}
+_PG_DIM = 8
+_PG_COTA = 20
+
+
+def _pg_embed_plus(a):
+    return (a[0], 0, a[1], 0, a[2], 0, a[3], 0)
+
+
+def _pg_embed_minus(a):
+    salida = []
+    for x in a:
+        salida.extend((x, -2 * x))
+    return tuple(salida)
+
+
+def _pg_mascara(u):
+    return sum((u[k] & 1) << k for k in range(_PG_DIM))
+
+
+def _pg_s():
+    if "s" in _PG_MEMO:
+        return _PG_MEMO["s"]
+    red = _gi_red()
+    clase = red["clasificador"]["clase"]
+    cero = red["clasificador"]["cero"]
+    s = frozenset(a for a in range(16)
+                  if clase(_pg_embed_plus(((a & 1), (a >> 1) & 1,
+                                           (a >> 2) & 1, (a >> 3) & 1)))
+                  == cero)
+    _PG_MEMO["s"] = s
+    return s
+
+
+def _pg_gens_4d():
+    generadores = []
+    for i in range(4):
+        a = [0, 0, 0, 0]
+        a[i] = 2
+        generadores.append(a)
+    for s0 in sorted(_pg_s()):
+        if s0:
+            generadores.append([(s0 >> j) & 1 for j in range(4)])
+    return generadores
+
+
+def _pg_gram(embed, es_menos):
+    red = _gi_red()
+    clase = red["clasificador"]["clase"]
+    cero = red["clasificador"]["cero"]
+    generadores = _pg_gens_4d()
+    base = None
+    for combo in _PG_IT.combinations(generadores, 4):
+        if abs(_gi_det([list(x) for x in combo])) == 8:
+            base = combo
+            break
+    gram = [[sum(a * b for a, b in zip(embed(x), embed(y)))
+             for y in base] for x in base]
+    norma4 = 0
+    minima = None
+    for a in _PG_IT.product(range(-4, 5), repeat=4):
+        suma = sum(x * x for x in a)
+        if suma == 0:
+            continue
+        norma = 5 * suma if es_menos else suma
+        if clase(embed(a)) != cero:
+            continue
+        if minima is None or norma < minima:
+            minima = norma
+        if norma == 4:
+            norma4 += 1
+    return {"rango": 4, "det_gram": _gi_det(gram), "norma4": norma4,
+            "norma_minima": minima}
+
+
+def _pg_clases_cociente(V, I):
+    salida = []
+    vistos = set()
+    for m in sorted(V):
+        clave = frozenset(m ^ i for i in I)
+        if clave not in vistos:
+            vistos.add(clave)
+            salida.append(m)
+    return salida
+
+
+def _pg_datos():
+    """Recomputa ``H_UNI_152``-``H_UNI_154`` sin importar el paquete."""
+    if "datos" in _PG_MEMO:
+        return _PG_MEMO["datos"]
+    red = _gi_red()
+    raices = red["raices"]
+    clase = red["clasificador"]["clase"]
+    cero = red["clasificador"]["cero"]
+    sub = _gi_subespacios()
+    l = sub["l"]
+    sigma_l = sub["sigma_l"]
+    interseccion = sub["interseccion"]
+    suma = sub["suma"]
+    s = _pg_s()
+
+    plus = _pg_gram(_pg_embed_plus, False)
+    minus = _pg_gram(_pg_embed_minus, True)
+    gens_plus = [_pg_embed_plus(a) for a in _pg_gens_4d()]
+    gens_minus = [_pg_embed_minus(a) for a in _pg_gens_4d()]
+    ortogonales = all(
+        sum(x * y for x, y in zip(a, b)) == 0
+        for a in gens_plus for b in gens_minus)
+    combinados = gens_plus + gens_minus
+    matriz = [[combinados[j][i] for j in range(len(combinados))]
+              for i in range(_PG_DIM)]
+    diagonal, _ = _ie_smith(matriz)
+    indice_z8 = 1
+    for i in range(_PG_DIM):
+        indice_z8 *= abs(diagonal[i][i])
+    indice_lint = indice_z8 // 64
+
+    def es_fija(u):
+        return _gi_sigma(u) == u
+
+    def es_anti(u):
+        return _gi_sigma(u) == tuple(-x for x in u)
+
+    minimos = [u for u in raices if clase(_gi_sigma(u)) == cero]
+    fijas = [u for u in minimos if es_fija(u)]
+    anti = [u for u in minimos if es_anti(u)]
+    mixtas = [u for u in minimos if not es_fija(u) and not es_anti(u)]
+    restantes = [u for u in raices if u not in set(minimos)]
+
+    def clave_coset(u):
+        return min(frozenset(_pg_mascara(u) ^ i for i in interseccion))
+
+    cosets = {}
+    for u in raices:
+        clave = clave_coset(u)
+        fila = cosets.setdefault(clave, {
+            "rep": list(_gi_vector(clave)), "tamano": 0,
+            "sigma_norma4": 0, "sigma_norma8": 0})
+        fila["tamano"] += 1
+        n = sum(x * x for x in _gi_sigma(u))
+        if n == 4:
+            fila["sigma_norma4"] += 1
+        elif n == 8:
+            fila["sigma_norma8"] += 1
+    cosets_lista = [cosets[c] for c in sorted(cosets)]
+
+    reps_w = _pg_clases_cociente(suma, interseccion)
+
+    def q(m):
+        return (sum(x * x for x in _gi_vector(m)) // 2) % 2
+
+    qv = [q(m) for m in reps_w]
+    ceros = sum(1 for v in qv if v == 0)
+    unos = sum(1 for v in qv if v == 1)
+    bien_definida = all(q(m ^ i) == q(m) for m in suma for i in interseccion)
+    lbar = _pg_clases_cociente(l, interseccion)
+    siglbar = _pg_clases_cociente(sigma_l, interseccion)
+    lbar_iso = all(q(m) == 0 for m in lbar)
+    sig_iso = all(q(m) == 0 for m in siglbar)
+    int_clases = (set(frozenset(m ^ i for i in interseccion) for m in l)
+                  & set(frozenset(m ^ i for i in interseccion)
+                        for m in sigma_l))
+    complementarios = bool(len(int_clases) == 1
+                           and _gi_span(sorted(l) + sorted(sigma_l))
+                           == set(suma))
+
+    grupo = _ri_grupo()
+    vertices = grupo["vertices"]
+    tabla = grupo["tabla"]
+    ordenes = grupo["ordenes"]
+    vcoord = [_ie_dobles(v) for v in vertices]
+    phicoord = [_ie_dobles(tuple(valor * _RI_PHI for valor in v))
+                for v in vertices]
+    unit_set = set(vcoord)
+    phi_set = set(phicoord)
+    vindex = {c: i for i, c in enumerate(vcoord)}
+    pindex = {c: i for i, c in enumerate(phicoord)}
+    h = [i for i in range(120) if _gi_sigma(vcoord[i]) in unit_set]
+    hset = set(h)
+    cerrado = all(tabla[a][b] in hset for a in h for b in h)
+    perfil = {}
+    for i in h:
+        clave = str(ordenes[i])
+        perfil[clave] = perfil.get(clave, 0) + 1
+    perfil = {k: perfil[k] for k in sorted(perfil)}
+
+    def clave_orbita(u):
+        if u in vindex:
+            tipo, indice = "u", vindex[u]
+        else:
+            tipo, indice = "p", pindex[u]
+        return (tipo, frozenset(tabla[x][indice] for x in h))
+
+    orb240 = len({clave_orbita(u) for u in raices})
+    orb48 = len({clave_orbita(u) for u in minimos})
+    orb192 = len({clave_orbita(u) for u in restantes})
+
+    def preserva(u):
+        if u in vindex:
+            indice = vindex[u]
+            imagenes = [vcoord[tabla[x][indice]] for x in h]
+        else:
+            indice = pindex[u]
+            imagenes = [phicoord[tabla[x][indice]] for x in h]
+        return all(imagen in unit_set or imagen in phi_set
+                   for imagen in imagenes)
+
+    preserva_l = all(preserva(u) for u in raices)
+    preserva_sig = (all(_gi_sigma(vcoord[i]) == vcoord[i] for i in h)
+                    and preserva_l)
+
+    ok152 = bool(
+        4 == 4 and plus["rango"] == 4 and plus["norma4"] == 24
+        and abs(plus["det_gram"]) == 64 and minus["rango"] == 4
+        and minus["norma4"] == 0 and minus["norma_minima"] == 20
+        and ortogonales is False and indice_lint == 16
+        and len(minimos) == 48 and len(fijas) == 24 and len(mixtas) == 24
+        and len(anti) == 0 and len(restantes) == 192
+        and [f["tamano"] for f in cosets_lista] == [48, 64, 64, 64]
+        and all(f["sigma_norma4"] == f["sigma_norma8"]
+                for f in cosets_lista))
+    arf = 0 if ceros == 10 else (1 if ceros == 6 else -1)
+    ok153 = bool(len(reps_w) == 16 and bien_definida and ceros == 10
+                 and unos == 6 and arf == 0 and lbar_iso and sig_iso
+                 and complementarios)
+    ok154 = bool(set(_gi_sigma(c) for c in vcoord) != unit_set
+                 and len(set(_gi_sigma(c) for c in vcoord) & unit_set) == 24
+                 and len(h) == 24 and cerrado
+                 and perfil == {"1": 1, "2": 1, "3": 8, "4": 6, "6": 8}
+                 and len(h) == 24 and orb240 == 10 and orb48 == 2
+                 and orb192 == 8 and preserva_l and preserva_sig)
+
+    bloque = {
+        "autoespacios": {
+            "dim_plus": 4,
+            "dim_minus": 4,
+            "dim_directa": True,
+            "l_plus_rango": plus["rango"],
+            "l_plus_norma4": plus["norma4"],
+            "l_plus_det_gram": abs(plus["det_gram"]),
+            "l_minus_rango": minus["rango"],
+            "l_minus_norma_minima": minus["norma_minima"],
+            "l_minus_norma4": minus["norma4"],
+            "ortogonales": bool(ortogonales),
+            "indice_lint_plus_minus": indice_lint,
+            "minimos_interseccion": len(minimos),
+            "minimos_fijos": len(fijas),
+            "minimos_mixtos": len(mixtas),
+            "minimos_anti": len(anti),
+            "raices_l": len(raices),
+            "mixtas_192": len(restantes),
+            "cosets": [dict(fila) for fila in cosets_lista],
+            "cada_coset_balanceado": all(
+                f["sigma_norma4"] == f["sigma_norma8"]
+                for f in cosets_lista),
+        },
+        "polarizacion": {
+            "w_orden": len(reps_w),
+            "q_ceros": ceros,
+            "q_unos": unos,
+            "arf": arf,
+            "bien_definida": bool(bien_definida),
+            "lbar_isotropo": bool(lbar_iso),
+            "sigmalbar_isotropo": bool(sig_iso),
+            "complementarios": complementarios,
+        },
+        "simetria": {
+            "orden_2t": len(h),
+            "cerrado": bool(cerrado),
+            "perfil_ordenes": dict(perfil),
+            "sigma_preserva_2i": bool(
+                set(_gi_sigma(c) for c in vcoord) == unit_set),
+            "interseccion_2i_sigma": len(
+                set(_gi_sigma(c) for c in vcoord) & unit_set),
+            "orbitas_240": orb240,
+            "orbitas_48": orb48,
+            "orbitas_192": orb192,
+            "tamano_orbita": len(h),
+            "preserva_l": bool(preserva_l),
+            "preserva_sigma_l": bool(preserva_sig),
+        },
+        "leyes": {
+            "H_UNI_152": {
+                "nombre": "H_UNI_152",
+                "identificacion": "L^+ = sqrt(2)*D4 y reparto 48 + 192",
+                "detalle": {
+                    "dim_plus": 4,
+                    "dim_minus": 4,
+                    "l_plus_rango": plus["rango"],
+                    "l_plus_norma4": plus["norma4"],
+                    "l_plus_det_gram": abs(plus["det_gram"]),
+                    "l_minus_rango": minus["rango"],
+                    "l_minus_norma_minima": minus["norma_minima"],
+                    "l_minus_norma4": minus["norma4"],
+                    "ortogonales": bool(ortogonales),
+                    "indice_lint_plus_minus": indice_lint,
+                    "minimos_interseccion": len(minimos),
+                    "minimos_fijos": len(fijas),
+                    "minimos_mixtos": len(mixtas),
+                    "minimos_anti": len(anti),
+                    "mixtas_192": len(restantes),
+                    "cosets": [dict(fila) for fila in cosets_lista],
+                },
+                "se_cumple": ok152,
+            },
+            "H_UNI_153": {
+                "nombre": "H_UNI_153",
+                "identificacion":
+                    "W = (L + sigma(L))/(L ^ sigma(L)) = F_2^4 hiperbolico",
+                "detalle": {
+                    "w_orden": len(reps_w),
+                    "q_ceros": ceros,
+                    "q_unos": unos,
+                    "arf": arf,
+                    "bien_definida": bool(bien_definida),
+                    "lbar_isotropo": bool(lbar_iso),
+                    "sigmalbar_isotropo": bool(sig_iso),
+                    "complementarios": complementarios,
+                },
+                "se_cumple": ok153,
+            },
+            "H_UNI_154": {
+                "nombre": "H_UNI_154",
+                "identificacion": "2I ^ sigma(2I) = 2T (orden 24)",
+                "detalle": {
+                    "orden_2t": len(h),
+                    "cerrado": bool(cerrado),
+                    "perfil_ordenes": dict(perfil),
+                    "sigma_preserva_2i": bool(
+                        set(_gi_sigma(c) for c in vcoord) == unit_set),
+                    "interseccion_2i_sigma": len(
+                        set(_gi_sigma(c) for c in vcoord) & unit_set),
+                    "orbitas_240": orb240,
+                    "orbitas_48": orb48,
+                    "orbitas_192": orb192,
+                    "tamano_orbita": len(h),
+                    "preserva_l": bool(preserva_l),
+                    "preserva_sigma_l": bool(preserva_sig),
+                },
+                "se_cumple": ok154,
+            },
+        },
+        "limites": {
+            "dimension": _PG_DIM,
+            "cota": _PG_COTA,
+            "indice_lint": 64,
+            "orden_2t": len(h),
+            "orbitas_240": orb240,
+            "leyes": 3,
+        },
+        "todas": bool(ok152 and ok153 and ok154),
+    }
+    _PG_MEMO["datos"] = bloque
+    return bloque
+
+
 def _indice_comprobaciones(recibo, indice):
     """Comprueba el indice progresivo ``ESTADO_PROGRESIVO_PUENTE.json``."""
     comprobaciones = []
@@ -10812,8 +11174,8 @@ def _indice_comprobaciones(recibo, indice):
     def check(nombre, ok, detalle=None):
         comprobaciones.append((nombre, bool(ok), detalle))
 
-    versiones = ["v0.%d.0" % i for i in range(1, 34)]
-    leyes = ["H_UNI_%d" % i for i in range(1, 152)]
+    versiones = ["v0.%d.0" % i for i in range(1, 35)]
+    leyes = ["H_UNI_%d" % i for i in range(1, 155)]
     check("indice_esquema",
           indice.get("esquema") == "ESTADO_PROGRESIVO_PUENTE")
     check("indice_version", indice.get("version") == VERSION)
@@ -10821,11 +11183,11 @@ def _indice_comprobaciones(recibo, indice):
     check("indice_leyes", indice.get("leyes") == leyes)
     conteos = indice.get("conteos", {})
     check("indice_conteos",
-          conteos.get("versiones") == 33
-          and conteos.get("leyes") == 151
+          conteos.get("versiones") == 34
+          and conteos.get("leyes") == 154
           and conteos.get("fundacionales") == 4
-          and conteos.get("teoremas") == 147
-          and conteos.get("leyes_verificadas") == 151
+          and conteos.get("teoremas") == 150
+          and conteos.get("leyes_verificadas") == 154
           and conteos.get("sin_duplicados") is True
           and conteos.get("sin_huecos") is True)
     bloques = indice.get("bloques", {})
@@ -10835,7 +11197,7 @@ def _indice_comprobaciones(recibo, indice):
     planas = [ley for version in versiones
               for ley in por_version.get(version, [])]
     check("indice_reparto_completo",
-          len(planas) == 151 and len(set(planas)) == 151
+          len(planas) == 154 and len(set(planas)) == 154
           and set(planas) == set(leyes))
     coincide = True
     for version, claves in bloques.items():
@@ -10948,7 +11310,18 @@ def _indice_comprobaciones(recibo, indice):
         "galois_orden_pegado": 16,
         "galois_cota": 20,
         "galois_theta_interseccion_nivel_4": 48,
-        "bloque_ultimo": "galois_icosiano"})
+        "pg_l_plus_norma4": 24,
+        "pg_l_minus_norma_minima": 20,
+        "pg_indice_lint_plus_minus": 16,
+        "pg_minimos_interseccion": 48,
+        "pg_minimos_fijos": 24,
+        "pg_minimos_mixtos": 24,
+        "pg_q_ceros": 10,
+        "pg_q_unos": 6,
+        "pg_arf": 0,
+        "pg_orden_2t": 24,
+        "pg_orbitas_240": 10,
+        "bloque_ultimo": "polarizacion_galois"})
     check("indice_sin_float", not _tiene_float(indice))
     check("indice_sin_rutas", not _tiene_ruta(indice))
     return comprobaciones
@@ -14086,6 +14459,46 @@ def verificar(recibo, indice=None):
         "indice_interseccion": 64, "indice_suma": 4,
         "orden_pegado": 16, "raices_sigma_l": 240, "leyes": 3})
     check("gi_todas", gi.get("todas") is True)
+
+    pg = recibo.get("polarizacion_galois", {})
+    check("pg_presente", isinstance(pg, dict) and bool(pg))
+    check("pg_claves",
+          set(pg) == {"autoespacios", "polarizacion", "simetria", "leyes",
+                      "todas", "limites"},
+          sorted(pg))
+    pg_auto = _gac_jsonable(_pg_datos())
+    for clave in ("autoespacios", "polarizacion", "simetria", "limites"):
+        check("pg_%s" % clave,
+              _gac_jsonable(_datos_ley(pg.get(clave, {})))
+              == pg_auto[clave])
+    pg_leyes = pg.get("leyes", {})
+    pg_nombres = ("H_UNI_152", "H_UNI_153", "H_UNI_154")
+    check("pg_leyes_claves", set(pg_leyes) == set(pg_nombres),
+          sorted(pg_leyes))
+    for nombre in pg_nombres:
+        ley = pg_leyes.get(nombre, {})
+        check("%s: pg_se_cumple" % nombre,
+              ley.get("se_cumple") is True and ley.get("nombre") == nombre
+              and ley.get("sin_float") is True
+              and ley.get("sin_rutas_absolutas") is True)
+        check("%s: pg_datos" % nombre,
+              _gac_jsonable(_datos_ley(ley))
+              == _gac_jsonable(_datos_ley(pg_auto["leyes"][nombre])))
+    check("pg_152_testigo",
+          pg_auto["autoespacios"]["minimos_interseccion"] == 48
+          and pg_auto["autoespacios"]["minimos_fijos"] == 24
+          and pg_auto["autoespacios"]["l_minus_norma_minima"] == 20)
+    check("pg_153_testigo",
+          pg_auto["polarizacion"]["q_ceros"] == 10
+          and pg_auto["polarizacion"]["arf"] == 0)
+    check("pg_154_testigo",
+          pg_auto["simetria"]["orden_2t"] == 24
+          and pg_auto["simetria"]["orbitas_240"] == 10
+          and pg_auto["simetria"]["orbitas_48"] == 2)
+    check("pg_limites_testigo", pg.get("limites") == {
+        "dimension": 8, "cota": 20, "indice_lint": 64,
+        "orden_2t": 24, "orbitas_240": 10, "leyes": 3})
+    check("pg_todas", pg.get("todas") is True)
 
     consistencia = recibo.get("consistencia", {})
     afirmaciones = consistencia.get("afirmaciones", [])

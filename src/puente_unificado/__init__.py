@@ -1,7 +1,7 @@
-"""Puente Unificado de Obstrucciones de Frontera (v0.33.0).
+"""Puente Unificado de Obstrucciones de Frontera (v0.34.0).
 
 Seis proyecciones exactas de la misma obstruccion de frontera, en una sola
 biblioteca de biblioteca estandar.  Sin red, sin reloj, sin ``float``.
 """
 
-__version__ = "0.33.0"
+__version__ = "0.34.0"

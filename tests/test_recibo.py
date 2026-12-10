@@ -136,8 +136,8 @@ class PruebasRecibo(unittest.TestCase):
         # v0.27.0 ``gale_afin_circuitos``, v0.28.0
         # ``sesenta_celdas_y_cables``, v0.29.0 ``puente_matroidal``,
         # v0.30.0 ``representacion_icosiana``, v0.31.0 ``icosianos_e8``,
-        # v0.32.0 ``clases_por_norma`` y v0.33.0 ``galois_icosiano`` sin
-        # tocar lo previo.
+        # v0.32.0 ``clases_por_norma``, v0.33.0 ``galois_icosiano`` y
+        # v0.34.0 ``polarizacion_galois`` sin tocar lo previo.
         self.assertEqual(
             set(self.recibo),
             {"esquema", "version", "sistema", "instancias",
@@ -170,6 +170,7 @@ class PruebasRecibo(unittest.TestCase):
              "icosianos_e8",
              "clases_por_norma",
              "galois_icosiano",
+             "polarizacion_galois",
              "consistencia", "sha256"},
         )
         c3 = self.recibo["instancias"]["ciclo_3_frustrado"]["lentes"][
@@ -178,7 +179,7 @@ class PruebasRecibo(unittest.TestCase):
         self.assertEqual(c3["invariantes_smith"], [1, 1, 2])
 
     def test_version_dieciocho(self):
-        self.assertEqual(self.recibo["version"], "0.33.0")
+        self.assertEqual(self.recibo["version"], "0.34.0")
 
     def test_bloque_torre_presente(self):
         torre = self.recibo["torre_obstruccion"]
