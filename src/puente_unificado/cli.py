@@ -108,8 +108,9 @@ def _mutar(recibo):
     ``estratos_gauge_afin`` de ``v0.25.0``, el bloque ``gale_veronese``
     de ``v0.26.0``, el bloque ``gale_afin_circuitos`` de ``v0.27.0``, el
     bloque ``sesenta_celdas_y_cables`` de ``v0.28.0``, el bloque
-    ``puente_matroidal`` de ``v0.29.0`` y el bloque
-    ``representacion_icosiana`` de ``v0.30.0``.
+    ``puente_matroidal`` de ``v0.29.0``, el bloque
+    ``representacion_icosiana`` de ``v0.30.0`` y el bloque
+    ``icosianos_e8`` de ``v0.31.0``.
     El sello
     re-hecho es correcto, asi que la unica defensa posible es recalcular
     las matematicas.
@@ -404,16 +405,27 @@ def _mutar(recibo):
     for nombre in ("H_UNI_142", "H_UNI_143", "H_UNI_144"):
         ri["leyes"][nombre]["se_cumple"] = False
     ri["todas"] = False
+    ie = copia["icosianos_e8"]
+    ie["serie_theta"]["raices"] = 239
+    ie["serie_theta"]["indice"] = 32
+    ie["serie_theta"]["clases_por_nivel"] = [8, 8, 8, 9]
+    ie["celdas_combinatorias"]["f_vector"] = [120, 720, 1200, 601]
+    ie["celdas_combinatorias"]["euler"] = 1
+    ie["grupo_simetria"]["orden"] = 7200
+    ie["grupo_simetria"]["imagen"] = 3600
+    for nombre in ("H_UNI_145", "H_UNI_146", "H_UNI_147"):
+        ie["leyes"][nombre]["se_cumple"] = False
+    ie["todas"] = False
     return sellar(copia)
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(
         prog="puente.py",
-        description="Puente unificado de obstrucciones de frontera (v0.30.0).",
+        description="Puente unificado de obstrucciones de frontera (v0.31.0).",
     )
     parser.add_argument("--self-test", action="store_true",
-                        help="prueba las seis lentes, la torre, la persistencia, la dualidad, los joins, la homologia entera, Stanley-Reisner/Morse, Hochster/Morse/copa, Auslander-Terai/colapso/UCT, BEH/Gorenstein/Hodge, Kirchhoff/Froberg/Macaulay, Hodge/Forman/Reisner, Betti/calor/Ollivier/rigidez, el nucleo fraccionario, independencia/nervio/evasividad, ortogonal/dual/curvatura Moore-Penrose/polinomio-K/Morse-Betti/Dehn-Sommerville, rigidez/Laman/geometria platonica y Laplaciano de rigidez/Cauchy-Dehn/dualidad polar y Maxwell-Calladine/autotensiones/prestress, rigidez 4D/simetria/no-PSD atlas estructural del prestress, estratos afin/escalar/gauge, dualidad de Gale-Veronese, capa afin/Gale/circuitos cierre de las 600-celdas, cota universal y cables, puente matroidal/doble banana y representacion icosiana/raices de E8")
+                        help="prueba las seis lentes, la torre, la persistencia, la dualidad, los joins, la homologia entera, Stanley-Reisner/Morse, Hochster/Morse/copa, Auslander-Terai/colapso/UCT, BEH/Gorenstein/Hodge, Kirchhoff/Froberg/Macaulay, Hodge/Forman/Reisner, Betti/calor/Ollivier/rigidez, el nucleo fraccionario, independencia/nervio/evasividad, ortogonal/dual/curvatura Moore-Penrose/polinomio-K/Morse-Betti/Dehn-Sommerville, rigidez/Laman/geometria platonica y Laplaciano de rigidez/Cauchy-Dehn/dualidad polar y Maxwell-Calladine/autotensiones/prestress, rigidez 4D/simetria/no-PSD atlas estructural del prestress, estratos afin/escalar/gauge, dualidad de Gale-Veronese, capa afin/Gale/circuitos cierre de las 600-celdas, cota universal y cables, puente matroidal/doble banana, representacion icosiana/raices de E8 y serie theta icosiana/W(H4)")
     parser.add_argument("--generar", nargs="?", const=NOMBRE_POR_DEFECTO,
                         default=None, metavar="RUTA",
                         help="genera el recibo sellado (por defecto %s)"

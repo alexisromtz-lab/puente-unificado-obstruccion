@@ -4577,7 +4577,93 @@ introduce una cuenta paralela sino la explicación de la anterior.
 
 ---
 
-## 36. Determinismo y verificabilidad
+## 36. La serie theta icosiana, las 600-celdas como politopo y `W(H₄)` (`v0.31.0`)
+
+`v0.30.0` identificó los `120` vértices con `2I` y las `240` raíces con
+`2I ∪ φ·2I`. `v0.31.0` no añade otra lente: **lee esa red**. El bloque
+`icosianos_e8` pasa de la lista de raíces a la aritmética del reticulado y
+cierra tres cuentas que hasta ahora estaban sólo enunciadas.
+
+### 36.1 La función theta de `L` (`H_UNI_145`)
+
+En coordenadas dobladas `d = 2(p, r)` las `240` raíces tienen `Σ d_k² = 4`,
+generan una red `L` de rango `8`, índice `16` en `Z⁸` e invariantes de Smith
+`(1,1,1,1,2,2,2,2)`. Todo producto interno en `L` es múltiplo de `4`: la
+forma es **par** y `L ≅ 2E₈` en la métrica doblada (`det Gram = 256`, forma
+primitiva `G/2` unimodular).
+
+Como `2Z⁸ ⊆ L`, la clase de un entero módulo `L` depende **sólo de su
+paridad**: hay `16` clases, una por vector de `{0,1}⁸`. Clasificando los
+enteros de `Σ d_k² ≤ 16` por clase se obtiene el hecho central:
+
+| nivel | clase cero | cada una de las otras `7` |
+|---|---|---|
+| `4` | `240` | `128` |
+| `8` | `2 160` | `1 024` |
+| `12` | `6 720` | `3 584` |
+| `16` | `17 520` | `8 192` |
+
+La clase cero reproduce exactamente la serie theta de `E₈`,
+`θ_{E₈} = (240, 2160, 6720, 17520)`, y por tanto
+
+```
+r_8(4k) = θ_{E₈}(4k) + 7·b_k ,   k = 1,2,3,4 ,
+```
+
+con `r_8 = (1136, 9328, 31808, 74864)` y `b = (128, 1024, 3584, 8192)`. La
+identidad se contrasta con la fórmula exacta
+`r_8(n) = 16 Σ_{d|n} (-1)^{n+d} d³`. Los `240` vectores minimales de la
+clase cero son, literalmente, las raíces.
+
+**Lo que este enunciado no dice.** En la bola de radio `4` (niveles
+`4, 8, 12, 16`) aparecen `8` de las `16` clases; las otras ocho no son
+vacías, simplemente no alcanzan esos niveles. El bloque publica
+`clases_por_nivel = (8,8,8,8)` y `puntos_bola = 306 049` como cotas
+verificadas, no como una descripción global del cociente.
+
+### 36.2 Las 600-celdas como politopo regular (`H_UNI_146`)
+
+Las `720` aristas ya eran `Cay(2I,S)`. `v0.31.0` cierra la incidencia: los
+`1 200` triángulos son los `3`-cliques y los `600` tetraedros los
+`4`-cliques, y cada tetraedro es **regular** porque sus `6` productos
+internos valen `φ/2`. La incidencia es la de una `3`-esfera triangulada:
+
+```
+f = (120, 720, 1200, 600),   χ = 120 - 720 + 1200 - 600 = 0,
+20 celdas por vertice,  5 por arista,  2 por triangulo.
+```
+
+No es ya "un grafo con `720` aristas": es un `4`-politopo regular cuyas
+celdas son tetraedros congruentes.
+
+### 36.3 El grupo `W(H₄)` (`H_UNI_147`)
+
+La acción izquierda-derecha de `2I × 2I` sobre los `120` vértices tiene
+imagen de orden `7 200` y núcleo de orden `2`, el centro diagonal
+`{(1,1), (−1,−1)}`. La reflexión `r(x) = −conj(x)`, de matriz
+`diag(−1,1,1,1)`, preserva el conjunto de vértices, **normaliza** la imagen
+y no pertenece a ella porque invierte la orientación. Por tanto
+
+```
+|W(H4)| = 2 · 7200 = 14400 = (1+1)(11+1)(19+1)(29+1),
+```
+
+con exponentes `1, 11, 19, 29`, y las `120` reflexiones `s_v(x) = x − 2⟨x,v⟩v`
+en las raíces pertenecen al grupo: es el grupo de Coxeter `H₄`.
+
+### 36.4 Cierre del bloque (`H_UNI_145`–`H_UNI_147`)
+
+`limites` publica `16` clases, índice `16`, `240` raíces, `720` aristas,
+`1 200` triángulos, `600` tetraedros, `5` celdas por arista,
+`|W(H4)| = 14 400` y `306 049` puntos en la bola de radio `4`. El índice
+progresivo sube a `v0.31.0` y `H_UNI_1`–`H_UNI_147` (`4` fundacionales y
+`143` teoremas). El testigo de concordancia `v0.30.0` enlaza las `240`
+raíces con `H_UNI_144` y la serie de la clase cero con la identificación
+`θ_L = θ_{E₈}`.
+
+---
+
+## 37. Determinismo y verificabilidad
 
 
 
@@ -4597,7 +4683,7 @@ solo la biblioteca estándar.
 
 ---
 
-## 37. Resumen de magnitudes exactas
+## 38. Resumen de magnitudes exactas
 
 ```
 C_3:  det A = 2,  SNF (1,1,2),  torsión Z/2,  Δ = 1,
@@ -4784,4 +4870,22 @@ E8:
   240 raices U + phi U (U = 2I),  normas 4,
   productos {-4:120, -2:6720, 0:15120, 2:6720, 4:240},
   det Gram 256,  indice en Z^8 16,  G/2 par unimodular => E8.
+```
+
+```
+Reticulado icosiano (v0.31.0):
+  d = 2(p,r), 240 raices de norma 4,  SNF (1,1,1,1,2,2,2,2),
+  indice 16 en Z^8,  16 clases,  clase = paridad,  2 Z^8 contenido en L,
+  clase cero theta_E8 (240,2160,6720,17520),
+  otras siete         (128,1024,3584,8192),
+  r_8(4k) = theta_E8(4k) + 7 b_k,  (1136,9328,31808,74864),
+  bola de radio 4: 306049 puntos.
+
+600-celdas como politopo:
+  f (120,720,1200,600),  chi 0,  tetraedros regulares (6 productos = phi/2),
+  20 celdas por vertice,  5 por arista,  2 por triangulo.
+
+W(H4):
+  |2I x 2I| / nucleo 2 = 7200,  r(x) = -conj(x) fuera y normaliza,
+  |W(H4)| = 14400 = 2*12*20*30,  exponentes 1,11,19,29.
 ```

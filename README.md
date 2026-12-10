@@ -1,6 +1,6 @@
 # Puente Unificado de Obstrucciones de Frontera
 
-**v0.29.0** — una misma obstrucción de frontera, vista por seis lentes exactas,
+**v0.31.0** — una misma obstrucción de frontera, vista por seis lentes exactas,
 con sus correcciones de orden superior (copa, Massey y Möbius ternario), su
 geometría (el complejo de consistencia y la torre de la obstrucción), su
 **progresión** (la persistencia exacta de la filtración por tamaño de coalición),
@@ -69,7 +69,10 @@ Verdière, la dualidad de pares `Φ`/`R` con su diamante de identidades y la
 refutación del espejo dual de politopos, y su **cierre geométrico**: la
 cota universal `rango R ≤ dn − C(d+1,2)`, el rango exacto `470` de las
 600-celdas sobre `Q(√5)` en siete primos con `s = 250`, y el teorema de
-ausencia de autotensión de solo cables en cualquier dimensión.
+ausencia de autotensión de solo cables en cualquier dimensión, y su **lectura
+icosiana**: los `120` vértices como `Cay(2I,S)`, las `240` raíces como `E₈`,
+la serie theta del reticulado (`θ_L = θ_{E₈}`, índice `16`), las 600-celdas
+como `4`-politopo regular (`f = (120,720,1200,600)`) y `|W(H₄)| = 14 400`.
 
 Este repositorio es una *piedra de Rosetta ejecutable*: no afirma que seis teorías
 "se parezcan", sino que **calcula** un único sistema acoplado canónico y demuestra,
@@ -80,7 +83,7 @@ proyecciones del mismo hecho algebraico.
 - Cero `float`, cero red, cero reloj, cero dependencias externas.
 - Un recibo determinista `RECIBO_UNIFICADO_CORPUS.json` con sello SHA-256
   autorreferente y verificador autónomo independiente.
-- 1949 pruebas, `--self-test` ampliado y verificador autónomo independiente.
+- 2035 pruebas, `--self-test` ampliado y verificador autónomo independiente.
 
 ---
 
@@ -2226,7 +2229,50 @@ determinista y exacto: no usa `float`, red, reloj ni rutas absolutas.
 
 ---
 
-## 31. Hipótesis del puente
+## 31. La serie theta icosiana, las 600-celdas como politopo y `W(H₄)` (`v0.31.0`)
+
+`v0.31.0` no añade otra lente: **lee la red** que `v0.30.0` identificó.
+
+**La función theta (`H_UNI_145`).** En coordenadas dobladas las `240` raíces
+tienen norma `4`, generan `L` de índice `16` en `Z⁸` e invariantes de Smith
+`(1,1,1,1,2,2,2,2)`; todos los productos internos son múltiplos de `4`, así
+que la forma es par y `L ≅ 2E₈` (`det = 256`, `G/2` unimodular). Como
+`2Z⁸ ⊆ L`, la clase de un entero módulo `L` depende **sólo de su paridad**;
+clasificando los enteros de `Σ d_k² ≤ 16` resultan `8` clases pobladas de las
+`16`, con la clase cero reproduciendo `θ_{E₈} = (240, 2160, 6720, 17520)` y
+cada una de las otras siete aportando `(128, 1024, 3584, 8192)`. De ahí
+
+```
+r_8(4k) = θ_{E₈}(4k) + 7·b_k ,  r_8 = (1136, 9328, 31808, 74864),
+```
+
+contrastado con `r_8(n) = 16 Σ_{d|n} (−1)^{n+d} d³`. El bloque **no** afirma
+que las otras ocho clases estén vacías: dice que no alcanzan esos niveles.
+
+**El politopo (`H_UNI_146`).** Los `1 200` triángulos son los `3`-cliques y
+los `600` tetraedros los `4`-cliques; cada tetraedro es regular porque sus
+`6` productos internos valen `φ/2`. La incidencia es de `3`-esfera
+triangulada: `20` celdas por vértice, `5` por arista, `2` por triángulo,
+`f = (120, 720, 1200, 600)` y `χ = 0`.
+
+**El grupo (`H_UNI_147`).** La acción de `2I × 2I` tiene imagen `7 200` y
+núcleo `2`; la reflexión `r(x) = −conj(x)` preserva los vértices, normaliza la
+imagen y queda fuera de ella (invierte orientación). Entonces
+
+```
+|W(H4)| = 2·7200 = 14400 = 2·12·20·30 ,  exponentes 1, 11, 19, 29,
+```
+
+y las `120` reflexiones en las raíces pertenecen al grupo: es `H₄`.
+
+**Cierre.** `limites` publica `16` clases, índice `16`, `240` raíces, `720`
+aristas, `1 200` triángulos, `600` tetraedros, `5` celdas por arista,
+`14 400` y `306 049` puntos en la bola de radio `4`. El índice sube a
+`v0.31.0` y `H_UNI_1`–`H_UNI_147`.
+
+---
+
+## 32. Hipótesis del puente
 
 - **H_UNI_1 (misma familia):** las seis lentes se calculan sobre la misma matriz
   de incidencia y el mismo vector de holonomía.
@@ -2330,7 +2376,7 @@ verificador como en el autónomo.
 
 ---
 
-## 32. Grados de libertad
+## 33. Grados de libertad
 
 El sistema tiene `k` variables `x_i` y `k` restricciones. Para `C_3` el sistema es
 cuadrado con `det A = 2`, sin grados de libertad racionales: la solución es única
@@ -2343,7 +2389,7 @@ reaparece como clase topológica esencial de `K` (`dof_algebraico + dof_topologi
 
 ---
 
-## 33. Uso
+## 34. Uso
 
 ```bash
 # Pruebas
@@ -2369,7 +2415,7 @@ Dos emisiones consecutivas son **byte a byte idénticas** (`cmp` RC 0).
 
 ---
 
-## 34. Estructura
+## 35. Estructura
 
 ```
 puente.py                          lanzador de la CLI
@@ -2412,12 +2458,13 @@ src/puente_unificado/
   sesenta_celdas_y_cables.py  cierre 600-celdas, cota universal y cables H_UNI_135-137
   puente_matroidal.py  complejos canonicos, dualidad y doble banana H_UNI_138-141
   representacion_icosiana.py  grafo 2I, autotensiones y raices E8 H_UNI_142-144
+  icosianos_e8.py     serie theta, 600-celdas como politopo y W(H4) H_UNI_145-147
   estado_progresivo.py  indice progresivo del corpus
   recibo.py           construcción y esquema del recibo
   verificador.py      verificación estructural y por recomputo
   cli.py              códigos de salida
-tests/                2006 pruebas exactas
-ESTADO_PROGRESIVO_PUENTE.json  indice progresivo v0.1.0-v0.30.0 (raiz)
+tests/                2035 pruebas exactas
+ESTADO_PROGRESIVO_PUENTE.json  indice progresivo v0.1.0-v0.31.0 (raiz)
 TEORIA_UNIFICADA.md   desarrollo matemático
 VISION_ESTRATEGICA.md mapa de conexiones y caminos de expansion
 ```
@@ -2426,12 +2473,12 @@ Todas las rutas son relativas; el recibo no contiene rutas absolutas ni variable
 
 ---
 
-## 35. Visión estratégica y caminos de expansión
+## 36. Visión estratégica y caminos de expansión
 
 `VISION_ESTRATEGICA.md` reúne el mapa de conexiones que sostiene el corpus y los
 caminos de expansión propuestos. No es un teorema: es la agenda de trabajo.
 
-- **Lo certificado:** `30` versiones, `144` leyes y `2 006` pruebas exactas.
+- **Lo certificado:** `31` versiones, `147` leyes y `2 035` pruebas exactas.
 - **La separación que ordena todo:** la combinatoria de `Ω` (rango, núcleo,
   inercia, indefinición) es *realization-independiente*; la geometría entra solo
   por `S(G,p)` y por el soporte canónico `ker R ∩ T^⊥`.
@@ -2452,7 +2499,12 @@ caminos de expansión propuestos. No es un teorema: es la agenda de trabajo.
   caracteres de `2I`, la identidad de módulos
   `χ_S = 2χ_reg + χ_K` con `dim S = 250` y `⟨χ_S,χ_S⟩ = 534`, y las `240`
   raíces `U + φU` como `E₈` (Gram de determinante `256`, índice `16` en `Z⁸`).
-- **Siguiente bloque propuesto (`v0.31.0`):** auditoría externa del puente con
+- **Bloque cerrado (`v0.31.0`):** serie theta del reticulado icosiano con
+  `θ_L = θ_{E₈}`, las 600-celdas como `4`-politopo regular de `f`-vector
+  `(120, 720, 1200, 600)` y `|W(H4)| = 14 400` por exponentes `1,11,19,29`.
+- **Siguiente bloque propuesto (`v0.32.0`):** la involución de Galois del
+  anillo icosiano y su efecto sobre el sistema de raíces de `E₈`.
+- **Deuda de herramienta:** auditoría externa del puente con
   `--auditar-marco-externo` y reproducción del sello por un tercero con solo la
   biblioteca estándar.
 - **Mejora de herramienta de mayor impacto:** caché determinista del recibo

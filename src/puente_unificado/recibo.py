@@ -212,6 +212,14 @@ de las 600-celdas con el grupo binario icosaedrico ``2I`` y sus aristas con
 (``chi_S = 2 chi_reg + chi_K``, grado ``250``, norma ``534``, plegado
 ``126 + 124``) y cierra que ``2I`` junto con ``phi * 2I`` son las 240 raices
 de ``E8`` ``H_UNI_142``-``H_UNI_144``.
+El bloque ``icosianos_e8`` (v0.31.0) lee las ``240`` raices como serie theta
+del reticulado icosiano: todos los productos internos son multiplos de ``4``,
+la forma es par con indice ``16`` en ``Z^8`` y las ``16`` clases del cociente
+se reparten ``8`` por nivel en ``4, 8, 12, 16``; las ``600``-celdas son un
+complejo regular de ``f``-vector ``(120, 720, 1200, 600)`` y Euler ``0``; y
+el grupo de simetria de ``H4`` actua sobre las unidades con imagen ``7200`` y
+nucleo ``2``, de orden ``14400 = 2*12*20*30`` por los exponentes
+``1, 11, 19, 29`` ``H_UNI_145``-``H_UNI_147``.
 """
 
 from . import __version__
@@ -229,6 +237,7 @@ from . import (
     gale_veronese,
     hodge_forman_reisner,
     hochster_morse,
+    icosianos_e8,
     independencia_nervio_evasividad,
     joins,
     juegos_kkt,
@@ -582,6 +591,8 @@ def construir_recibo():
             puente_matroidal.construir_puente_matroidal(),
         "representacion_icosiana":
             representacion_icosiana.construir_representacion_icosiana(),
+        "icosianos_e8":
+            icosianos_e8.construir_icosianos_e8(),
     }
     cuerpo["consistencia"] = _consistencia(instancias)
     return sellar(cuerpo)

@@ -868,7 +868,8 @@ def ley_raices_e8():
         "detalle": {
             "elementos": datos["elementos"],
             "norma": datos["normas"][0] if datos["normas"] else None,
-            "productos": dict(datos["productos"]),
+            "productos": {str(valor): cuenta
+                          for valor, cuenta in datos["productos"].items()},
             "rango": datos["rango"],
             "rango_mod2": datos["rango_mod2"],
             "indice": datos["indice"],
@@ -997,7 +998,11 @@ def construir_representacion_icosiana():
             "phi_unidades": raices["phi_unidades"],
             "disjuntas": raices["disjuntas"],
             "normas": list(raices["normas"]),
-            "productos": dict(raices["productos"]),
+            # Claves de texto: el bloque se sella como JSON, donde toda clave
+            # es una cadena; asi el diccionario en memoria coincide con el
+            # recibo y con su recomputo canonico.
+            "productos": {str(valor): cuenta
+                          for valor, cuenta in raices["productos"].items()},
             "rango": raices["rango"],
             "rango_mod2": raices["rango_mod2"],
             "indice": raices["indice"],

@@ -4058,6 +4058,106 @@ def _estructura_ri(bloque):
     return comprobaciones
 
 
+def _estructura_ie(bloque):
+    """Comprueba ``icosianos_e8`` (v0.31.0).
+
+    Recalcula desde cero ``H_UNI_145``-``H_UNI_147`` (serie theta del
+    reticulado icosiano, complejo regular de las 600-celdas y orden del grupo
+    de simetria ``W(H4)``) y compara el bloque completo con el recibo.
+    """
+    if not isinstance(bloque, dict):
+        return [_comprobacion("ie_presente", False, None)]
+    comprobaciones = [_comprobacion("ie_presente", True)]
+    comprobaciones.append(_comprobacion(
+        "ie_claves",
+        set(bloque) == {"serie_theta", "celdas_combinatorias",
+                        "grupo_simetria", "leyes", "todas", "limites"},
+        sorted(bloque)))
+
+    from . import icosianos_e8 as ie
+    from .exacto import a_jsonable
+
+    bloque = a_jsonable(bloque)
+    try:
+        actual = a_jsonable(ie.construir_icosianos_e8())
+    except (KeyError, TypeError, ValueError, IndexError,
+            ZeroDivisionError, ArithmeticError):
+        actual = None
+    if actual is None:
+        return comprobaciones + [_comprobacion("ie_recomputo", False, None)]
+
+    theta = actual["serie_theta"]
+    comprobaciones.append(_comprobacion(
+        "ie_theta",
+        bloque.get("serie_theta") == theta
+        and theta["raices"] == 240
+        and theta["unidades"] == 120
+        and theta["phi_unidades"] == 120
+        and theta["disjuntas"] is True
+        and theta["normas"] == [4]
+        and theta["invariantes"] == [1, 1, 1, 1, 2, 2, 2, 2]
+        and theta["indice"] == 16
+        and theta["clases"] == 16
+        and theta["clases_por_nivel"] == [8, 8, 8, 8]
+        and theta["niveles"] == [4, 8, 12, 16]
+        and theta["r8"] == [1136, 9328, 31808, 74864]
+        and theta["minimales_cero"] == 240))
+
+    celdas = actual["celdas_combinatorias"]
+    comprobaciones.append(_comprobacion(
+        "ie_celdas",
+        bloque.get("celdas_combinatorias") == celdas
+        and celdas["vertices"] == 120
+        and celdas["aristas"] == 720
+        and celdas["triangulos"] == 1200
+        and celdas["tetraedros"] == 600
+        and celdas["regular"] is True
+        and celdas["producto_arista"] == "1/4+1/4*r5"
+        and celdas["f_vector"] == [120, 720, 1200, 600]
+        and celdas["euler"] == 0
+        and celdas["celdas_por_vertice"] == [20]
+        and celdas["celdas_por_arista"] == [5]
+        and celdas["celdas_por_triangulo"] == [2]))
+
+    simetria = actual["grupo_simetria"]
+    comprobaciones.append(_comprobacion(
+        "ie_simetria",
+        bloque.get("grupo_simetria") == simetria
+        and simetria["orden_unidades"] == 120
+        and simetria["ordenes_generadores"] == [6, 10]
+        and simetria["imagen"] == 7200
+        and simetria["nucleo"] == 2
+        and simetria["reflexion"] == "diag(-1,1,1,1) = -conj"
+        and simetria["reflexion_fuera"] is True
+        and simetria["normaliza"] is True
+        and simetria["orden"] == 14400
+        and simetria["cociente"] == 2
+        and simetria["reflexiones_raiz"] == 120
+        and simetria["exponentes"] == [1, 11, 19, 29]
+        and simetria["orden_por_exponentes"] == 14400))
+
+    for nombre in ("H_UNI_145", "H_UNI_146", "H_UNI_147"):
+        ley = actual["leyes"][nombre]
+        comprobaciones.append(_comprobacion(
+            nombre,
+            bloque.get("leyes", {}).get(nombre) == ley
+            and ley["se_cumple"] is True
+            and ley["sin_float"] is True
+            and ley["sin_rutas_absolutas"] is True))
+    comprobaciones.append(_comprobacion(
+        "ie_limites",
+        bloque.get("limites") == actual["limites"]
+        and actual["limites"] == {
+            "clases": 16, "indice": 16, "raices": 240, "aristas": 720,
+            "triangulos": 1200, "tetraedros": 600,
+            "celdas_por_arista": 5, "orden_W_H4": 14400,
+            "puntos_bola": 306049, "leyes": 3}))
+    comprobaciones.append(_comprobacion(
+        "ie_todas",
+        actual["todas"] is True and bloque.get("todas") is True))
+    return comprobaciones
+
+
 def _estructura_gv(bloque):
     """Comprueba ``gale_veronese`` (v0.26.0).
 
@@ -4432,6 +4532,8 @@ def verificar_estructura(recibo):
         recibo.get("puente_matroidal")))
     comprobaciones.extend(_estructura_ri(
         recibo.get("representacion_icosiana")))
+    comprobaciones.extend(_estructura_ie(
+        recibo.get("icosianos_e8")))
 
     return {
         "ok": all(c["se_cumple"] for c in comprobaciones),
@@ -6300,7 +6402,58 @@ def self_test():
               "leyes": 3})
     check("ri_todas", bloque_ri["todas"])
 
-    # --- Indice progresivo (v0.30.0, H_UNI_144) ------------------------
+    # --- Serie theta icosiana y W(H4) (v0.31.0) ------------------------
+    from . import icosianos_e8 as ie
+
+    bloque_ie = ie.construir_icosianos_e8()
+    check("ie_claves",
+          set(bloque_ie) == {"serie_theta", "celdas_combinatorias",
+                             "grupo_simetria", "leyes", "todas", "limites"})
+    theta_ie = bloque_ie["serie_theta"]
+    check("ie_theta",
+          theta_ie["raices"] == 240
+          and theta_ie["unidades"] == 120
+          and theta_ie["phi_unidades"] == 120
+          and theta_ie["disjuntas"] is True
+          and theta_ie["normas"] == [4]
+          and theta_ie["indice"] == 16
+          and theta_ie["invariantes"] == [1, 1, 1, 1, 2, 2, 2, 2]
+          and theta_ie["clases"] == 16
+          and theta_ie["clases_por_nivel"] == [8, 8, 8, 8]
+          and theta_ie["niveles"] == [4, 8, 12, 16]
+          and theta_ie["r8"] == [1136, 9328, 31808, 74864]
+          and theta_ie["minimales_cero"] == 240)
+    celdas_ie = bloque_ie["celdas_combinatorias"]
+    check("ie_celdas",
+          celdas_ie["f_vector"] == [120, 720, 1200, 600]
+          and celdas_ie["euler"] == 0
+          and celdas_ie["regular"] is True
+          and celdas_ie["celdas_por_vertice"] == [20]
+          and celdas_ie["celdas_por_arista"] == [5]
+          and celdas_ie["celdas_por_triangulo"] == [2])
+    sim_ie = bloque_ie["grupo_simetria"]
+    check("ie_simetria",
+          sim_ie["orden"] == 14400
+          and sim_ie["imagen"] == 7200
+          and sim_ie["nucleo"] == 2
+          and sim_ie["reflexion_fuera"] is True
+          and sim_ie["normaliza"] is True
+          and sim_ie["reflexiones_raiz"] == 120
+          and sim_ie["exponentes"] == [1, 11, 19, 29]
+          and sim_ie["orden_por_exponentes"] == 14400)
+    for nombre in ("H_UNI_145", "H_UNI_146", "H_UNI_147"):
+        ley = bloque_ie["leyes"][nombre]
+        check(nombre, ley["se_cumple"] and ley["sin_float"]
+              and ley["sin_rutas_absolutas"])
+    check("ie_limites",
+          bloque_ie["limites"] == {
+              "clases": 16, "indice": 16, "raices": 240, "aristas": 720,
+              "triangulos": 1200, "tetraedros": 600,
+              "celdas_por_arista": 5, "orden_W_H4": 14400,
+              "puntos_bola": 306049, "leyes": 3})
+    check("ie_todas", bloque_ie["todas"])
+
+    # --- Indice progresivo (v0.31.0, H_UNI_147) ------------------------
     import json
     import os
 
@@ -6308,12 +6461,12 @@ def self_test():
 
     base = epg.estructura()
     check("indice_estructura",
-          base["versiones"] == ["v0.%d.0" % i for i in range(1, 31)]
-          and base["leyes"] == ["H_UNI_%d" % i for i in range(1, 145)]
-          and base["conteos"]["versiones"] == 30
-          and base["conteos"]["leyes"] == 144
+          base["versiones"] == ["v0.%d.0" % i for i in range(1, 32)]
+          and base["leyes"] == ["H_UNI_%d" % i for i in range(1, 148)]
+          and base["conteos"]["versiones"] == 31
+          and base["conteos"]["leyes"] == 147
           and base["conteos"]["fundacionales"] == 4
-          and base["conteos"]["teoremas"] == 140)
+          and base["conteos"]["teoremas"] == 143)
     raiz = os.path.dirname(os.path.dirname(os.path.dirname(
         os.path.abspath(__file__))))
     ruta_indice = os.path.join(raiz, "ESTADO_PROGRESIVO_PUENTE.json")
@@ -6340,7 +6493,7 @@ def self_test():
                             "fundacionales"))
           and all(conteos_disco.get(clave) == valor
                   for clave, valor in base["conteos"].items())
-          and conteos_disco.get("leyes_verificadas") == 144
+          and conteos_disco.get("leyes_verificadas") == 147
           and disco.get("conteos", {}).get("sin_duplicados") is True
           and disco.get("conteos", {}).get("sin_huecos") is True)
     check("indice_sin_float", not contiene_float(disco))

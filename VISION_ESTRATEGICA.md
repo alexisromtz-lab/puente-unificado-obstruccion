@@ -1,4 +1,4 @@
-# Visión estratégica del corpus unificado (`v0.30.0`)
+# Visión estratégica del corpus unificado (`v0.31.0`)
 
 Documento de trabajo. **No es un teorema**: es el mapa de lo certificado, las
 conexiones que lo sostienen y los caminos de expansión que se pueden recorrer
@@ -10,9 +10,9 @@ autónomo.
 
 ## 1. Qué está certificado hoy
 
-- `30` versiones (`v0.1.0`–`v0.30.0`), `144` leyes (`4` fundacionales y `140`
-  teoremas), `31` bloques aditivos.
-- `2 006` pruebas exactas; `--self-test` reconstruye estructura, recomputo,
+- `31` versiones (`v0.1.0`–`v0.31.0`), `147` leyes (`4` fundacionales y `143`
+  teoremas), `32` bloques aditivos.
+- `2 035` pruebas exactas; `--self-test` reconstruye estructura, recomputo,
   índice y mutaciones; el verificador autónomo no importa la biblioteca.
 - Invariantes transversales ya fijados: torsión `Δ`, complejo `C_3`/`C_4`,
   rigidez de Maxwell–Calladine en `d = 2,3,4`, censo de `K₃,₃`
@@ -338,7 +338,57 @@ aristas, `9` irreps, `dim S = 250`, `⟨χ_S,χ_S⟩ = 534`, `240` raíces y ran
 
 ---
 
-## 8. Caminos de expansión de mayor alcance
+## 8. Bloque `v0.31.0` adoptado: la serie theta icosiana
+
+`v0.30.0` dejó las `240` raíces identificadas pero sin explotar. `v0.31.0` lee
+la red: es el primer bloque que **no añade una lente** sino aritmética del
+reticulado sobre lo ya certificado.
+
+### `H_UNI_145` — La función theta y la paridad como clasificador
+
+`L` tiene índice `16` en `Z⁸`, invariantes de Smith `(1,1,1,1,2,2,2,2)` y todos
+los productos internos múltiplos de `4`. Como `2Z⁸ ⊆ L`, **la clase módulo `L`
+depende sólo de la paridad del vector**: hay `16` clases, una por vector de
+`{0,1}⁸`. Clasificando los enteros de `Σ d_k² ≤ 16`:
+
+```
+clase cero:    (240, 2160, 6720, 17520)   = theta_E8
+otras siete:   (128, 1024, 3584, 8192)
+r_8(4k) = theta_E8(4k) + 7 b_k,  r_8 = (1136, 9328, 31808, 74864)
+```
+
+y la identidad se contrasta con `r_8(n) = 16 Σ_{d|n} (−1)^{n+d} d³`. El
+enunciado es deliberadamente **local**: `clases_por_nivel = (8,8,8,8)` dice
+que en la bola de radio `4` sólo aparecen `8` de las `16` clases, no que las
+otras ocho sean vacías. Esa honestidad es parte del certificado.
+
+### `H_UNI_146` — Las 600-celdas son un politopo, no sólo un grafo
+
+Los `1 200` triángulos son los `3`-cliques y los `600` tetraedros los
+`4`-cliques; cada tetraedro es regular porque sus `6` productos internos valen
+`φ/2`. Incidencia de `3`-esfera: `20` celdas por vértice, `5` por arista, `2`
+por triángulo, `f = (120, 720, 1200, 600)`, `χ = 0`. Sube el listón de
+`H_UNI_135`: no basta el grafo, la estructura de incidencia es la del `4`-
+politopo regular.
+
+### `H_UNI_147` — `W(H₄)` y el núcleo diagonal
+
+La acción de `2I × 2I` da imagen `7 200` y núcleo `2` (`{(1,1),(−1,−1)}`); la
+reflexión `r(x) = −conj(x)` de matriz `diag(−1,1,1,1)` preserva los vértices,
+normaliza la imagen y queda fuera de ella. Entonces
+`|W(H4)| = 2·7200 = 14400 = 2·12·20·30`, con exponentes `1, 11, 19, 29`, y las
+`120` reflexiones en las raíces están en el grupo: es `H₄`.
+
+### Cierre del bloque
+
+`limites` publica `16` clases, índice `16`, `240` raíces, `720` aristas,
+`1 200` triángulos, `600` tetraedros, `5` celdas por arista, `14 400` y
+`306 049` puntos en la bola de radio `4`. El índice sube a `v0.31.0` y
+`H_UNI_1`–`H_UNI_147` (`4` fundacionales y `143` teoremas).
+
+---
+
+## 9. Caminos de expansión de mayor alcance
 
 | camino | qué añade | coste | riesgo |
 |---|---|---|---|
@@ -357,7 +407,7 @@ mejora de herramienta con mejor relación coste/beneficio y no toca ninguna ley.
 
 ---
 
-## 9. Reglas de oro para cualquier extensión
+## 10. Reglas de oro para cualquier extensión
 
 1. Solo `int`, `Fraction`, `F_p` y `Q(√5)`; cero `float`, red, reloj y rutas
    absolutas en los artefactos.
@@ -373,7 +423,7 @@ mejora de herramienta con mejor relación coste/beneficio y no toca ninguna ley.
 
 ---
 
-## 10. Hipótesis abiertas
+## 11. Hipótesis abiertas
 
 - `H2` (mapa `B` y su compatibilidad con las lentes) sigue abierta.
 - `H5` queda **refutada** en su forma fuerte; la versión estratificada
@@ -387,5 +437,9 @@ mejora de herramienta con mejor relación coste/beneficio y no toca ninguna ley.
 - **600-celdas:** cerrada. `H_UNI_136` certifica `rango R = 470` sobre `Q(√5)`
   con cota superior de movimientos triviales y rango modular exacto en siete
   primos; `s = 250`, `dim W = 115` y `dim W₊ = 55` son ya invariantes publicados.
+- **Galois:** la involución `σ(p, r) = (p + r, −r)` del anillo icosiano no
+  preserva `2I`, pero sí el reticulado: `σ(L)` es otra copia de `E₈` con
+  `[L : L ∩ σ(L)] = 4` y `[Z⁸ : L ∩ σ(L)] = 64`. Es el frente abierto que
+  hereda `v0.31.0` y el candidato natural para `v0.32.0`.
 - Auditor externo `--auditar-marco-externo`, certificación en `Z[ζ₅]` y familia
-  simétrica `t = 2` (`H3`): propuestos para `v0.31.0`.
+  simétrica `t = 2` (`H3`): propuestos.

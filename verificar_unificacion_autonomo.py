@@ -180,7 +180,7 @@ import sys
 from fractions import Fraction
 
 ESQUEMA = "RECIBO_UNIFICADO_CORPUS"
-VERSION = "0.30.0"
+VERSION = "0.31.0"
 INSTANCIAS = ["arbol_abierto", "ciclo_3_frustrado", "ciclo_4_consistente"]
 LENTES = [
     "algebra_fp",
@@ -9475,6 +9475,645 @@ def _ri_datos():
     }
 
 
+# ---------------------------------------------------------------------------
+# E8 icosiana (v0.31.0): recomputo autonomo de H_UNI_145-147
+# ---------------------------------------------------------------------------
+
+_IE_MEMO = {}
+_IE_DIM = 8
+_IE_NIVELES = (4, 8, 12, 16)
+_IE_COTA = 16
+_IE_THETA_E8 = (240, 2160, 6720, 17520)
+_IE_THETA_OTRAS = (128, 1024, 3584, 8192)
+_IE_EXPONENTES = (1, 11, 19, 29)
+_IE_ORDEN_W = 14400
+
+
+def _ie_partes(valor):
+    """Descompone ``valor = p + r phi`` con ``p, r`` racionales."""
+    a, b = valor.a, valor.b
+    r = 2 * b
+    p = a - b
+    if p + r * _RI_PHI != valor:
+        raise ArithmeticError("descomposicion (1, phi) invalida")
+    return p, r
+
+
+def _ie_dobles(v):
+    """Coordenadas enteras ``d = 2 (p, r)`` de un cuaternion."""
+    salida = []
+    for valor in v:
+        p, r = _ie_partes(valor)
+        for parte in (2 * p, 2 * r):
+            if parte.denominator != 1:
+                raise ArithmeticError("coordenada no entera")
+            salida.append(int(parte))
+    return tuple(salida)
+
+
+def _ie_conj(x):
+    return (x[0], -x[1], -x[2], -x[3])
+
+
+def _ie_producto(a, b):
+    """``<a, b> = Re(b conj(a))`` para icosianos."""
+    return _ri_qmul(b, _ie_conj(a))[0]
+
+
+def _ie_smith(matriz):
+    """Forma normal de Smith con la transformacion izquierda ``U``."""
+    m = len(matriz)
+    n = len(matriz[0]) if m else 0
+    A = [[int(valor) for valor in fila] for fila in matriz]
+    U = [[1 if i == j else 0 for j in range(m)] for i in range(m)]
+
+    def suma_filas(i, j, c):
+        A[i] = [x + c * y for x, y in zip(A[i], A[j])]
+        U[i] = [x + c * y for x, y in zip(U[i], U[j])]
+
+    def cambia_filas(i, j):
+        A[i], A[j] = A[j], A[i]
+        U[i], U[j] = U[j], U[i]
+
+    def escala_fila(i, c):
+        A[i] = [c * x for x in A[i]]
+        U[i] = [c * x for x in U[i]]
+
+    def suma_columnas(i, j, c):
+        for fila in A:
+            fila[i] += c * fila[j]
+
+    def cambia_columnas(i, j):
+        for fila in A:
+            fila[i], fila[j] = fila[j], fila[i]
+
+    k = 0
+    while k < m and k < n:
+        pivote = None
+        for i in range(k, m):
+            for j in range(k, n):
+                valor = A[i][j]
+                if valor and (pivote is None
+                              or abs(valor) < abs(pivote[0])):
+                    pivote = (valor, i, j)
+        if pivote is None:
+            break
+        cambia_filas(k, pivote[1])
+        cambia_columnas(k, pivote[2])
+        while True:
+            limpio = True
+            for j in range(k + 1, n):
+                if A[k][j]:
+                    suma_columnas(j, k, -(A[k][j] // A[k][k]))
+                    if A[k][j]:
+                        cambia_columnas(j, k)
+                        limpio = False
+                        break
+            if not limpio:
+                continue
+            for i in range(k + 1, m):
+                if A[i][k]:
+                    suma_filas(i, k, -(A[i][k] // A[k][k]))
+                    if A[i][k]:
+                        cambia_filas(i, k)
+                        limpio = False
+                        break
+            if not limpio:
+                continue
+            resto = None
+            for i in range(k + 1, m):
+                for j in range(k + 1, n):
+                    if A[i][j] % A[k][k]:
+                        resto = i
+                        break
+                if resto is not None:
+                    break
+            if resto is not None:
+                suma_filas(k, resto, 1)
+                continue
+            break
+        if A[k][k] < 0:
+            escala_fila(k, -1)
+        k += 1
+    return A, U
+
+
+def _ie_clasificador(raices):
+    """Invariantes de la red de raices y mapa de clases ``Z^8 / L``."""
+    matriz = [[u[i] for u in raices] for i in range(_IE_DIM)]
+    A, U = _ie_smith(matriz)
+    invariantes = [A[i][i] for i in range(_IE_DIM)]
+    indice = 1
+    for valor in invariantes:
+        if valor == 0:
+            raise ArithmeticError("red de rango incompleto")
+        indice *= valor
+    pivotes = [i for i in range(_IE_DIM) if invariantes[i] != 1]
+
+    def clase(u):
+        w = [sum(U[i][k] * u[k] for k in range(_IE_DIM))
+             for i in range(_IE_DIM)]
+        return tuple(w[i] % invariantes[i] for i in pivotes)
+
+    cero = (0,) * len(pivotes)
+    por_paridad = {}
+    for mascara in range(2 ** _IE_DIM):
+        por_paridad[mascara] = clase(
+            tuple((mascara >> k) & 1 for k in range(_IE_DIM)))
+    dos_en_red = all(
+        clase(tuple(2 if k == i else 0 for k in range(_IE_DIM))) == cero
+        for i in range(_IE_DIM))
+    return {
+        "invariantes": invariantes,
+        "indice": indice,
+        "pivotes": pivotes,
+        "cero": cero,
+        "clase": clase,
+        "por_paridad": por_paridad,
+        "dos_en_red": bool(dos_en_red),
+        "paridad_biyectiva": (len(set(por_paridad.values()))
+                              == 2 ** len(pivotes)),
+    }
+
+
+def _ie_bola(cota):
+    """Vectores enteros de ``sum u_k^2 <= cota``, por recursion."""
+    salida = []
+    valores = [0] * _IE_DIM
+
+    def recorrer(k, suma):
+        if k == _IE_DIM:
+            salida.append(tuple(valores))
+            return
+        tope = 0
+        while (tope + 1) * (tope + 1) <= cota - suma:
+            tope += 1
+        for x in range(-tope, tope + 1):
+            valores[k] = x
+            recorrer(k + 1, suma + x * x)
+
+    recorrer(0, 0)
+    return salida
+
+
+def _ie_r8(n):
+    """``r_8(n) = 16 sum_{d|n} (-1)^(n+d) d^3``."""
+    total = 0
+    for d in range(1, n + 1):
+        if n % d == 0:
+            total += (-1) ** (n + d) * d ** 3
+    return 16 * total
+
+
+def _ie_theta_datos():
+    """``H_UNI_145``: serie theta de ``L`` y reparto de ``r_8``."""
+    if "theta" in _IE_MEMO:
+        return _IE_MEMO["theta"]
+    vertices = _ri_grupo()["vertices"]
+    unidades = sorted({_ie_dobles(v) for v in vertices})
+    dobladas = sorted({_ie_dobles(tuple(valor * _RI_PHI for valor in v))
+                       for v in vertices})
+    raices = sorted(set(unidades) | set(dobladas))
+    clasificador = _ie_clasificador(raices)
+    clase = clasificador["clase"]
+    cero = clasificador["cero"]
+    paridad = clasificador["por_paridad"]
+
+    conteo = {}
+    valores = [0] * _IE_DIM
+
+    def recorrer(k, suma, mascara):
+        if k == _IE_DIM:
+            clave = (suma, paridad[mascara])
+            conteo[clave] = conteo.get(clave, 0) + 1
+            return
+        tope = 0
+        while (tope + 1) * (tope + 1) <= _IE_COTA - suma:
+            tope += 1
+        for x in range(-tope, tope + 1):
+            valores[k] = x
+            recorrer(k + 1, suma + x * x, mascara | ((x & 1) << k))
+
+    recorrer(0, 0, 0)
+
+    theta_cero = [conteo.get((nivel, cero), 0) for nivel in _IE_NIVELES]
+    presentes = {clave[1] for clave in conteo if clave[0] in _IE_NIVELES}
+    otras = {presente: [conteo.get((nivel, presente), 0)
+                        for nivel in _IE_NIVELES]
+             for presente in presentes if presente != cero}
+    clases_por_nivel = [len({clave[1] for clave in conteo
+                             if clave[0] == nivel})
+                        for nivel in _IE_NIVELES]
+    valores_otras = sorted({tuple(fila) for fila in otras.values()})
+    r8 = [sum(cuenta for clave, cuenta in conteo.items()
+              if clave[0] == nivel) for nivel in _IE_NIVELES]
+    r8_formula = [_ie_r8(nivel) for nivel in _IE_NIVELES]
+
+    minimales = {u for u in _ie_bola(4)
+                 if sum(x * x for x in u) == 4 and clase(u) == cero}
+    identidad = all(
+        r8[k] == theta_cero[k] + len(otras) * _IE_THETA_OTRAS[k]
+        for k in range(len(_IE_NIVELES)))
+    datos = {
+        "unidades": len(unidades),
+        "phi_unidades": len(dobladas),
+        "raices": len(raices),
+        "disjuntas": len(set(unidades) & set(dobladas)) == 0,
+        "normas": sorted({sum(x * x for x in u) for u in raices}),
+        "invariantes": clasificador["invariantes"],
+        "indice": clasificador["indice"],
+        "clases": clasificador["indice"],
+        "dos_en_red": clasificador["dos_en_red"],
+        "paridad_biyectiva": clasificador["paridad_biyectiva"],
+        "clases_por_nivel": clases_por_nivel,
+        "niveles": list(_IE_NIVELES),
+        "theta_clase_cero": theta_cero,
+        "theta_otras": [list(fila) for fila in valores_otras],
+        "otras_cuentas": len(otras),
+        "r8": r8,
+        "r8_formula": r8_formula,
+        "identidad": bool(identidad),
+        "minimales_cero": len(minimales),
+        "minimales_iguales": bool(minimales == set(raices)),
+        "puntos_bola": sum(conteo.values()),
+    }
+    _IE_MEMO["theta"] = datos
+    return datos
+
+
+def _ie_celdas_datos():
+    """``H_UNI_146``: triangulos y tetraedros del grafo de Cayley."""
+    if "celdas" in _IE_MEMO:
+        return _IE_MEMO["celdas"]
+    grupo = _ri_grupo()
+    vertices = grupo["vertices"]
+    n = len(vertices)
+    aristas = tuple(_ri_grafo(grupo)["aristas"])
+
+    adyacencia = [set() for _ in range(n)]
+    for i, j in aristas:
+        adyacencia[i].add(j)
+        adyacencia[j].add(i)
+
+    triangulos = []
+    for i, j in aristas:
+        for k in adyacencia[i] & adyacencia[j]:
+            if k > j:
+                triangulos.append((i, j, k))
+    triangulos.sort()
+
+    celdas = []
+    for i, j, k in triangulos:
+        for l in adyacencia[i] & adyacencia[j] & adyacencia[k]:
+            if l > k:
+                celdas.append((i, j, k, l))
+    celdas.sort()
+
+    regular = all(
+        _ie_producto(vertices[celda[a]], vertices[celda[b]]) == _RI_PHI_MEDIO
+        for celda in celdas
+        for a in range(4) for b in range(a + 1, 4))
+
+    distribucion = {}
+    for i in range(n):
+        for j in range(i + 1, n):
+            texto = _rpd_texto(_ie_producto(vertices[i], vertices[j]))
+            distribucion[texto] = distribucion.get(texto, 0) + 1
+
+    por_vertice = {}
+    por_arista = {}
+    por_triangulo = {}
+    for celda in celdas:
+        for v in celda:
+            por_vertice[v] = por_vertice.get(v, 0) + 1
+        for a in range(4):
+            for b in range(a + 1, 4):
+                par = (celda[a], celda[b])
+                por_arista[par] = por_arista.get(par, 0) + 1
+        for a in range(4):
+            for b in range(a + 1, 4):
+                for c in range(b + 1, 4):
+                    terna = (celda[a], celda[b], celda[c])
+                    por_triangulo[terna] = por_triangulo.get(terna, 0) + 1
+
+    datos = {
+        "vertices": n,
+        "aristas": len(aristas),
+        "triangulos": len(triangulos),
+        "tetraedros": len(celdas),
+        "regular": bool(regular),
+        "producto_arista": _rpd_texto(_RI_PHI_MEDIO),
+        "distribucion": {clave: distribucion[clave]
+                         for clave in sorted(distribucion)},
+        "f_vector": [n, len(aristas), len(triangulos), len(celdas)],
+        "euler": n - len(aristas) + len(triangulos) - len(celdas),
+        "celdas_por_vertice": sorted(set(por_vertice.values())),
+        "celdas_por_arista": sorted(set(por_arista.values())),
+        "celdas_por_triangulo": sorted(set(por_triangulo.values())),
+        "vertices_cubiertos": len(por_vertice),
+        "aristas_cubiertas": len(por_arista),
+        "triangulos_cubiertos": len(por_triangulo),
+        "triangulos_exactos": set(por_triangulo) == set(triangulos),
+        "aristas_exactas": set(por_arista) == set(aristas),
+    }
+    _IE_MEMO["celdas"] = datos
+    return datos
+
+
+def _ie_cierre(generadores, n):
+    """Clausura de un conjunto de permutaciones (``bytes``)."""
+    identidad = bytes(range(n))
+    visto = {identidad}
+    frontera = [identidad]
+    while frontera:
+        nueva = []
+        for x in frontera:
+            for g in generadores:
+                y = bytes(map(g.__getitem__, x))
+                if y not in visto:
+                    visto.add(y)
+                    nueva.append(y)
+        frontera = nueva
+    return visto
+
+
+def _ie_simetria_datos():
+    """``H_UNI_147``: ``|W(H4)| = 14400`` por clausura exacta."""
+    if "simetria" in _IE_MEMO:
+        return _IE_MEMO["simetria"]
+    grupo = _ri_grupo()
+    vertices = grupo["vertices"]
+    tabla = grupo["tabla"]
+    ordenes = grupo["ordenes"]
+    indice = grupo["indice"]
+    e = grupo["identidad"]
+    n = len(vertices)
+
+    def subgrupo(generadores):
+        visto = {e}
+        frontera = [e]
+        while frontera:
+            nueva = []
+            for x in frontera:
+                for g in generadores:
+                    y = tabla[g][x]
+                    if y not in visto:
+                        visto.add(y)
+                        nueva.append(y)
+            frontera = nueva
+        return visto
+
+    generadores = None
+    for g1 in [g for g in range(n) if ordenes[g] == 6]:
+        for g2 in [g for g in range(n) if ordenes[g] == 10]:
+            if len(subgrupo((g1, g2))) == n:
+                generadores = (g1, g2)
+                break
+        if generadores is not None:
+            break
+    if generadores is None:
+        raise ArithmeticError("no se hallaron dos generadores")
+
+    izquierda = [bytes(tabla[g][i] for i in range(n)) for g in generadores]
+    derecha = [bytes(tabla[i][g] for i in range(n)) for g in generadores]
+
+    imagen = _ie_cierre(izquierda + derecha, n)
+    if len(imagen) * 2 != n * n:
+        raise ArithmeticError("la imagen no tiene orden 7200")
+
+    centro = grupo["centro"]
+    if len(centro) != 2:
+        raise ArithmeticError("centro inesperado")
+    antipoda = next(c for c in centro if c != e)
+
+    def reflejo(i):
+        a, b, c, d = vertices[i]
+        return indice[(-a, b, c, d)]
+
+    reflexion = bytes(reflejo(i) for i in range(n))
+    normaliza = all(bytes(map(reflexion.__getitem__,
+                             bytes(map(p.__getitem__, reflexion))))
+                    in imagen for p in imagen)
+    fuera = reflexion not in imagen
+
+    total = _ie_cierre(izquierda + derecha + [reflexion], n)
+    if len(total) != 2 * len(imagen):
+        raise ArithmeticError("el orden del grupo no se duplica")
+
+    def espejo(i, j):
+        x = vertices[i]
+        v = vertices[j]
+        escala = 2 * _ie_producto(x, v)
+        return (x[0] - escala * v[0], x[1] - escala * v[1],
+                x[2] - escala * v[2], x[3] - escala * v[3])
+
+    reflexiones = 0
+    for j in range(n):
+        permutacion = bytes(indice[espejo(i, j)] for i in range(n))
+        if permutacion in total:
+            reflexiones += 1
+
+    producto = 1
+    for exponente in _IE_EXPONENTES:
+        producto *= exponente + 1
+
+    datos = {
+        "orden_unidades": n,
+        "ordenes_generadores": [ordenes[g] for g in generadores],
+        "imagen": len(imagen),
+        "nucleo": (n * n) // len(imagen),
+        "antipoda": antipoda,
+        "reflexion": "diag(-1,1,1,1) = -conj",
+        "reflexion_fuera": bool(fuera),
+        "normaliza": bool(normaliza),
+        "orden": len(total),
+        "cociente": len(total) // len(imagen),
+        "reflexiones_raiz": reflexiones,
+        "todas_reflexiones": reflexiones == n,
+        "exponentes": list(_IE_EXPONENTES),
+        "orden_por_exponentes": producto,
+    }
+    _IE_MEMO["simetria"] = datos
+    return datos
+
+
+def _ie_datos():
+    """Recomputa ``H_UNI_145``-``H_UNI_147`` sin importar el paquete."""
+    theta = _ie_theta_datos()
+    celdas = _ie_celdas_datos()
+    simetria = _ie_simetria_datos()
+
+    ok_145 = bool(
+        theta["unidades"] == 120 and theta["phi_unidades"] == 120
+        and theta["raices"] == 240 and theta["disjuntas"] is True
+        and theta["normas"] == [4]
+        and theta["invariantes"] == [1, 1, 1, 1, 2, 2, 2, 2]
+        and theta["indice"] == 16 and theta["clases"] == 16
+        and theta["dos_en_red"] is True
+        and theta["paridad_biyectiva"] is True
+        and theta["clases_por_nivel"] == [8, 8, 8, 8]
+        and theta["theta_clase_cero"] == list(_IE_THETA_E8)
+        and theta["theta_otras"] == [list(_IE_THETA_OTRAS)]
+        and theta["otras_cuentas"] == 7
+        and theta["r8"] == theta["r8_formula"]
+        and theta["identidad"] is True
+        and theta["minimales_cero"] == 240
+        and theta["minimales_iguales"] is True)
+    ok_146 = bool(
+        celdas["vertices"] == 120 and celdas["aristas"] == 720
+        and celdas["triangulos"] == 1200 and celdas["tetraedros"] == 600
+        and celdas["regular"] is True
+        and celdas["f_vector"] == [120, 720, 1200, 600]
+        and celdas["euler"] == 0
+        and celdas["celdas_por_vertice"] == [20]
+        and celdas["celdas_por_arista"] == [5]
+        and celdas["celdas_por_triangulo"] == [2]
+        and celdas["vertices_cubiertos"] == 120
+        and celdas["aristas_cubiertas"] == 720
+        and celdas["triangulos_cubiertos"] == 1200
+        and celdas["triangulos_exactos"] is True
+        and celdas["aristas_exactas"] is True)
+    ok_147 = bool(
+        simetria["orden_unidades"] == 120
+        and simetria["ordenes_generadores"] == [6, 10]
+        and simetria["imagen"] == 7200 and simetria["nucleo"] == 2
+        and simetria["reflexion_fuera"] is True
+        and simetria["normaliza"] is True
+        and simetria["orden"] == _IE_ORDEN_W
+        and simetria["cociente"] == 2
+        and simetria["todas_reflexiones"] is True
+        and simetria["orden_por_exponentes"] == _IE_ORDEN_W)
+
+    leyes = {
+        "H_UNI_145": {
+            "detalle": {
+                "raices": theta["raices"],
+                "invariantes": list(theta["invariantes"]),
+                "indice": theta["indice"],
+                "clases": theta["clases"],
+                "clases_por_nivel": list(theta["clases_por_nivel"]),
+                "niveles": list(theta["niveles"]),
+                "theta_clase_cero": list(theta["theta_clase_cero"]),
+                "theta_otras": [list(fila) for fila in theta["theta_otras"]],
+                "otras_cuentas": theta["otras_cuentas"],
+                "r8": list(theta["r8"]),
+                "r8_formula": list(theta["r8_formula"]),
+                "minimales_cero": theta["minimales_cero"],
+                "puntos_bola": theta["puntos_bola"],
+                "concordancia_v030": {
+                    "indice": 16, "det_gram": 256,
+                    "referencia": "H_UNI_144"},
+                "formula_r8": "r_8(n) = 16 sum_{d|n} (-1)^(n+d) d^3",
+            },
+            "identificacion": "theta_L = theta_E8",
+            "se_cumple": ok_145,
+        },
+        "H_UNI_146": {
+            "detalle": {
+                "vertices": celdas["vertices"],
+                "aristas": celdas["aristas"],
+                "triangulos": celdas["triangulos"],
+                "tetraedros": celdas["tetraedros"],
+                "regular": celdas["regular"],
+                "producto_arista": celdas["producto_arista"],
+                "f_vector": list(celdas["f_vector"]),
+                "euler": celdas["euler"],
+                "celdas_por_vertice": list(celdas["celdas_por_vertice"]),
+                "celdas_por_arista": list(celdas["celdas_por_arista"]),
+                "celdas_por_triangulo": list(
+                    celdas["celdas_por_triangulo"]),
+                "distribucion": dict(celdas["distribucion"]),
+            },
+            "identificacion": "600-celdas = cliques del grafo de Cayley",
+            "se_cumple": ok_146,
+        },
+        "H_UNI_147": {
+            "detalle": {
+                "orden_unidades": simetria["orden_unidades"],
+                "ordenes_generadores": list(simetria["ordenes_generadores"]),
+                "imagen": simetria["imagen"],
+                "nucleo": simetria["nucleo"],
+                "reflexion": simetria["reflexion"],
+                "reflexion_fuera": simetria["reflexion_fuera"],
+                "normaliza": simetria["normaliza"],
+                "orden": simetria["orden"],
+                "cociente": simetria["cociente"],
+                "reflexiones_raiz": simetria["reflexiones_raiz"],
+                "exponentes": list(simetria["exponentes"]),
+                "orden_por_exponentes": simetria["orden_por_exponentes"],
+                "formula": "|W(H4)| = |2I|^2 / 2 * 2 = 14400",
+            },
+            "identificacion": "W(H4)",
+            "se_cumple": ok_147,
+        },
+    }
+
+    return {
+        "serie_theta": {
+            "raices": theta["raices"],
+            "unidades": theta["unidades"],
+            "phi_unidades": theta["phi_unidades"],
+            "disjuntas": theta["disjuntas"],
+            "normas": list(theta["normas"]),
+            "invariantes": list(theta["invariantes"]),
+            "indice": theta["indice"],
+            "clases": theta["clases"],
+            "clases_por_nivel": list(theta["clases_por_nivel"]),
+            "niveles": list(theta["niveles"]),
+            "theta_clase_cero": list(theta["theta_clase_cero"]),
+            "theta_otras": [list(fila) for fila in theta["theta_otras"]],
+            "otras_cuentas": theta["otras_cuentas"],
+            "r8": list(theta["r8"]),
+            "r8_formula": list(theta["r8_formula"]),
+            "minimales_cero": theta["minimales_cero"],
+            "puntos_bola": theta["puntos_bola"],
+            "dos_en_red": theta["dos_en_red"],
+        },
+        "celdas_combinatorias": {
+            "vertices": celdas["vertices"],
+            "aristas": celdas["aristas"],
+            "triangulos": celdas["triangulos"],
+            "tetraedros": celdas["tetraedros"],
+            "regular": celdas["regular"],
+            "producto_arista": celdas["producto_arista"],
+            "f_vector": list(celdas["f_vector"]),
+            "euler": celdas["euler"],
+            "celdas_por_vertice": list(celdas["celdas_por_vertice"]),
+            "celdas_por_arista": list(celdas["celdas_por_arista"]),
+            "celdas_por_triangulo": list(celdas["celdas_por_triangulo"]),
+            "distribucion": dict(celdas["distribucion"]),
+        },
+        "grupo_simetria": {
+            "orden_unidades": simetria["orden_unidades"],
+            "ordenes_generadores": list(simetria["ordenes_generadores"]),
+            "imagen": simetria["imagen"],
+            "nucleo": simetria["nucleo"],
+            "reflexion": simetria["reflexion"],
+            "reflexion_fuera": simetria["reflexion_fuera"],
+            "normaliza": simetria["normaliza"],
+            "orden": simetria["orden"],
+            "cociente": simetria["cociente"],
+            "reflexiones_raiz": simetria["reflexiones_raiz"],
+            "exponentes": list(simetria["exponentes"]),
+            "orden_por_exponentes": simetria["orden_por_exponentes"],
+        },
+        "leyes": leyes,
+        "todas": bool(ok_145 and ok_146 and ok_147),
+        "limites": {
+            "raices": theta["raices"],
+            "indice": theta["indice"],
+            "clases": theta["clases"],
+            "puntos_bola": theta["puntos_bola"],
+            "aristas": celdas["aristas"],
+            "triangulos": celdas["triangulos"],
+            "tetraedros": celdas["tetraedros"],
+            "celdas_por_arista": celdas["celdas_por_arista"][0],
+            "orden_W_H4": simetria["orden"],
+            "leyes": len(leyes),
+        },
+    }
+
+
 def _indice_comprobaciones(recibo, indice):
     """Comprueba el indice progresivo ``ESTADO_PROGRESIVO_PUENTE.json``."""
     comprobaciones = []
@@ -9482,8 +10121,8 @@ def _indice_comprobaciones(recibo, indice):
     def check(nombre, ok, detalle=None):
         comprobaciones.append((nombre, bool(ok), detalle))
 
-    versiones = ["v0.%d.0" % i for i in range(1, 31)]
-    leyes = ["H_UNI_%d" % i for i in range(1, 145)]
+    versiones = ["v0.%d.0" % i for i in range(1, 32)]
+    leyes = ["H_UNI_%d" % i for i in range(1, 148)]
     check("indice_esquema",
           indice.get("esquema") == "ESTADO_PROGRESIVO_PUENTE")
     check("indice_version", indice.get("version") == VERSION)
@@ -9491,11 +10130,11 @@ def _indice_comprobaciones(recibo, indice):
     check("indice_leyes", indice.get("leyes") == leyes)
     conteos = indice.get("conteos", {})
     check("indice_conteos",
-          conteos.get("versiones") == 30
-          and conteos.get("leyes") == 144
+          conteos.get("versiones") == 31
+          and conteos.get("leyes") == 147
           and conteos.get("fundacionales") == 4
-          and conteos.get("teoremas") == 140
-          and conteos.get("leyes_verificadas") == 144
+          and conteos.get("teoremas") == 143
+          and conteos.get("leyes_verificadas") == 147
           and conteos.get("sin_duplicados") is True
           and conteos.get("sin_huecos") is True)
     bloques = indice.get("bloques", {})
@@ -9505,7 +10144,7 @@ def _indice_comprobaciones(recibo, indice):
     planas = [ley for version in versiones
               for ley in por_version.get(version, [])]
     check("indice_reparto_completo",
-          len(planas) == 144 and len(set(planas)) == 144
+          len(planas) == 147 and len(set(planas)) == 147
           and set(planas) == set(leyes))
     coincide = True
     for version, claves in bloques.items():
@@ -9587,7 +10226,20 @@ def _indice_comprobaciones(recibo, indice):
         "raices_e8": 240,
         "det_gram_e8_doblada": 256,
         "indice_e8_z8": 16,
-        "bloque_ultimo": "representacion_icosiana"})
+        "raices_icosianas_e8": 240,
+        "clases_cociente_e8": 16,
+        "clases_por_nivel_theta": [8, 8, 8, 8],
+        "niveles_theta": [4, 8, 12, 16],
+        "serie_r8": [1136, 9328, 31808, 74864],
+        "f_vector_600": [120, 720, 1200, 600],
+        "euler_600": 0,
+        "celdas_por_arista_600": 5,
+        "orden_W_H4": 14400,
+        "imagen_W_H4_unidades": 7200,
+        "nucleo_W_H4": 2,
+        "exponentes_H4": [1, 11, 19, 29],
+        "puntos_bola_theta": 306049,
+        "bloque_ultimo": "icosianos_e8"})
     check("indice_sin_float", not _tiene_float(indice))
     check("indice_sin_rutas", not _tiene_ruta(indice))
     return comprobaciones
@@ -12607,6 +13259,48 @@ def verificar(recibo, indice=None):
         "orbitas_aristas": 6, "irreps": 9, "dim_autotensiones": 250,
         "norma_autotensiones": 534, "raices": 240, "rango_e8": 8, "leyes": 3})
     check("ri_todas", ri.get("todas") is True)
+
+    ie = recibo.get("icosianos_e8", {})
+    check("ie_presente", isinstance(ie, dict) and bool(ie))
+    check("ie_claves",
+          set(ie) == {"serie_theta", "celdas_combinatorias",
+                      "grupo_simetria", "leyes", "todas", "limites"},
+          sorted(ie))
+    ie_auto = _gac_jsonable(_ie_datos())
+    for clave in ("serie_theta", "celdas_combinatorias", "grupo_simetria",
+                  "limites"):
+        check("ie_%s" % clave,
+              _gac_jsonable(_datos_ley(ie.get(clave, {}))) == ie_auto[clave])
+    ie_leyes = ie.get("leyes", {})
+    ie_nombres = ("H_UNI_145", "H_UNI_146", "H_UNI_147")
+    check("ie_leyes_claves", set(ie_leyes) == set(ie_nombres),
+          sorted(ie_leyes))
+    for nombre in ie_nombres:
+        ley = ie_leyes.get(nombre, {})
+        check("%s: ie_se_cumple" % nombre,
+              ley.get("se_cumple") is True and ley.get("nombre") == nombre
+              and ley.get("sin_float") is True
+              and ley.get("sin_rutas_absolutas") is True)
+        check("ie_ley_%s_datos" % nombre,
+              _gac_jsonable(_datos_ley(ley))
+              == _gac_jsonable(_datos_ley(ie_auto["leyes"][nombre])))
+    check("ie_145_testigo",
+          ie_auto["leyes"]["H_UNI_145"]["detalle"]["invariantes"]
+          == [1, 1, 1, 1, 2, 2, 2, 2]
+          and ie_auto["leyes"]["H_UNI_145"]["detalle"]["r8"]
+          == [1136, 9328, 31808, 74864])
+    check("ie_146_testigo",
+          ie_auto["leyes"]["H_UNI_146"]["detalle"]["f_vector"]
+          == [120, 720, 1200, 600]
+          and ie_auto["leyes"]["H_UNI_146"]["detalle"]["euler"] == 0)
+    check("ie_147_testigo",
+          ie_auto["leyes"]["H_UNI_147"]["detalle"]["orden"] == 14400
+          and ie_auto["leyes"]["H_UNI_147"]["detalle"]["nucleo"] == 2)
+    check("ie_limites_testigo", ie.get("limites") == {
+        "raices": 240, "indice": 16, "clases": 16, "puntos_bola": 306049,
+        "aristas": 720, "triangulos": 1200, "tetraedros": 600,
+        "celdas_por_arista": 5, "orden_W_H4": 14400, "leyes": 3})
+    check("ie_todas", ie.get("todas") is True)
 
     consistencia = recibo.get("consistencia", {})
     afirmaciones = consistencia.get("afirmaciones", [])

@@ -1,8 +1,8 @@
-"""Indice progresivo del corpus (``v0.30.0``, ``H_UNI_144``).
+"""Indice progresivo del corpus (``v0.31.0``, ``H_UNI_147``).
 
 El indice ``ESTADO_PROGRESIVO_PUENTE.json`` publica, de forma determinista,
-la lista de versiones ``v0.1.0``-``v0.30.0``, la lista completa de leyes
-``H_UNI_1``-``H_UNI_144``, el reparto de leyes por version y los conteos e
+la lista de versiones ``v0.1.0``-``v0.31.0``, la lista completa de leyes
+``H_UNI_1``-``H_UNI_147``, el reparto de leyes por version y los conteos e
 invariantes clave del corpus.  Se construye desde el recibo (solo nombres y
 estructura, nunca valores de sello) y no contiene ``float``, red, reloj ni
 rutas absolutas.
@@ -11,8 +11,8 @@ rutas absolutas.
 from . import __version__
 
 ESQUEMA = "ESTADO_PROGRESIVO_PUENTE"
-VERSIONES = tuple("v0.%d.0" % i for i in range(1, 31))
-LEYES = tuple("H_UNI_%d" % i for i in range(1, 145))
+VERSIONES = tuple("v0.%d.0" % i for i in range(1, 32))
+LEYES = tuple("H_UNI_%d" % i for i in range(1, 148))
 FUNDACIONALES = tuple("H_UNI_%d" % i for i in range(1, 5))
 
 #: Reparto aditivo: version -> claves de primer nivel del recibo.
@@ -48,6 +48,7 @@ BLOQUES = {
     "v0.28.0": ("sesenta_celdas_y_cables",),
     "v0.29.0": ("puente_matroidal",),
     "v0.30.0": ("representacion_icosiana",),
+    "v0.31.0": ("icosianos_e8",),
 }
 
 #: Invariantes exactos del bloque ``v0.28.0`` (constantes del corpus).
@@ -117,7 +118,20 @@ INVARIANTES = {
     "raices_e8": 240,
     "det_gram_e8_doblada": 256,
     "indice_e8_z8": 16,
-    "bloque_ultimo": "representacion_icosiana",
+    "raices_icosianas_e8": 240,
+    "clases_cociente_e8": 16,
+    "clases_por_nivel_theta": [8, 8, 8, 8],
+    "niveles_theta": [4, 8, 12, 16],
+    "serie_r8": [1136, 9328, 31808, 74864],
+    "f_vector_600": [120, 720, 1200, 600],
+    "euler_600": 0,
+    "celdas_por_arista_600": 5,
+    "orden_W_H4": 14400,
+    "imagen_W_H4_unidades": 7200,
+    "nucleo_W_H4": 2,
+    "exponentes_H4": [1, 11, 19, 29],
+    "puntos_bola_theta": 306049,
+    "bloque_ultimo": "icosianos_e8",
 }
 
 
