@@ -223,7 +223,8 @@ nucleo ``2``, de orden ``14400 = 2*12*20*30`` por los exponentes
 """
 
 from . import __version__
-from . import algebra_fp, bellman_exacto, cohomologia_stokes, frontera_entera
+from . import algebra_fp, bellman_exacto, cache_recibo, cohomologia_stokes
+from . import frontera_entera
 from . import (
     alexander,
     atlas_prestress_estructural,
@@ -457,8 +458,8 @@ def _consistencia(instancias):
     }
 
 
-def construir_recibo():
-    """Construye el recibo completo, determinista y sellado."""
+def _cuerpo_recibo():
+    """Construye el recibo completo desde cero, determinista y sellado."""
     claves = list(familia().keys())
     instancias = {}
     for clave in claves:
@@ -596,3 +597,26 @@ def construir_recibo():
     }
     cuerpo["consistencia"] = _consistencia(instancias)
     return sellar(cuerpo)
+
+
+def construir_recibo(cache=None):
+    """Recibo completo, determinista y sellado.
+
+    Con ``cache=True`` (o ``cache=None`` y ``PUENTE_CACHE=1``) se reutiliza
+    el recibo guardado si la clave ``(version, huella de los modulos)``
+    coincide y el sello se reproduce; en cualquier otro caso se construye
+    desde cero.  ``cache=False`` desactiva la cache aunque la variable de
+    entorno este puesta: lo usan ``--generar`` y la recomputacion, que deben
+    ser independientes de lo guardado en disco.
+    """
+    if cache is None:
+        cache = cache_recibo.activa()
+    if not cache:
+        return _cuerpo_recibo()
+    clave = cache_recibo.clave(__version__)
+    guardado = cache_recibo.leer(clave, __version__)
+    if guardado is not None:
+        return guardado
+    recibo = _cuerpo_recibo()
+    cache_recibo.escribir(clave, recibo)
+    return recibo

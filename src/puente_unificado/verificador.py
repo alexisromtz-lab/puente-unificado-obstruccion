@@ -4542,7 +4542,12 @@ def verificar_estructura(recibo):
 
 
 def verificar_por_recomputo(recibo):
-    reconstruido = construir_recibo()
+    """Recomputa el recibo desde cero y lo compara con el declarado.
+
+    Nunca usa la cache: comparar una entrada de cache consigo misma no
+    probaria nada.
+    """
+    reconstruido = construir_recibo(cache=False)
     igual = json_canonico(reconstruido) == json_canonico(recibo)
     return {
         "ok": igual,

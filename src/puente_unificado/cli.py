@@ -35,7 +35,7 @@ def _ruta(ruta):
 
 
 def generar(ruta=NOMBRE_POR_DEFECTO):
-    recibo = construir_recibo()
+    recibo = construir_recibo(cache=False)
     texto = json_canonico(recibo) + "\n"
     with open(ruta, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(texto)
@@ -474,7 +474,7 @@ def main(argv=None):
         return 0 if resultado["ok"] else 1
 
     if args.mutacion:
-        recibo = construir_recibo()
+        recibo = construir_recibo(cache=False)
         mutado = _mutar(recibo)
         resultado = verificar(mutado, recalcular=True)
         detectada = not resultado["ok"]
