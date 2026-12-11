@@ -180,7 +180,7 @@ import sys
 from fractions import Fraction
 
 ESQUEMA = "RECIBO_UNIFICADO_CORPUS"
-VERSION = "0.36.0"
+VERSION = "0.37.0"
 INSTANCIAS = ["arbol_abierto", "ciclo_3_frustrado", "ciclo_4_consistente"]
 LENTES = [
     "algebra_fp",
@@ -12356,6 +12356,274 @@ def _tpg_datos():
     return bloque
 
 
+# ---------------------------------------------------------------------------
+# Capas de Galois y 600-celdas (v0.37.0): recomputo autonomo H_UNI_161-164
+# ---------------------------------------------------------------------------
+
+_C600_MEMO = {}
+
+
+def _c600_internos(bloque):
+    n = len(bloque)
+    ort = {}
+    for i in range(n):
+        ort[i] = frozenset(j for j in range(n)
+                           if j != i and _mtc_prod(bloque[i], bloque[j]) == 0)
+    distintos = set(ort.values())
+    anti = {}
+    for i in range(n):
+        objetivo = tuple(-x for x in bloque[i])
+        anti[i] = next(j for j in range(n) if bloque[j] == objetivo)
+    dos_a_uno = all(ort[i] == ort[anti[i]] for i in range(n))
+    return {
+        "octaedros": len(distintos),
+        "vertices": sorted({len(s) for s in distintos}),
+        "es_2_a_1": bool(dos_a_uno),
+    }
+
+
+def _c600_sub2(serie, cota):
+    salida = [0] * (cota + 1)
+    for n in range(0, cota + 1, 2):
+        salida[n] = serie[n // 2]
+    return salida
+
+
+def _c600_sub4(serie, cota):
+    salida = [0] * (cota + 1)
+    for n in range(0, cota + 1, 4):
+        salida[n] = serie[n // 4]
+    return salida
+
+
+def _c600_datos():
+    """Recomputa ``H_UNI_161``-``H_UNI_164`` sin importar el paquete."""
+    if "datos" in _C600_MEMO:
+        return _C600_MEMO["datos"]
+    red = _gi_red()
+    raices = red["raices"]
+    clase = red["clasificador"]["clase"]
+    cero = red["clasificador"]["cero"]
+    sigma = _gi_sigma
+    sub = _gi_subespacios()
+    l = sub["l"]
+    suma = sub["suma"]
+    inter = sub["interseccion"]
+
+    grupo = _ri_grupo()
+    vcoord = [_ie_dobles(v) for v in grupo["vertices"]]
+    phicoord = [_ie_dobles(tuple(val * _RI_PHI for val in v))
+                for v in grupo["vertices"]]
+    unit_set = set(vcoord)
+    phi_set = set(phicoord)
+    vindex = {c: i for i, c in enumerate(vcoord)}
+    pindex = {c: i for i, c in enumerate(phicoord)}
+    tabla = grupo["tabla"]
+
+    def lm(u, gi):
+        if u in vindex:
+            return vcoord[tabla[gi][vindex[u]]]
+        return phicoord[tabla[gi][pindex[u]]]
+
+    h = [i for i in range(len(vcoord)) if sigma(vcoord[i]) in unit_set]
+    vistos = set()
+    bloques = []
+    for u in raices:
+        if u in vistos:
+            continue
+        b = frozenset(lm(u, gi) for gi in h)
+        vistos |= set(b)
+        bloques.append(sorted(b))
+
+    capa4 = [u for u in raices if sum(x * x for x in sigma(u)) == 4]
+    capa8 = [u for u in raices if sum(x * x for x in sigma(u)) == 8]
+    fijas = [u for u in raices
+             if clase(sigma(u)) == cero and sigma(u) == u]
+    mixtas = [u for u in raices
+              if clase(sigma(u)) == cero and sigma(u) != u
+              and sigma(u) != tuple(-x for x in u)]
+
+    bloques_2i = [b for b in bloques if all(u in unit_set for u in b)]
+    bloques_phi = [b for b in bloques if all(u in phi_set for u in b)]
+    conjunto_2t = set(vcoord[i] for i in h)
+    conjunto_phi2t = set(phicoord[i] for i in h)
+    capas_600 = {
+        "capa4": len(capa4),
+        "capa8": len(capa8),
+        "capa4_es_2I": bool(set(capa4) == unit_set),
+        "capa8_es_phi2I": bool(set(capa8) == phi_set),
+        "bloques_2I": len(bloques_2i),
+        "bloques_phi2I": len(bloques_phi),
+        "o_fix": len(fijas),
+        "o_mix": len(mixtas),
+        "o_fix_es_2T": bool(set(fijas) == conjunto_2t),
+        "o_mix_es_phi2T": bool(set(mixtas) == conjunto_phi2t),
+        "todos_bloques_homogeneos": bool(
+            len(bloques_2i) + len(bloques_phi) == len(bloques)),
+    }
+
+    imagenes_2i = [sigma(v) for v in vcoord]
+    en_2i = sum(1 for s in imagenes_2i if s in unit_set)
+    en_phi = sum(1 for s in imagenes_2i if s in phi_set)
+    imagenes_phi = [sigma(v) for v in phicoord]
+    en_phi_phi = sum(1 for s in imagenes_phi if s in phi_set)
+    galois_2i = {
+        "sigma_fija_2T": bool(all(sigma(vcoord[i]) == vcoord[i] for i in h)),
+        "sigma_2T_estable": bool(
+            set(sigma(vcoord[i]) for i in h) == conjunto_2t),
+        "imagenes_2I_en_2I": en_2i,
+        "imagenes_2I_en_phi2I": en_phi,
+        "imagenes_phi2I_en_phi2I": en_phi_phi,
+        "sigma_preserva_2I": bool(set(imagenes_2i) == unit_set),
+        "sigma_preserva_phi2I": bool(set(imagenes_phi) == phi_set),
+        "automorfismo_A5": False,
+    }
+
+    internos = [_c600_internos(b) for b in bloques]
+    octaedros = {
+        "por_bloque": sorted({r["octaedros"] for r in internos}),
+        "vertices": sorted({v for r in internos for v in r["vertices"]}),
+        "total": sum(r["octaedros"] for r in internos),
+        "es_2_a_1": bool(all(r["es_2_a_1"] for r in internos)),
+        "bloques": len(bloques),
+    }
+    no_alineados_phi = [b for b in bloques_phi if set(b) != set(mixtas)]
+    no_alineados_2i = [b for b in bloques_2i if set(b) != set(fijas)]
+
+    def cruce(origen, destino_total, destino_alineado, no_alineados):
+        totales = set()
+        repartos = set()
+        ort_alineado = set()
+        for r in origen:
+            total = sum(1 for v in destino_total if _mtc_prod(r, v) == 2)
+            dist = tuple(sorted(sum(1 for v in b if _mtc_prod(r, v) == 2)
+                                for b in no_alineados))
+            ort = sum(1 for v in destino_alineado if _mtc_prod(r, v) == 0)
+            totales.add(total)
+            repartos.add(dist)
+            ort_alineado.add(ort)
+        return {
+            "total": sorted(totales),
+            "reparto": [list(x) for x in sorted(repartos)],
+            "ortogonal_alineado": sorted(ort_alineado),
+        }
+
+    cruce_fix = cruce(fijas, phi_set, mixtas, no_alineados_phi)
+    cruce_mix = cruce(mixtas, unit_set, fijas, no_alineados_2i)
+    octaedros["cruce_fix"] = cruce_fix
+    octaedros["cruce_mix"] = cruce_mix
+    octaedros["cruce_simetrico"] = bool(
+        cruce_fix["total"] == cruce_mix["total"]
+        and cruce_fix["reparto"] == cruce_mix["reparto"])
+
+    A = _gi_theta(suma, 20)
+    Bt = _gi_theta(inter, 20)
+    L = _gi_theta(l, 20)
+    L2 = _c600_sub2(L, 20)
+    L4 = _c600_sub4(L, 20)
+    residuo1 = [5 * A[n] - L[n] - 4 * L2[n] for n in range(21)]
+    residuo2 = [5 * Bt[n] - L2[n] - 4 * L4[n] for n in range(21)]
+    theta = {
+        "theta_L_mas_sigma": A,
+        "theta_L_menos_sigma": Bt,
+        "theta_L": L,
+        "residuo_identidad_1": residuo1,
+        "residuo_identidad_2": residuo2,
+        "identidad_1": False,
+        "identidad_2": False,
+        "testigo_1_nivel": 2,
+        "testigo_1_valor": residuo1[2],
+        "testigo_2_nivel": 4,
+        "testigo_2_valor": residuo2[4],
+    }
+
+    ok161 = bool(
+        capas_600["capa4"] == 120 and capas_600["capa8"] == 120
+        and capas_600["capa4_es_2I"] is True
+        and capas_600["capa8_es_phi2I"] is True
+        and capas_600["bloques_2I"] == 5
+        and capas_600["bloques_phi2I"] == 5
+        and capas_600["o_fix"] == 24 and capas_600["o_mix"] == 24
+        and capas_600["o_fix_es_2T"] is True
+        and capas_600["o_mix_es_phi2T"] is True
+        and capas_600["todos_bloques_homogeneos"] is True)
+    ok162 = bool(
+        galois_2i["sigma_fija_2T"] is True
+        and galois_2i["sigma_2T_estable"] is True
+        and galois_2i["imagenes_2I_en_2I"] == 24
+        and galois_2i["imagenes_2I_en_phi2I"] == 0
+        and galois_2i["sigma_preserva_2I"] is False
+        and galois_2i["automorfismo_A5"] is False)
+    ok163 = bool(
+        octaedros["por_bloque"] == [12]
+        and octaedros["vertices"] == [6]
+        and octaedros["total"] == 120
+        and octaedros["es_2_a_1"] is True
+        and octaedros["cruce_fix"]["total"] == [24]
+        and octaedros["cruce_fix"]["reparto"] == [[6, 6, 6, 6]]
+        and octaedros["cruce_fix"]["ortogonal_alineado"] == [24]
+        and octaedros["cruce_mix"]["total"] == [24]
+        and octaedros["cruce_mix"]["reparto"] == [[6, 6, 6, 6]]
+        and octaedros["cruce_simetrico"] is True)
+    ok164 = bool(
+        theta["identidad_1"] is False and theta["identidad_2"] is False
+        and theta["testigo_1_valor"] == 240 and theta["testigo_2_valor"] == 240
+        and residuo1[2] == 240 and residuo2[4] == 240)
+
+    leyes = {
+        "H_UNI_161": {
+            "nombre": "H_UNI_161",
+            "identificacion": (
+                "E8 = 2I (norma 4) ⊔ phi*2I (norma 8); "
+                "O_fix=2T, O_mix=phi*2T"),
+            "detalle": dict(capas_600),
+            "se_cumple": ok161,
+        },
+        "H_UNI_162": {
+            "nombre": "H_UNI_162",
+            "identificacion": (
+                "sigma|2T = id, sigma(2T)=2T, pero sigma(2I) ⊄ 2I"),
+            "detalle": dict(galois_2i),
+            "se_cumple": ok162,
+        },
+        "H_UNI_163": {
+            "nombre": "H_UNI_163",
+            "identificacion": (
+                "240 raíces -> 120 octaedros ecuatoriales (2 a 1); "
+                "cruce 0+6+6+6+6"),
+            "detalle": dict(octaedros),
+            "se_cumple": ok163,
+        },
+        "H_UNI_164": {
+            "nombre": "H_UNI_164",
+            "identificacion": (
+                "refutadas: 5 θ_{L+σL}=θ_L+4θ_L(q²) y "
+                "5 θ_{L∩σL}=θ_L(q²)+4θ_L(q⁴)"),
+            "detalle": dict(theta),
+            "se_cumple": ok164,
+        },
+    }
+
+    bloque = {
+        "capas_600": capas_600,
+        "galois_2I": galois_2i,
+        "octaedros": octaedros,
+        "theta": theta,
+        "leyes": leyes,
+        "todas": bool(ok161 and ok162 and ok163 and ok164),
+        "limites": {
+            "dimension": 8,
+            "cota": 20,
+            "capa4": len(capa4),
+            "capa8": len(capa8),
+            "bloques": len(bloques),
+            "leyes": 4,
+        },
+    }
+    _C600_MEMO["datos"] = bloque
+    return bloque
+
+
 def _indice_comprobaciones(recibo, indice):
     """Comprueba el indice progresivo ``ESTADO_PROGRESIVO_PUENTE.json``."""
     comprobaciones = []
@@ -12363,8 +12631,8 @@ def _indice_comprobaciones(recibo, indice):
     def check(nombre, ok, detalle=None):
         comprobaciones.append((nombre, bool(ok), detalle))
 
-    versiones = ["v0.%d.0" % i for i in range(1, 37)]
-    leyes = ["H_UNI_%d" % i for i in range(1, 161)]
+    versiones = ["v0.%d.0" % i for i in range(1, 38)]
+    leyes = ["H_UNI_%d" % i for i in range(1, 165)]
     check("indice_esquema",
           indice.get("esquema") == "ESTADO_PROGRESIVO_PUENTE")
     check("indice_version", indice.get("version") == VERSION)
@@ -12372,11 +12640,11 @@ def _indice_comprobaciones(recibo, indice):
     check("indice_leyes", indice.get("leyes") == leyes)
     conteos = indice.get("conteos", {})
     check("indice_conteos",
-          conteos.get("versiones") == 36
-          and conteos.get("leyes") == 160
+          conteos.get("versiones") == 37
+          and conteos.get("leyes") == 164
           and conteos.get("fundacionales") == 4
-          and conteos.get("teoremas") == 156
-          and conteos.get("leyes_verificadas") == 160
+          and conteos.get("teoremas") == 160
+          and conteos.get("leyes_verificadas") == 164
           and conteos.get("sin_duplicados") is True
           and conteos.get("sin_huecos") is True)
     bloques = indice.get("bloques", {})
@@ -12386,7 +12654,7 @@ def _indice_comprobaciones(recibo, indice):
     planas = [ley for version in versiones
               for ley in por_version.get(version, [])]
     check("indice_reparto_completo",
-          len(planas) == 160 and len(set(planas)) == 160
+          len(planas) == 164 and len(set(planas)) == 164
           and set(planas) == set(leyes))
     coincide = True
     for version, claves in bloques.items():
@@ -12544,7 +12812,19 @@ def _indice_comprobaciones(recibo, indice):
         "tpg_celdas_24": 10,
         "tpg_bloques_por_capa": 5,
         "tpg_f_vector_24": [24, 96, 96, 24],
-        "bloque_ultimo": "teorema_polarizacion_galois"})
+        "cg6_capa4": 120,
+        "cg6_capa8": 120,
+        "cg6_o_fix": 24,
+        "cg6_o_mix": 24,
+        "cg6_bloques_2I": 5,
+        "cg6_bloques_phi2I": 5,
+        "cg6_sigma_imagenes_2I": 24,
+        "cg6_octaedros": 120,
+        "cg6_cruce_total": 24,
+        "cg6_cruce_reparto": [6, 6, 6, 6],
+        "cg6_testigo_1": 240,
+        "cg6_testigo_2": 240,
+        "bloque_ultimo": "capas_galois_600"})
     check("indice_sin_float", not _tiene_float(indice))
     check("indice_sin_rutas", not _tiene_ruta(indice))
     return comprobaciones
@@ -15811,6 +16091,51 @@ def verificar(recibo, indice=None):
         "det_d4_suma": 16, "det_d4_interseccion": 4096,
         "raices_d4": 24, "indice_L": 16, "bloques": 10, "leyes": 3})
     check("tpg_todas", tpg.get("todas") is True)
+
+    c600 = recibo.get("capas_galois_600", {})
+    check("c600_presente", isinstance(c600, dict) and bool(c600))
+    check("c600_claves",
+          set(c600) == {"capas_600", "galois_2I", "octaedros", "theta",
+                        "leyes", "todas", "limites"},
+          sorted(c600))
+    c600_auto = _gac_jsonable(_c600_datos())
+    for clave in ("capas_600", "galois_2I", "octaedros", "theta", "limites"):
+        check("c600_%s" % clave,
+              _gac_jsonable(_datos_ley(c600.get(clave, {})))
+              == c600_auto[clave])
+    c600_leyes = c600.get("leyes", {})
+    c600_nombres = ("H_UNI_161", "H_UNI_162", "H_UNI_163", "H_UNI_164")
+    check("c600_leyes_claves", set(c600_leyes) == set(c600_nombres),
+          sorted(c600_leyes))
+    for nombre in c600_nombres:
+        ley = c600_leyes.get(nombre, {})
+        check("%s: c600_se_cumple" % nombre,
+              ley.get("se_cumple") is True and ley.get("nombre") == nombre
+              and ley.get("sin_float") is True
+              and ley.get("sin_rutas_absolutas") is True)
+        check("%s: c600_datos" % nombre,
+              _gac_jsonable(_datos_ley(ley))
+              == _gac_jsonable(_datos_ley(c600_auto["leyes"][nombre])))
+    check("c600_161_testigo",
+          c600_auto["capas_600"]["capa4_es_2I"] is True
+          and c600_auto["capas_600"]["capa8_es_phi2I"] is True
+          and c600_auto["capas_600"]["o_fix"] == 24)
+    check("c600_162_testigo",
+          c600_auto["galois_2I"]["sigma_fija_2T"] is True
+          and c600_auto["galois_2I"]["sigma_preserva_2I"] is False
+          and c600_auto["galois_2I"]["imagenes_2I_en_2I"] == 24)
+    check("c600_163_testigo",
+          c600_auto["octaedros"]["total"] == 120
+          and c600_auto["octaedros"]["es_2_a_1"] is True
+          and c600_auto["octaedros"]["cruce_fix"]["reparto"] == [[6, 6, 6, 6]])
+    check("c600_164_testigo",
+          c600_auto["theta"]["identidad_1"] is False
+          and c600_auto["theta"]["testigo_1_valor"] == 240
+          and c600_auto["theta"]["testigo_2_valor"] == 240)
+    check("c600_limites_testigo", c600.get("limites") == {
+        "dimension": 8, "cota": 20, "capa4": 120, "capa8": 120,
+        "bloques": 10, "leyes": 4})
+    check("c600_todas", c600.get("todas") is True)
 
     consistencia = recibo.get("consistencia", {})
     afirmaciones = consistencia.get("afirmaciones", [])

@@ -1,8 +1,8 @@
-"""Indice progresivo del corpus (``v0.36.0``, ``H_UNI_158``-``H_UNI_160``).
+"""Indice progresivo del corpus (``v0.37.0``, ``H_UNI_161``-``H_UNI_164``).
 
 El indice ``ESTADO_PROGRESIVO_PUENTE.json`` publica, de forma determinista,
-la lista de versiones ``v0.1.0``-``v0.36.0``, la lista completa de leyes
-``H_UNI_1``-``H_UNI_160``, el reparto de leyes por version y los conteos e
+la lista de versiones ``v0.1.0``-``v0.37.0``, la lista completa de leyes
+``H_UNI_1``-``H_UNI_164``, el reparto de leyes por version y los conteos e
 invariantes clave del corpus.  Se construye desde el recibo (solo nombres y
 estructura, nunca valores de sello) y no contiene ``float``, red, reloj ni
 rutas absolutas.
@@ -11,8 +11,8 @@ rutas absolutas.
 from . import __version__
 
 ESQUEMA = "ESTADO_PROGRESIVO_PUENTE"
-VERSIONES = tuple("v0.%d.0" % i for i in range(1, 37))
-LEYES = tuple("H_UNI_%d" % i for i in range(1, 161))
+VERSIONES = tuple("v0.%d.0" % i for i in range(1, 38))
+LEYES = tuple("H_UNI_%d" % i for i in range(1, 165))
 FUNDACIONALES = tuple("H_UNI_%d" % i for i in range(1, 5))
 
 #: Reparto aditivo: version -> claves de primer nivel del recibo.
@@ -54,6 +54,7 @@ BLOQUES = {
     "v0.34.0": ("polarizacion_galois",),
     "v0.35.0": ("modulo_2t_cosets",),
     "v0.36.0": ("teorema_polarizacion_galois",),
+    "v0.37.0": ("capas_galois_600",),
 }
 
 #: Invariantes exactos del bloque ``v0.28.0`` (constantes del corpus).
@@ -199,7 +200,19 @@ INVARIANTES = {
     "tpg_celdas_24": 10,
     "tpg_bloques_por_capa": 5,
     "tpg_f_vector_24": [24, 96, 96, 24],
-    "bloque_ultimo": "teorema_polarizacion_galois",
+    "cg6_capa4": 120,
+    "cg6_capa8": 120,
+    "cg6_o_fix": 24,
+    "cg6_o_mix": 24,
+    "cg6_bloques_2I": 5,
+    "cg6_bloques_phi2I": 5,
+    "cg6_sigma_imagenes_2I": 24,
+    "cg6_octaedros": 120,
+    "cg6_cruce_total": 24,
+    "cg6_cruce_reparto": [6, 6, 6, 6],
+    "cg6_testigo_1": 240,
+    "cg6_testigo_2": 240,
+    "bloque_ultimo": "capas_galois_600",
 }
 
 

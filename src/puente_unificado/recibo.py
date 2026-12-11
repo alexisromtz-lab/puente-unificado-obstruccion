@@ -257,6 +257,7 @@ from . import (
     auslander_terai,
     beh_hodge,
     betti_calor_ollivier_rigidez,
+    capas_galois_600,
     cohomologia_entera,
     clases_por_norma,
     complejo_consistencia,
@@ -636,6 +637,8 @@ def _cuerpo_recibo():
         "teorema_polarizacion_galois":
             teorema_polarizacion_galois
             .construir_teorema_polarizacion_galois(),
+        "capas_galois_600":
+            capas_galois_600.construir_capas_galois_600(),
     }
     cuerpo["consistencia"] = _consistencia(instancias)
     return sellar(cuerpo)

@@ -4641,6 +4641,98 @@ def _estructura_tpg(bloque):
     return comprobaciones
 
 
+def _estructura_c600(bloque):
+    """Comprueba ``capas_galois_600`` (v0.37.0).
+
+    Recalcula desde cero ``H_UNI_161``-``H_UNI_164`` -- las dos 600-celdas
+    (``2I`` y ``phi*2I``), el comportamiento de ``sigma`` sobre ``2I``, la
+    autodualidad ``2 a 1`` de las 24-celdas con su incidencia cruzada y la
+    refutación exacta de las identidades theta -- y compara con el recibo.
+    """
+    if not isinstance(bloque, dict):
+        return [_comprobacion("c600_presente", False, None)]
+    comprobaciones = [_comprobacion("c600_presente", True)]
+    comprobaciones.append(_comprobacion(
+        "c600_claves",
+        set(bloque) == {"capas_600", "galois_2I", "octaedros", "theta",
+                        "leyes", "todas", "limites"},
+        sorted(bloque)))
+
+    from . import capas_galois_600 as c600
+    from .exacto import a_jsonable
+
+    bloque = a_jsonable(bloque)
+    try:
+        actual = a_jsonable(c600.construir_capas_galois_600())
+    except (KeyError, TypeError, ValueError, IndexError,
+            ZeroDivisionError, ArithmeticError):
+        actual = None
+    if actual is None:
+        return comprobaciones + [_comprobacion("c600_recomputo", False, None)]
+
+    cap = actual["capas_600"]
+    comprobaciones.append(_comprobacion(
+        "c600_capas",
+        bloque.get("capas_600") == cap
+        and cap["capa4"] == 120 and cap["capa8"] == 120
+        and cap["capa4_es_2I"] is True and cap["capa8_es_phi2I"] is True
+        and cap["bloques_2I"] == 5 and cap["bloques_phi2I"] == 5
+        and cap["o_fix"] == 24 and cap["o_mix"] == 24
+        and cap["o_fix_es_2T"] is True and cap["o_mix_es_phi2T"] is True
+        and cap["todos_bloques_homogeneos"] is True))
+
+    gal = actual["galois_2I"]
+    comprobaciones.append(_comprobacion(
+        "c600_galois",
+        bloque.get("galois_2I") == gal
+        and gal["sigma_fija_2T"] is True
+        and gal["imagenes_2I_en_2I"] == 24
+        and gal["imagenes_2I_en_phi2I"] == 0
+        and gal["sigma_preserva_2I"] is False
+        and gal["automorfismo_A5"] is False))
+
+    octs = actual["octaedros"]
+    comprobaciones.append(_comprobacion(
+        "c600_octaedros",
+        bloque.get("octaedros") == octs
+        and octs["por_bloque"] == [12]
+        and octs["vertices"] == [6]
+        and octs["total"] == 120
+        and octs["es_2_a_1"] is True
+        and octs["cruce_fix"]["total"] == [24]
+        and octs["cruce_fix"]["reparto"] == [[6, 6, 6, 6]]
+        and octs["cruce_fix"]["ortogonal_alineado"] == [24]
+        and octs["cruce_mix"]["reparto"] == [[6, 6, 6, 6]]
+        and octs["cruce_simetrico"] is True))
+
+    th = actual["theta"]
+    comprobaciones.append(_comprobacion(
+        "c600_theta",
+        bloque.get("theta") == th
+        and th["identidad_1"] is False and th["identidad_2"] is False
+        and th["testigo_1_valor"] == 240 and th["testigo_2_valor"] == 240
+        and th["testigo_1_nivel"] == 2 and th["testigo_2_nivel"] == 4))
+
+    for nombre in ("H_UNI_161", "H_UNI_162", "H_UNI_163", "H_UNI_164"):
+        ley = actual["leyes"][nombre]
+        comprobaciones.append(_comprobacion(
+            nombre,
+            bloque.get("leyes", {}).get(nombre) == ley
+            and ley["se_cumple"] is True
+            and ley["sin_float"] is True
+            and ley["sin_rutas_absolutas"] is True))
+    comprobaciones.append(_comprobacion(
+        "c600_limites",
+        bloque.get("limites") == actual["limites"]
+        and actual["limites"] == {
+            "dimension": 8, "cota": 20, "capa4": 120, "capa8": 120,
+            "bloques": 10, "leyes": 4}))
+    comprobaciones.append(_comprobacion(
+        "c600_todas",
+        actual["todas"] is True and bloque.get("todas") is True))
+    return comprobaciones
+
+
 def _estructura_gv(bloque):
     """Comprueba ``gale_veronese`` (v0.26.0).
 
@@ -5027,6 +5119,8 @@ def verificar_estructura(recibo):
         recibo.get("modulo_2t_cosets")))
     comprobaciones.extend(_estructura_tpg(
         recibo.get("teorema_polarizacion_galois")))
+    comprobaciones.extend(_estructura_c600(
+        recibo.get("capas_galois_600")))
 
     return {
         "ok": all(c["se_cumple"] for c in comprobaciones),
@@ -7232,7 +7326,53 @@ def self_test():
               "raices_d4": 24, "indice_L": 16, "bloques": 10, "leyes": 3})
     check("tpg_todas", bloque_tpg["todas"])
 
-    # --- Indice progresivo (v0.36.0, H_UNI_158-160) --------------------
+    # --- Capas de Galois y 600-celdas (v0.37.0) ------------------------
+    from . import capas_galois_600 as c600
+
+    bloque_c600 = c600.construir_capas_galois_600()
+    check("c600_claves",
+          set(bloque_c600) == {"capas_600", "galois_2I", "octaedros",
+                               "theta", "leyes", "todas", "limites"})
+    cap_c = bloque_c600["capas_600"]
+    check("c600_capas",
+          cap_c["capa4"] == 120 and cap_c["capa8"] == 120
+          and cap_c["capa4_es_2I"] is True
+          and cap_c["capa8_es_phi2I"] is True
+          and cap_c["bloques_2I"] == 5 and cap_c["bloques_phi2I"] == 5
+          and cap_c["o_fix"] == 24 and cap_c["o_mix"] == 24
+          and cap_c["o_fix_es_2T"] is True
+          and cap_c["o_mix_es_phi2T"] is True)
+    gal_c = bloque_c600["galois_2I"]
+    check("c600_galois",
+          gal_c["sigma_fija_2T"] is True
+          and gal_c["imagenes_2I_en_2I"] == 24
+          and gal_c["imagenes_2I_en_phi2I"] == 0
+          and gal_c["sigma_preserva_2I"] is False
+          and gal_c["automorfismo_A5"] is False)
+    octs_c = bloque_c600["octaedros"]
+    check("c600_octaedros",
+          octs_c["por_bloque"] == [12]
+          and octs_c["vertices"] == [6]
+          and octs_c["total"] == 120
+          and octs_c["es_2_a_1"] is True
+          and octs_c["cruce_fix"]["reparto"] == [[6, 6, 6, 6]]
+          and octs_c["cruce_fix"]["ortogonal_alineado"] == [24]
+          and octs_c["cruce_simetrico"] is True)
+    th_c = bloque_c600["theta"]
+    check("c600_theta",
+          th_c["identidad_1"] is False and th_c["identidad_2"] is False
+          and th_c["testigo_1_valor"] == 240 and th_c["testigo_2_valor"] == 240)
+    for nombre in ("H_UNI_161", "H_UNI_162", "H_UNI_163", "H_UNI_164"):
+        ley = bloque_c600["leyes"][nombre]
+        check(nombre, ley["se_cumple"] and ley["sin_float"]
+              and ley["sin_rutas_absolutas"])
+    check("c600_limites",
+          bloque_c600["limites"] == {
+              "dimension": 8, "cota": 20, "capa4": 120, "capa8": 120,
+              "bloques": 10, "leyes": 4})
+    check("c600_todas", bloque_c600["todas"])
+
+    # --- Indice progresivo (v0.37.0, H_UNI_161-164) --------------------
     import json
     import os
 
@@ -7240,12 +7380,12 @@ def self_test():
 
     base = epg.estructura()
     check("indice_estructura",
-          base["versiones"] == ["v0.%d.0" % i for i in range(1, 37)]
-          and base["leyes"] == ["H_UNI_%d" % i for i in range(1, 161)]
-          and base["conteos"]["versiones"] == 36
-          and base["conteos"]["leyes"] == 160
+          base["versiones"] == ["v0.%d.0" % i for i in range(1, 38)]
+          and base["leyes"] == ["H_UNI_%d" % i for i in range(1, 165)]
+          and base["conteos"]["versiones"] == 37
+          and base["conteos"]["leyes"] == 164
           and base["conteos"]["fundacionales"] == 4
-          and base["conteos"]["teoremas"] == 156)
+          and base["conteos"]["teoremas"] == 160)
     raiz = os.path.dirname(os.path.dirname(os.path.dirname(
         os.path.abspath(__file__))))
     ruta_indice = os.path.join(raiz, "ESTADO_PROGRESIVO_PUENTE.json")
@@ -7272,7 +7412,7 @@ def self_test():
                             "fundacionales"))
           and all(conteos_disco.get(clave) == valor
                   for clave, valor in base["conteos"].items())
-          and conteos_disco.get("leyes_verificadas") == 160
+          and conteos_disco.get("leyes_verificadas") == 164
           and disco.get("conteos", {}).get("sin_duplicados") is True
           and disco.get("conteos", {}).get("sin_huecos") is True)
     check("indice_sin_float", not contiene_float(disco))
