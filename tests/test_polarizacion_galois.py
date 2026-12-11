@@ -141,11 +141,12 @@ class PruebasPolarizacionGalois(unittest.TestCase):
     def test_indice_aditivo(self):
         base = epg.estructura()
         for version in ("v0.31.0", "v0.32.0", "v0.33.0", "v0.34.0",
-                        "v0.35.0", "v0.36.0", "v0.37.0", "v0.38.0"):
+                        "v0.35.0", "v0.36.0", "v0.37.0", "v0.38.0",
+                        "v0.39.0"):
             self.assertIn(version, base["versiones"])
-        self.assertEqual(base["conteos"]["versiones"], 38)
-        self.assertEqual(base["conteos"]["leyes"], 166)
-        self.assertEqual(base["conteos"]["teoremas"], 162)
+        self.assertEqual(base["conteos"]["versiones"], 39)
+        self.assertEqual(base["conteos"]["leyes"], 168)
+        self.assertEqual(base["conteos"]["teoremas"], 164)
         self.assertEqual(epg.BLOQUES["v0.33.0"], ("galois_icosiano",))
         self.assertEqual(epg.BLOQUES["v0.34.0"], ("polarizacion_galois",))
         self.assertEqual(epg.BLOQUES["v0.35.0"], ("modulo_2t_cosets",))
@@ -153,6 +154,7 @@ class PruebasPolarizacionGalois(unittest.TestCase):
                          ("teorema_polarizacion_galois",))
         self.assertEqual(epg.BLOQUES["v0.37.0"], ("capas_galois_600",))
         self.assertEqual(epg.BLOQUES["v0.38.0"], ("descenso_galois",))
+        self.assertEqual(epg.BLOQUES["v0.39.0"], ("conexion_galois",))
 
     # -- verificador -------------------------------------------------------
     def test_estructura_del_verificador(self):

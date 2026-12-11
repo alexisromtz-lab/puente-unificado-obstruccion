@@ -4809,6 +4809,92 @@ def _estructura_dg(bloque):
     return comprobaciones
 
 
+def _estructura_cg(bloque):
+    """Comprueba ``conexion_galois`` (v0.39.0).
+
+    Recalcula ``H_UNI_167``-``H_UNI_168`` -- factorización de Kronecker
+    ``G(L_++L_-) = [[1,1],[1,5]] (x) G(sqrt2D4)`` (det ``2^20``), el sándwich
+    ``2(L^sL) < L_++L_- < L^sL`` (índice 16) y el reparto exacto de las 240
+    raíces (con las refutaciones de ``=16`` y ``phi^2 >= 20``).
+    """
+    if not isinstance(bloque, dict):
+        return [_comprobacion("cg_presente", False, None)]
+    comprobaciones = [_comprobacion("cg_presente", True)]
+    comprobaciones.append(_comprobacion(
+        "cg_claves",
+        set(bloque) == {"kronecker", "sandwich", "reparto", "refutaciones",
+                        "leyes", "todas", "limites"},
+        sorted(bloque)))
+
+    from . import conexion_galois as cg
+    from .exacto import a_jsonable
+
+    bloque = a_jsonable(bloque)
+    try:
+        actual = a_jsonable(cg.construir_conexion_galois())
+    except (KeyError, TypeError, ValueError, IndexError,
+            ZeroDivisionError, ArithmeticError):
+        actual = None
+    if actual is None:
+        return comprobaciones + [_comprobacion("cg_recomputo", False, None)]
+
+    k = actual["kronecker"]
+    comprobaciones.append(_comprobacion(
+        "cg_kronecker",
+        bloque.get("kronecker") == k
+        and k["G8_es_K_tensor_G0"] is True
+        and k["det_G0"] == 64 and k["det_K"] == 4
+        and k["det_G8"] == 1048576 and k["log2_det_G8"] == 20
+        and k["covol_plus_minus"] == 1024 and k["indice_L_sum"] == 64))
+
+    s = actual["sandwich"]
+    comprobaciones.append(_comprobacion(
+        "cg_sandwich",
+        bloque.get("sandwich") == s
+        and s["2inter_en_plusminus"] is True
+        and s["plusminus_en_inter"] is True
+        and s["indice_inter_plusminus"] == 16
+        and s["indice_inter_2inter"] == 256
+        and s["dim_imagen_F2"] == 4))
+
+    r = actual["reparto"]
+    comprobaciones.append(_comprobacion(
+        "cg_reparto",
+        bloque.get("reparto") == r
+        and r["pares"] == {"16,0": 24, "6,10": 96, "14,10": 96,
+                           "4,20": 24}
+        and r["suma_16"] == 120 and r["suma_24"] == 120
+        and r["raices_en_int"] == 48
+        and r["phi2_normas"] == [8] and r["paralelogramo"] is True))
+
+    f = actual["refutaciones"]
+    comprobaciones.append(_comprobacion(
+        "cg_refutaciones",
+        bloque.get("refutaciones") == f
+        and f["identidad_16_para_toda_raiz"] is False
+        and f["testigos_suma_24"] == 120
+        and f["phi2_norma_ge_20"] is False
+        and f["pi_en_Lpm_para_toda_raiz"] is False))
+
+    for nombre in ("H_UNI_167", "H_UNI_168"):
+        ley = actual["leyes"][nombre]
+        comprobaciones.append(_comprobacion(
+            nombre,
+            bloque.get("leyes", {}).get(nombre) == ley
+            and ley["se_cumple"] is True
+            and ley["sin_float"] is True
+            and ley["sin_rutas_absolutas"] is True))
+    comprobaciones.append(_comprobacion(
+        "cg_limites",
+        bloque.get("limites") == actual["limites"]
+        and actual["limites"] == {
+            "dimension": 8, "cota": 20, "leyes": 2}))
+    comprobaciones.append(_comprobacion(
+        "cg_todas",
+        actual["todas"] is True and bloque.get("todas") is True))
+    return comprobaciones
+
+
 def _estructura_gv(bloque):
     """Comprueba ``gale_veronese`` (v0.26.0).
 
@@ -5199,6 +5285,8 @@ def verificar_estructura(recibo):
         recibo.get("capas_galois_600")))
     comprobaciones.extend(_estructura_dg(
         recibo.get("descenso_galois")))
+    comprobaciones.extend(_estructura_cg(
+        recibo.get("conexion_galois")))
 
     return {
         "ok": all(c["se_cumple"] for c in comprobaciones),
@@ -7484,7 +7572,50 @@ def self_test():
               "leyes": 2})
     check("dg_todas", bloque_dg["todas"])
 
-    # --- Indice progresivo (v0.38.0, H_UNI_165-166) --------------------
+    # --- Conexion de Galois (v0.39.0) ----------------------------------
+    from . import conexion_galois as cg
+
+    bloque_cg = cg.construir_conexion_galois()
+    check("cg_claves",
+          set(bloque_cg) == {"kronecker", "sandwich", "reparto",
+                             "refutaciones", "leyes", "todas", "limites"})
+    kr_cg = bloque_cg["kronecker"]
+    check("cg_kronecker",
+          kr_cg["G8_es_K_tensor_G0"] is True
+          and kr_cg["det_G0"] == 64 and kr_cg["det_K"] == 4
+          and kr_cg["det_G8"] == 1048576 and kr_cg["log2_det_G8"] == 20
+          and kr_cg["covol_plus_minus"] == 1024
+          and kr_cg["indice_L_sum"] == 64)
+    sa_cg = bloque_cg["sandwich"]
+    check("cg_sandwich",
+          sa_cg["2inter_en_plusminus"] is True
+          and sa_cg["plusminus_en_inter"] is True
+          and sa_cg["indice_inter_plusminus"] == 16
+          and sa_cg["indice_inter_2inter"] == 256
+          and sa_cg["dim_imagen_F2"] == 4)
+    rp_cg = bloque_cg["reparto"]
+    check("cg_reparto",
+          rp_cg["pares"] == {"16,0": 24, "6,10": 96, "14,10": 96,
+                             "4,20": 24}
+          and rp_cg["suma_16"] == 120 and rp_cg["suma_24"] == 120
+          and rp_cg["raices_en_int"] == 48
+          and rp_cg["phi2_normas"] == [8] and rp_cg["paralelogramo"] is True)
+    rf_cg = bloque_cg["refutaciones"]
+    check("cg_refutaciones",
+          rf_cg["identidad_16_para_toda_raiz"] is False
+          and rf_cg["testigos_suma_24"] == 120
+          and rf_cg["phi2_norma_ge_20"] is False
+          and rf_cg["pi_en_Lpm_para_toda_raiz"] is False)
+    for nombre in ("H_UNI_167", "H_UNI_168"):
+        ley = bloque_cg["leyes"][nombre]
+        check(nombre, ley["se_cumple"] and ley["sin_float"]
+              and ley["sin_rutas_absolutas"])
+    check("cg_limites",
+          bloque_cg["limites"] == {
+              "dimension": 8, "cota": 20, "leyes": 2})
+    check("cg_todas", bloque_cg["todas"])
+
+    # --- Indice progresivo (v0.39.0, H_UNI_167-168) --------------------
     import json
     import os
 
@@ -7492,12 +7623,12 @@ def self_test():
 
     base = epg.estructura()
     check("indice_estructura",
-          base["versiones"] == ["v0.%d.0" % i for i in range(1, 39)]
-          and base["leyes"] == ["H_UNI_%d" % i for i in range(1, 167)]
-          and base["conteos"]["versiones"] == 38
-          and base["conteos"]["leyes"] == 166
+          base["versiones"] == ["v0.%d.0" % i for i in range(1, 40)]
+          and base["leyes"] == ["H_UNI_%d" % i for i in range(1, 169)]
+          and base["conteos"]["versiones"] == 39
+          and base["conteos"]["leyes"] == 168
           and base["conteos"]["fundacionales"] == 4
-          and base["conteos"]["teoremas"] == 162)
+          and base["conteos"]["teoremas"] == 164)
     raiz = os.path.dirname(os.path.dirname(os.path.dirname(
         os.path.abspath(__file__))))
     ruta_indice = os.path.join(raiz, "ESTADO_PROGRESIVO_PUENTE.json")
@@ -7524,7 +7655,7 @@ def self_test():
                             "fundacionales"))
           and all(conteos_disco.get(clave) == valor
                   for clave, valor in base["conteos"].items())
-          and conteos_disco.get("leyes_verificadas") == 166
+          and conteos_disco.get("leyes_verificadas") == 168
           and disco.get("conteos", {}).get("sin_duplicados") is True
           and disco.get("conteos", {}).get("sin_huecos") is True)
     check("indice_sin_float", not contiene_float(disco))

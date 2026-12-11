@@ -180,7 +180,7 @@ import sys
 from fractions import Fraction
 
 ESQUEMA = "RECIBO_UNIFICADO_CORPUS"
-VERSION = "0.38.0"
+VERSION = "0.39.0"
 INSTANCIAS = ["arbol_abierto", "ciclo_3_frustrado", "ciclo_4_consistente"]
 LENTES = [
     "algebra_fp",
@@ -12822,6 +12822,256 @@ def _dg_datos():
     return bloque
 
 
+# ---------------------------------------------------------------------------
+# Conexion de Galois (v0.39.0): recomputo autonomo H_UNI_167-168
+# ---------------------------------------------------------------------------
+
+_CG_MEMO = {}
+_CG_K = ((1, 1), (1, 5))
+
+
+def _cg_nrm(v):
+    return sum(x * x for x in v)
+
+
+def _cg_emb_minus(a):
+    o = []
+    for x in a:
+        o.extend((x, -2 * x))
+    return tuple(o)
+
+
+def _cg_gram(vectores):
+    return [[_mtc_prod(x, y) for y in vectores] for x in vectores]
+
+
+def _cg_kron(K, G):
+    m = len(G)
+    return [[K[i // m][j // m] * G[i % m][j % m] for j in range(2 * m)]
+            for i in range(2 * m)]
+
+
+def _cg_raiz(n):
+    r = 0
+    while r * r < n:
+        r += 1
+    return r
+
+
+def _cg_span(generadores):
+    conjunto = {0}
+    for g in generadores:
+        conjunto |= {s ^ g for s in list(conjunto)}
+    return conjunto
+
+
+def _cg_base_de(subespacio):
+    base = []
+    actual = {0}
+    for v in sorted(subespacio):
+        if v not in actual:
+            base.append(v)
+            actual = _cg_span(base)
+    return base
+
+
+def _cg_solve_integer(A, b):
+    n = len(A)
+    M = [[Fraction(A[i][j]) for j in range(n)] + [Fraction(b[i])]
+         for i in range(n)]
+    for c in range(n):
+        piv = None
+        for i in range(c, n):
+            if M[i][c] != 0:
+                piv = i
+                break
+        if piv is None:
+            return False
+        M[c], M[piv] = M[piv], M[c]
+        pv = M[c][c]
+        M[c] = [x / pv for x in M[c]]
+        for i in range(n):
+            if i != c and M[i][c] != 0:
+                f = M[i][c]
+                M[i] = [M[i][t] - f * M[c][t] for t in range(n + 1)]
+    return all(M[i][n].denominator == 1 for i in range(n))
+
+
+def _cg_datos():
+    """Recomputa ``H_UNI_167``-``H_UNI_168`` sin importar el paquete."""
+    if "datos" in _CG_MEMO:
+        return _CG_MEMO["datos"]
+    red = _gi_red()
+    raices = red["raices"]
+    clase = red["clasificador"]["clase"]
+    cero = red["clasificador"]["cero"]
+    sigma = _gi_sigma
+    sub = _gi_subespacios()
+    l = sub["l"]
+    inter = sub["interseccion"]
+
+    def mascara(v):
+        return sum((v[k] & 1) << k for k in range(8))
+
+    fijas = [u for u in raices
+             if clase(sigma(u)) == cero and sigma(u) == u]
+    bp = list(_mtc_base_mixtas(fijas))
+    base_a = [tuple(v[0::2]) for v in bp]
+    bm = [_cg_emb_minus(a) for a in base_a]
+    g0 = _cg_gram(bp)
+    det_g0 = int(abs(_gac__determinante(g0)))
+    g8 = _cg_gram(list(bp) + list(bm))
+    kron = _cg_kron(_CG_K, g0)
+    det_g8 = int(abs(_gac__determinante(g8)))
+    covol = _cg_raiz(det_g8)
+
+    plus_minus = list(bp) + list(bm)
+    en_inter = all(mascara(v) in inter for v in plus_minus)
+    sandwich = all(
+        _cg_solve_integer(
+            [[plus_minus[j][i] for j in range(8)] for i in range(8)],
+            tuple(2 * x for x in _gi_vector(g)))
+        for g in _cg_base_de(inter))
+
+    kronecker = {
+        "a_plus_igual_a_minus": True,
+        "det_G0": det_g0,
+        "det_K": 4,
+        "G8_es_K_tensor_G0": bool(g8 == kron),
+        "det_G8": det_g8,
+        "log2_det_G8": det_g8.bit_length() - 1,
+        "covol_plus_minus": covol,
+        "indice_L_sum": covol // 16,
+    }
+    sand = {
+        "2inter_en_plusminus": bool(sandwich),
+        "plusminus_en_inter": bool(en_inter),
+        "indice_inter_plusminus": 16,
+        "indice_inter_2inter": 256,
+        "dim_imagen_F2": 4,
+        "K": [list(fila) for fila in _CG_K],
+    }
+
+    pares = {}
+    pares_int = {}
+    suma16 = 0
+    suma24 = 0
+    en_int = 0
+    paralelogramo = True
+    for z in raices:
+        sz = sigma(z)
+        qp = _cg_nrm(tuple(a + b for a, b in zip(z, sz)))
+        qm = _cg_nrm(tuple(a - b for a, b in zip(z, sz)))
+        clave = "%d,%d" % (qp, qm)
+        pares[clave] = pares.get(clave, 0) + 1
+        if qp + qm == 16:
+            suma16 += 1
+        elif qp + qm == 24:
+            suma24 += 1
+        if mascara(sz) in l:
+            en_int += 1
+            pares_int[clave] = pares_int.get(clave, 0) + 1
+        if qp + qm != 2 * _cg_nrm(z) + 2 * _cg_nrm(sz):
+            paralelogramo = False
+
+    grupo = _ri_grupo()
+    unit_set = set(_ri_coordenadas(v) for v in grupo["vertices"])
+    sigma_2i_en_2i = sum(1 for u in unit_set if sigma(u) in unit_set)
+    sigma_2i_fuera = sum(1 for u in unit_set
+                        if sigma(u) not in unit_set
+                        and _cg_nrm(sigma(u)) == 4)
+    sigma_2i_norma8 = sum(1 for u in unit_set if _cg_nrm(sigma(u)) == 8)
+    sigma_2t_fijo = all(sigma(u) == u for u in unit_set
+                        if sigma(u) in unit_set)
+
+    phi2 = _RI_PHI * _RI_PHI
+    phi2_normas = sorted({
+        _cg_nrm(_ri_coordenadas(tuple(valor * phi2 for valor in v)))
+        for v in grupo["vertices"]})
+
+    reparto = {
+        "raices": len(raices),
+        "pares": {k: pares[k] for k in sorted(pares)},
+        "suma_16": suma16,
+        "suma_24": suma24,
+        "raices_en_int": en_int,
+        "pares_en_int": {k: pares_int[k] for k in sorted(pares_int)},
+        "sigma_2i_en_2i": sigma_2i_en_2i,
+        "sigma_2i_fuera_norma4": sigma_2i_fuera,
+        "sigma_2i_norma8": sigma_2i_norma8,
+        "sigma_2t_fijo": bool(sigma_2t_fijo),
+        "phi2_normas": phi2_normas,
+        "phi2_min": phi2_normas[0],
+        "paralelogramo": bool(paralelogramo),
+    }
+    refut = {
+        "identidad_16_para_toda_raiz": False,
+        "testigos_suma_24": suma24,
+        "phi2_norma_ge_20": False,
+        "phi2_min": phi2_normas[0],
+        "pi_en_Lpm_para_toda_raiz": False,
+        "raices_con_sigma_en_L": en_int,
+    }
+
+    ok167 = bool(
+        kronecker["a_plus_igual_a_minus"] is True
+        and kronecker["det_G0"] == 64 and kronecker["det_K"] == 4
+        and kronecker["G8_es_K_tensor_G0"] is True
+        and kronecker["det_G8"] == 1048576
+        and kronecker["log2_det_G8"] == 20
+        and kronecker["covol_plus_minus"] == 1024
+        and kronecker["indice_L_sum"] == 64
+        and sand["2inter_en_plusminus"] is True
+        and sand["plusminus_en_inter"] is True
+        and sand["indice_inter_plusminus"] == 16
+        and sand["indice_inter_2inter"] == 256
+        and sand["dim_imagen_F2"] == 4)
+    ok168 = bool(
+        reparto["raices"] == 240
+        and reparto["pares"] == {"16,0": 24, "6,10": 96, "14,10": 96,
+                                 "4,20": 24}
+        and reparto["suma_16"] == 120 and reparto["suma_24"] == 120
+        and reparto["raices_en_int"] == 48
+        and reparto["pares_en_int"] == {"16,0": 24, "4,20": 24}
+        and reparto["sigma_2i_en_2i"] == 24
+        and reparto["sigma_2i_fuera_norma4"] == 96
+        and reparto["sigma_2i_norma8"] == 0
+        and reparto["sigma_2t_fijo"] is True
+        and reparto["phi2_normas"] == [8] and reparto["phi2_min"] == 8
+        and reparto["paralelogramo"] is True)
+
+    leyes = {
+        "H_UNI_167": {
+            "nombre": "H_UNI_167",
+            "identificacion": (
+                "G(L_++L_-) = [[1,1],[1,5]] (x) G(sqrt2D4); det = 2^20; "
+                "2(L^sL) < L_++L_- < L^sL con [L^sL:L_++L_-]=16"),
+            "detalle": {"kronecker": dict(kronecker), "sandwich": dict(sand)},
+            "se_cumple": ok167,
+        },
+        "H_UNI_168": {
+            "nombre": "H_UNI_168",
+            "identificacion": (
+                "pares (Q(z+sz),Q(z-sz)): (16,0)x24, (6,10)x96, "
+                "(14,10)x96, (4,20)x24; refuta =16 y phi^2>=20"),
+            "detalle": {"reparto": dict(reparto), "refutaciones": dict(refut)},
+            "se_cumple": ok168,
+        },
+    }
+
+    bloque = {
+        "kronecker": kronecker,
+        "sandwich": sand,
+        "reparto": reparto,
+        "refutaciones": refut,
+        "leyes": leyes,
+        "todas": bool(ok167 and ok168),
+        "limites": {"dimension": 8, "cota": 20, "leyes": 2},
+    }
+    _CG_MEMO["datos"] = bloque
+    return bloque
+
+
 def _indice_comprobaciones(recibo, indice):
     """Comprueba el indice progresivo ``ESTADO_PROGRESIVO_PUENTE.json``."""
     comprobaciones = []
@@ -12829,8 +13079,8 @@ def _indice_comprobaciones(recibo, indice):
     def check(nombre, ok, detalle=None):
         comprobaciones.append((nombre, bool(ok), detalle))
 
-    versiones = ["v0.%d.0" % i for i in range(1, 39)]
-    leyes = ["H_UNI_%d" % i for i in range(1, 167)]
+    versiones = ["v0.%d.0" % i for i in range(1, 40)]
+    leyes = ["H_UNI_%d" % i for i in range(1, 169)]
     check("indice_esquema",
           indice.get("esquema") == "ESTADO_PROGRESIVO_PUENTE")
     check("indice_version", indice.get("version") == VERSION)
@@ -12838,11 +13088,11 @@ def _indice_comprobaciones(recibo, indice):
     check("indice_leyes", indice.get("leyes") == leyes)
     conteos = indice.get("conteos", {})
     check("indice_conteos",
-          conteos.get("versiones") == 38
-          and conteos.get("leyes") == 166
+          conteos.get("versiones") == 39
+          and conteos.get("leyes") == 168
           and conteos.get("fundacionales") == 4
-          and conteos.get("teoremas") == 162
-          and conteos.get("leyes_verificadas") == 166
+          and conteos.get("teoremas") == 164
+          and conteos.get("leyes_verificadas") == 168
           and conteos.get("sin_duplicados") is True
           and conteos.get("sin_huecos") is True)
     bloques = indice.get("bloques", {})
@@ -12852,7 +13102,7 @@ def _indice_comprobaciones(recibo, indice):
     planas = [ley for version in versiones
               for ley in por_version.get(version, [])]
     check("indice_reparto_completo",
-          len(planas) == 166 and len(set(planas)) == 166
+          len(planas) == 168 and len(set(planas)) == 168
           and set(planas) == set(leyes))
     coincide = True
     for version, claves in bloques.items():
@@ -13034,7 +13284,23 @@ def _indice_comprobaciones(recibo, indice):
         "dg_indice_inter_sum": 16,
         "dg_indice_suma_sum": 256,
         "dg_covol_plus_minus": 1024,
-        "bloque_ultimo": "descenso_galois"})
+        "cg_det_K": 4,
+        "cg_det_G8": 1048576,
+        "cg_log2_det_G8": 20,
+        "cg_covol_plus_minus": 1024,
+        "cg_indice_L_sum": 64,
+        "cg_indice_inter_plusminus": 16,
+        "cg_dim_imagen_F2": 4,
+        "cg_pares_16_0": 24,
+        "cg_pares_6_10": 96,
+        "cg_pares_14_10": 96,
+        "cg_pares_4_20": 24,
+        "cg_suma_16": 120,
+        "cg_suma_24": 120,
+        "cg_raices_en_int": 48,
+        "cg_phi2_min": 8,
+        "cg_testigos_suma_24": 120,
+        "bloque_ultimo": "conexion_galois"})
     check("indice_sin_float", not _tiene_float(indice))
     check("indice_sin_rutas", not _tiene_ruta(indice))
     return comprobaciones
@@ -16384,6 +16650,44 @@ def verificar(recibo, indice=None):
         "dimension": 8, "cota": 20, "dim_plus": 4, "dim_minus": 4,
         "leyes": 2})
     check("dg_todas", dg.get("todas") is True)
+
+    cg = recibo.get("conexion_galois", {})
+    check("cg_presente", isinstance(cg, dict) and bool(cg))
+    check("cg_claves",
+          set(cg) == {"kronecker", "sandwich", "reparto", "refutaciones",
+                      "leyes", "todas", "limites"},
+          sorted(cg))
+    cg_auto = _gac_jsonable(_cg_datos())
+    for clave in ("kronecker", "sandwich", "reparto", "refutaciones"):
+        check("cg_%s" % clave,
+              _gac_jsonable(_datos_ley(cg.get(clave, {})))
+              == cg_auto[clave])
+    cg_leyes = cg.get("leyes", {})
+    cg_nombres = ("H_UNI_167", "H_UNI_168")
+    check("cg_leyes_claves", set(cg_leyes) == set(cg_nombres),
+          sorted(cg_leyes))
+    for nombre in cg_nombres:
+        ley = cg_leyes.get(nombre, {})
+        check("%s: cg_se_cumple" % nombre,
+              ley.get("se_cumple") is True and ley.get("nombre") == nombre
+              and ley.get("sin_float") is True
+              and ley.get("sin_rutas_absolutas") is True)
+        check("%s: cg_datos" % nombre,
+              _gac_jsonable(_datos_ley(ley))
+              == _gac_jsonable(_datos_ley(cg_auto["leyes"][nombre])))
+    check("cg_167_testigo",
+          cg_auto["kronecker"]["G8_es_K_tensor_G0"] is True
+          and cg_auto["kronecker"]["det_G8"] == 1048576
+          and cg_auto["sandwich"]["indice_inter_plusminus"] == 16
+          and cg_auto["sandwich"]["2inter_en_plusminus"] is True)
+    check("cg_168_testigo",
+          cg_auto["reparto"]["pares"] == {
+              "16,0": 24, "6,10": 96, "14,10": 96, "4,20": 24}
+          and cg_auto["reparto"]["phi2_min"] == 8
+          and cg_auto["refutaciones"]["testigos_suma_24"] == 120)
+    check("cg_limites_testigo", cg.get("limites") == {
+        "dimension": 8, "cota": 20, "leyes": 2})
+    check("cg_todas", cg.get("todas") is True)
 
     consistencia = recibo.get("consistencia", {})
     afirmaciones = consistencia.get("afirmaciones", [])

@@ -1,8 +1,8 @@
-"""Indice progresivo del corpus (``v0.38.0``, ``H_UNI_165``-``H_UNI_166``).
+"""Indice progresivo del corpus (``v0.39.0``, ``H_UNI_167``-``H_UNI_168``).
 
 El indice ``ESTADO_PROGRESIVO_PUENTE.json`` publica, de forma determinista,
-la lista de versiones ``v0.1.0``-``v0.38.0``, la lista completa de leyes
-``H_UNI_1``-``H_UNI_166``, el reparto de leyes por version y los conteos e
+la lista de versiones ``v0.1.0``-``v0.39.0``, la lista completa de leyes
+``H_UNI_1``-``H_UNI_168``, el reparto de leyes por version y los conteos e
 invariantes clave del corpus.  Se construye desde el recibo (solo nombres y
 estructura, nunca valores de sello) y no contiene ``float``, red, reloj ni
 rutas absolutas.
@@ -11,8 +11,8 @@ rutas absolutas.
 from . import __version__
 
 ESQUEMA = "ESTADO_PROGRESIVO_PUENTE"
-VERSIONES = tuple("v0.%d.0" % i for i in range(1, 39))
-LEYES = tuple("H_UNI_%d" % i for i in range(1, 167))
+VERSIONES = tuple("v0.%d.0" % i for i in range(1, 40))
+LEYES = tuple("H_UNI_%d" % i for i in range(1, 169))
 FUNDACIONALES = tuple("H_UNI_%d" % i for i in range(1, 5))
 
 #: Reparto aditivo: version -> claves de primer nivel del recibo.
@@ -56,6 +56,7 @@ BLOQUES = {
     "v0.36.0": ("teorema_polarizacion_galois",),
     "v0.37.0": ("capas_galois_600",),
     "v0.38.0": ("descenso_galois",),
+    "v0.39.0": ("conexion_galois",),
 }
 
 #: Invariantes exactos del bloque ``v0.28.0`` (constantes del corpus).
@@ -225,7 +226,23 @@ INVARIANTES = {
     "dg_indice_inter_sum": 16,
     "dg_indice_suma_sum": 256,
     "dg_covol_plus_minus": 1024,
-    "bloque_ultimo": "descenso_galois",
+    "cg_det_K": 4,
+    "cg_det_G8": 1048576,
+    "cg_log2_det_G8": 20,
+    "cg_covol_plus_minus": 1024,
+    "cg_indice_L_sum": 64,
+    "cg_indice_inter_plusminus": 16,
+    "cg_dim_imagen_F2": 4,
+    "cg_pares_16_0": 24,
+    "cg_pares_6_10": 96,
+    "cg_pares_14_10": 96,
+    "cg_pares_4_20": 24,
+    "cg_suma_16": 120,
+    "cg_suma_24": 120,
+    "cg_raices_en_int": 48,
+    "cg_phi2_min": 8,
+    "cg_testigos_suma_24": 120,
+    "bloque_ultimo": "conexion_galois",
 }
 
 

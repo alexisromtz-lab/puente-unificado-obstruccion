@@ -152,15 +152,17 @@ class CapasGalois600Test(unittest.TestCase):
     # -- indice aditivo ----------------------------------------------------
     def test_indice_aditivo(self):
         base = epg.estructura()
-        for version in ("v0.35.0", "v0.36.0", "v0.37.0", "v0.38.0"):
+        for version in ("v0.35.0", "v0.36.0", "v0.37.0", "v0.38.0",
+                        "v0.39.0"):
             self.assertIn(version, base["versiones"])
-        self.assertEqual(base["conteos"]["versiones"], 38)
-        self.assertEqual(base["conteos"]["leyes"], 166)
-        self.assertEqual(base["conteos"]["teoremas"], 162)
+        self.assertEqual(base["conteos"]["versiones"], 39)
+        self.assertEqual(base["conteos"]["leyes"], 168)
+        self.assertEqual(base["conteos"]["teoremas"], 164)
         self.assertEqual(epg.BLOQUES["v0.37.0"], ("capas_galois_600",))
         self.assertEqual(epg.BLOQUES["v0.38.0"], ("descenso_galois",))
+        self.assertEqual(epg.BLOQUES["v0.39.0"], ("conexion_galois",))
         self.assertEqual(epg.INVARIANTES["bloque_ultimo"],
-                         "descenso_galois")
+                         "conexion_galois")
 
 
 if __name__ == "__main__":

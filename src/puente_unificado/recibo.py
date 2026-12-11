@@ -259,6 +259,7 @@ from . import (
     betti_calor_ollivier_rigidez,
     capas_galois_600,
     cohomologia_entera,
+    conexion_galois,
     descenso_galois,
     clases_por_norma,
     complejo_consistencia,
@@ -642,6 +643,8 @@ def _cuerpo_recibo():
             capas_galois_600.construir_capas_galois_600(),
         "descenso_galois":
             descenso_galois.construir_descenso_galois(),
+        "conexion_galois":
+            conexion_galois.construir_conexion_galois(),
     }
     cuerpo["consistencia"] = _consistencia(instancias)
     return sellar(cuerpo)
