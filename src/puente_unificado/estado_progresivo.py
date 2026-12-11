@@ -1,8 +1,8 @@
-"""Indice progresivo del corpus (``v0.35.0``, ``H_UNI_155``-``H_UNI_157``).
+"""Indice progresivo del corpus (``v0.36.0``, ``H_UNI_158``-``H_UNI_160``).
 
 El indice ``ESTADO_PROGRESIVO_PUENTE.json`` publica, de forma determinista,
-la lista de versiones ``v0.1.0``-``v0.35.0``, la lista completa de leyes
-``H_UNI_1``-``H_UNI_157``, el reparto de leyes por version y los conteos e
+la lista de versiones ``v0.1.0``-``v0.36.0``, la lista completa de leyes
+``H_UNI_1``-``H_UNI_160``, el reparto de leyes por version y los conteos e
 invariantes clave del corpus.  Se construye desde el recibo (solo nombres y
 estructura, nunca valores de sello) y no contiene ``float``, red, reloj ni
 rutas absolutas.
@@ -11,8 +11,8 @@ rutas absolutas.
 from . import __version__
 
 ESQUEMA = "ESTADO_PROGRESIVO_PUENTE"
-VERSIONES = tuple("v0.%d.0" % i for i in range(1, 36))
-LEYES = tuple("H_UNI_%d" % i for i in range(1, 158))
+VERSIONES = tuple("v0.%d.0" % i for i in range(1, 37))
+LEYES = tuple("H_UNI_%d" % i for i in range(1, 161))
 FUNDACIONALES = tuple("H_UNI_%d" % i for i in range(1, 5))
 
 #: Reparto aditivo: version -> claves de primer nivel del recibo.
@@ -53,6 +53,7 @@ BLOQUES = {
     "v0.33.0": ("galois_icosiano",),
     "v0.34.0": ("polarizacion_galois",),
     "v0.35.0": ("modulo_2t_cosets",),
+    "v0.36.0": ("teorema_polarizacion_galois",),
 }
 
 #: Invariantes exactos del bloque ``v0.28.0`` (constantes del corpus).
@@ -181,7 +182,24 @@ INVARIANTES = {
     "mtc_bloques": 10,
     "mtc_columnas_incidencia": [24, 32, 32, 32],
     "mtc_estabilizador": 24,
-    "bloque_ultimo": "modulo_2t_cosets",
+    "tpg_suma_det": 16,
+    "tpg_suma_raices_norma2": 48,
+    "tpg_suma_det_matriz": 1,
+    "tpg_interseccion_det": 4096,
+    "tpg_interseccion_raices_norma4": 48,
+    "tpg_interseccion_det_matriz": 1,
+    "tpg_ortogonales_cruzados": 576,
+    "tpg_indice_suma_L": 4,
+    "tpg_indice_L_interseccion": 4,
+    "tpg_indice_suma_interseccion": 16,
+    "tpg_indice_interseccion_2suma": 16,
+    "tpg_cociente_triality": 4,
+    "tpg_cosets_no_triviales": [64, 64, 64],
+    "tpg_refinamiento": [32, 32],
+    "tpg_celdas_24": 10,
+    "tpg_bloques_por_capa": 5,
+    "tpg_f_vector_24": [24, 96, 96, 24],
+    "bloque_ultimo": "teorema_polarizacion_galois",
 }
 
 

@@ -180,7 +180,7 @@ import sys
 from fractions import Fraction
 
 ESQUEMA = "RECIBO_UNIFICADO_CORPUS"
-VERSION = "0.35.0"
+VERSION = "0.36.0"
 INSTANCIAS = ["arbol_abierto", "ciclo_3_frustrado", "ciclo_4_consistente"]
 LENTES = [
     "algebra_fp",
@@ -11799,6 +11799,563 @@ def _mtc_datos():
     return bloque
 
 
+# ---------------------------------------------------------------------------
+# Teorema de polarizacion de Galois (v0.36.0): recomputo autonomo H_UNI_158-160
+# ---------------------------------------------------------------------------
+
+_TPG_MEMO = {}
+
+
+def _tpg_spec(vectores):
+    cuenta = {}
+    for i in range(len(vectores)):
+        for j in range(i + 1, len(vectores)):
+            k = _mtc_prod(vectores[i], vectores[j])
+            cuenta[k] = cuenta.get(k, 0) + 1
+    return {str(k): cuenta[k] for k in sorted(cuenta)}
+
+
+def _tpg_theta_d4(cota):
+    c = [0] * (cota + 1)
+    for a in _MTC_IT.product(range(-4, 5), repeat=4):
+        if sum(a) % 2:
+            continue
+        m = sum(x * x for x in a)
+        if m <= cota:
+            c[m] += 1
+    return c
+
+
+def _tpg_conv(f, g, cota):
+    salida = [0] * (cota + 1)
+    for i, fi in enumerate(f):
+        if not fi:
+            continue
+        for j in range(cota - i + 1):
+            salida[i + j] += fi * g[j]
+    return salida
+
+
+def _tpg_bloque_diagonal(A, B):
+    M = [[0] * 8 for _ in range(8)]
+    for i in range(4):
+        for j in range(4):
+            M[i][j] = A[i][j]
+            M[4 + i][4 + j] = B[i][j]
+    return M
+
+
+def _tpg_det_basis(vectores):
+    M = [[vectores[j][i] for j in range(len(vectores))] for i in range(8)]
+    return _gi_det(M)
+
+
+def _tpg_componentes(raices):
+    vistos = set()
+    comps = []
+    for s in raices:
+        if s in vistos:
+            continue
+        comp = []
+        pila = [s]
+        vistos.add(s)
+        while pila:
+            x = pila.pop()
+            comp.append(x)
+            for y in raices:
+                if y not in vistos and _mtc_prod(x, y) != 0:
+                    vistos.add(y)
+                    pila.append(y)
+        comps.append(sorted(comp))
+    return comps
+
+
+def _tpg_octaedros(adj):
+    n = len(adj)
+    nb = [0] * n
+    for i in range(n):
+        for j in range(n):
+            if adj[i][j]:
+                nb[i] |= 1 << j
+    pn = [(i, j) for i in range(n) for j in range(i + 1, n)
+          if not adj[i][j]]
+    cuenta = 0
+    for x in range(len(pn)):
+        i, j = pn[x]
+        m1 = (1 << i) | (1 << j)
+        for y in range(x + 1, len(pn)):
+            k, l = pn[y]
+            if (m1 >> k) & 1 or (m1 >> l) & 1:
+                continue
+            mm = (1 << k) | (1 << l)
+            if nb[i] & mm != mm or nb[j] & mm != mm:
+                continue
+            m2 = m1 | mm
+            for z in range(y + 1, len(pn)):
+                p, q = pn[z]
+                if (m2 >> p) & 1 or (m2 >> q) & 1:
+                    continue
+                mp = (1 << p) | (1 << q)
+                if (nb[i] & mp != mp or nb[j] & mp != mp
+                        or nb[k] & mp != mp or nb[l] & mp != mp):
+                    continue
+                cuenta += 1
+    return cuenta
+
+
+def _tpg_analiza_celda(bloque):
+    n = len(bloque)
+    normas = sorted({sum(x * x for x in u) for u in bloque})
+    k = max(_mtc_prod(bloque[i], bloque[j])
+            for i in range(n) for j in range(i + 1, n))
+    adj = [[_mtc_prod(bloque[i], bloque[j]) == k for j in range(n)]
+           for i in range(n)]
+    grados = sorted({sum(adj[i]) for i in range(n)})
+    aristas = sum(sum(adj[i]) for i in range(n)) // 2
+    caras = sum(1 for i, j, l in _MTC_IT.combinations(range(n), 3)
+                if adj[i][j] and adj[i][l] and adj[j][l])
+    celdas = _tpg_octaedros(adj)
+    antipodales = sum(1 for i in range(n) for j in range(i + 1, n)
+                      if bloque[i] == tuple(-x for x in bloque[j]))
+    return {
+        "vertices": n,
+        "normas": normas,
+        "aristas": aristas,
+        "grados": grados,
+        "caras": caras,
+        "celdas": celdas,
+        "pares_antipodales": antipodales,
+        "es_24_celda": bool(n == 24 and normas == [4] and aristas == 96
+                            and grados == [8] and caras == 96
+                            and celdas == 24 and antipodales == 12),
+    }
+
+
+def _tpg_datos():
+    """Recomputa ``H_UNI_158``-``H_UNI_160`` sin importar el paquete."""
+    if "datos" in _TPG_MEMO:
+        return _TPG_MEMO["datos"]
+    red = _gi_red()
+    raices = red["raices"]
+    clase = red["clasificador"]["clase"]
+    cero = red["clasificador"]["cero"]
+    sigma = _gi_sigma
+    sub = _gi_subespacios()
+    l = sub["l"]
+    suma = sub["suma"]
+    inter = sub["interseccion"]
+
+    GD4 = [[_mtc_prod(a, b) for b in _MTC_D4_BASE] for a in _MTC_D4_BASE]
+    B = _mtc_forma_d4()
+
+    def mask(u):
+        return _pg_mascara(u)
+
+    def en(u, S):
+        return mask(u) in S
+
+    minimos = [u for u in raices if clase(sigma(u)) == cero]
+    fijas = [u for u in minimos if sigma(u) == u]
+    anti = [u for u in minimos if sigma(u) == tuple(-x for x in u)]
+    mixtas = [u for u in minimos
+              if sigma(u) != u and sigma(u) != tuple(-x for x in u)]
+
+    # --- H_UNI_158: polarizacion ---
+    bf = _mtc_base_mixtas(fijas)
+    bm = _mtc_base_mixtas(mixtas)
+    Gf = [[_mtc_prod(x, y) for y in bf] for x in bf]
+    Gm = [[_mtc_prod(x, y) for y in bm] for x in bm]
+    Uf = _mtc_isometria(Gf, B)
+    Um = _mtc_isometria(Gm, B)
+
+    basis_i = list(bf) + list(bm)
+    Gi = [[_mtc_prod(x, y) for y in basis_i] for x in basis_i]
+    Ui = _tpg_bloque_diagonal(Uf, Um) if (Uf is not None and Um is not None) \
+        else None
+    Ref_i = _tpg_bloque_diagonal(B, B)
+    inter_ok = bool(
+        Uf is not None and Um is not None
+        and _mtc_conjuga(Ui, Ref_i) == Gi
+        and _gi_det(Ui) in (1, -1)
+        and abs(_tpg_det_basis(basis_i)) == 64
+        and all(_mtc_prod(x, y) == 0 for x in bf for y in bm))
+
+    theta_i = _gi_theta(inter, 20)
+    c = _tpg_theta_d4(20)
+    t2 = _tpg_conv(c, c, 20)
+    theta_i_ref = [t2[m // 2] if m % 2 == 0 else 0 for m in range(21)]
+    inter_theta_ok = bool(theta_i == theta_i_ref)
+    spec_i = _tpg_spec(fijas + mixtas)
+
+    roots2 = [u for u in _MTC_IT.product(range(-1, 2), repeat=8)
+              if sum(x * x for x in u) == 2 and en(u, suma)]
+    comps = _tpg_componentes(roots2)
+    if len(comps) == 2:
+        b1 = _mtc_base_mixtas(comps[0])
+        b2 = _mtc_base_mixtas(comps[1])
+    else:
+        b1 = _mtc_base_mixtas(comps[0]) if comps else []
+        b2 = []
+    G1 = [[_mtc_prod(x, y) for y in b1] for x in b1]
+    G2 = [[_mtc_prod(x, y) for y in b2] for x in b2]
+    U1 = _mtc_isometria(G1, GD4) if b1 else None
+    U2 = _mtc_isometria(G2, GD4) if b2 else None
+    basis_s = list(b1) + list(b2)
+    Gs = [[_mtc_prod(x, y) for y in basis_s] for x in basis_s]
+    Us = _tpg_bloque_diagonal(U1, U2) if (U1 is not None and U2 is not None) \
+        else None
+    Ref_s = _tpg_bloque_diagonal(GD4, GD4)
+    suma_ok = bool(
+        len(comps) == 2 and len(comps[0]) == 24 and len(comps[1]) == 24
+        and U1 is not None and U2 is not None
+        and _mtc_conjuga(Us, Ref_s) == Gs
+        and _gi_det(Us) in (1, -1)
+        and abs(_tpg_det_basis(basis_s)) == 4)
+    theta_s = _gi_theta(suma, 20)
+    theta_s_ref = t2
+    suma_theta_ok = bool(theta_s == theta_s_ref)
+    spec_s = _tpg_spec(roots2)
+
+    dim_l = len(l).bit_length() - 1
+    dim_suma = len(suma).bit_length() - 1
+    dim_inter = len(inter).bit_length() - 1
+    cov_l = 2 ** (8 - dim_l)
+    cov_s = 2 ** (8 - dim_suma)
+    cov_i = 2 ** (8 - dim_inter)
+    indice_2suma = 2 ** 8 * cov_s
+    indices = {
+        "covolumen_L": cov_l,
+        "covolumen_suma": cov_s,
+        "covolumen_interseccion": cov_i,
+        "suma_sobre_L": cov_l // cov_s,
+        "L_sobre_interseccion": cov_i // cov_l,
+        "suma_sobre_interseccion": cov_i // cov_s,
+        "dos_suma_covolumen": indice_2suma,
+        "interseccion_sobre_2suma": indice_2suma // cov_i,
+    }
+    contenciones = {
+        "L_en_suma": bool(set(l) <= set(suma)),
+        "interseccion_en_L": bool(set(inter) <= set(l)),
+        "2suma_en_interseccion": bool(0 in inter),
+        "cadena_estricta": bool(
+            indices["suma_sobre_L"] > 1
+            and indices["L_sobre_interseccion"] > 1
+            and indices["interseccion_sobre_2suma"] > 1),
+    }
+
+    suma_sec = {
+        "rango": 8,
+        "gram": Gs,
+        "det": 16,
+        "raices_norma2": len(roots2),
+        "espectro": spec_s,
+        "matriz": Us,
+        "det_matriz": _gi_det(Us) if Us is not None else None,
+        "verificada": suma_ok,
+        "reducida_referencia": Ref_s,
+        "theta": theta_s,
+        "theta_ref": theta_s_ref,
+        "theta_ok": suma_theta_ok,
+        "componentes": len(comps),
+        "tamanos_componentes": sorted(len(cp) for cp in comps),
+    }
+    inter_sec = {
+        "rango": 8,
+        "gram": Gi,
+        "det": 4096,
+        "raices_norma4": len(minimos),
+        "espectro": spec_i,
+        "matriz": Ui,
+        "det_matriz": _gi_det(Ui) if Ui is not None else None,
+        "verificada": inter_ok,
+        "reducida_referencia": Ref_i,
+        "theta": theta_i,
+        "theta_ref": theta_i_ref,
+        "theta_ok": inter_theta_ok,
+        "fijos": len(fijas),
+        "mixtos": len(mixtas),
+        "ortogonales_cruzados": len(fijas) * len(mixtas),
+    }
+    polarizacion = {
+        "d4_gram": GD4,
+        "d4_escalada_gram": B,
+        "suma": suma_sec,
+        "interseccion": inter_sec,
+        "indices": indices,
+        "contenciones": contenciones,
+    }
+
+    # --- H_UNI_159: triality ---
+    mt = _mtc_datos()["modulo_2t"]
+    cociente = len(l) // len(inter)
+    cociente_dim = cociente.bit_length() - 1
+    exponente_dos = bool(0 in inter)
+    orbitas = mt["orbitas_q8"]
+    no_trivial_ok = bool(
+        len(orbitas) == 3
+        and all(o["raices"] == 64 and o["orbitas"] == 8
+                and o["por_norma"] == {"4": 4, "8": 4} for o in orbitas))
+    triality = {
+        "cosets_l": mt["cosets_l"],
+        "orden": cociente,
+        "dimension": cociente_dim,
+        "es_F2_2": bool(cociente == 4 and cociente_dim == 2 and exponente_dos),
+        "raices_trivial": mt["cosets_l"][mt["indice_trivial"]],
+        "raices_no_trivial": sorted(o["raices"] for o in orbitas),
+        "refinamiento": [dict(o["por_norma"]) for o in orbitas],
+        "refinamiento_identico": no_trivial_ok,
+        "permutaciones": [list(p) for p in mt["accion"]["permutaciones"]],
+        "imagen_orden": mt["accion"]["imagen_orden"],
+        "fija_trivial": mt["accion"]["fija_trivial"],
+        "nucleo_es_q8": mt["accion"]["nucleo_es_q8"],
+        "accion_c3": mt["accion"]["accion_c3"],
+        "es_gl_2_2": bool(cociente_dim == 2
+                          and mt["accion"]["imagen_orden"] == 3
+                          and mt["accion"]["fija_trivial"] is True
+                          and mt["accion"]["accion_c3"] is True),
+    }
+
+    # --- H_UNI_160: cinco 24-celdas por capa ---
+    grupo = _ri_grupo()
+    tabla = grupo["tabla"]
+    n = len(grupo["vertices"])
+    vcoord = [_ie_dobles(v) for v in grupo["vertices"]]
+    phicoord = [_ie_dobles(tuple(val * _RI_PHI for val in v))
+                for v in grupo["vertices"]]
+    unit_set = set(vcoord)
+    vindex = {c: i for i, c in enumerate(vcoord)}
+    pindex = {c: i for i, c in enumerate(phicoord)}
+    h = [i for i in range(n) if sigma(vcoord[i]) in unit_set]
+
+    def lm(u, gi):
+        if u in vindex:
+            return vcoord[tabla[gi][vindex[u]]]
+        return phicoord[tabla[gi][pindex[u]]]
+
+    vistos = set()
+    bloques = []
+    for u in raices:
+        if u in vistos:
+            continue
+        b = frozenset(lm(u, gi) for gi in h)
+        vistos |= set(b)
+        bloques.append(sorted(b))
+    capa = {u: sum(x * x for x in sigma(u)) for u in raices}
+
+    def visible_galois(b):
+        return all(clase(sigma(u)) == cero for u in b)
+
+    resumen = []
+    for b in bloques:
+        ana = _tpg_analiza_celda(b)
+        resumen.append({
+            "rep": list(_gi_vector(_pg_mascara(b[0]))),
+            "capa": capa[b[0]],
+            "vertices": ana["vertices"],
+            "aristas": ana["aristas"],
+            "caras": ana["caras"],
+            "celdas": ana["celdas"],
+            "pares_antipodales": ana["pares_antipodales"],
+            "normas": ana["normas"],
+            "es_24_celda": ana["es_24_celda"],
+            "galois_visible": visible_galois(b),
+            "fijada_por_sigma": all(sigma(u) == u for u in b),
+            "mixta_por_sigma": all(
+                sigma(u) != u and sigma(u) != tuple(-x for x in u)
+                and sum(x * x for x in sigma(u)) == 8 for u in b),
+        })
+
+    capas = {}
+    for nivel in (4, 8):
+        idxs = [i for i, r in enumerate(resumen) if r["capa"] == nivel]
+        alin = [i for i in idxs if resumen[i]["galois_visible"]]
+        capas[str(nivel)] = {
+            "bloques": len(idxs),
+            "descomposicion_disjunta": bool(
+                len(idxs) == 5 and sum(len(bloques[i]) for i in idxs) == 120),
+            "alineados": len(alin),
+            "alineado_es_fijos": bool(
+                nivel == 4 and len(alin) == 1
+                and set(bloques[alin[0]]) == set(fijas)),
+            "alineado_es_mixtos": bool(
+                nivel == 8 and len(alin) == 1
+                and set(bloques[alin[0]]) == set(mixtas)),
+            "sigma_fija_una": bool(len(alin) == 1),
+        }
+
+    inc = _mtc_datos()["incidencia"]
+    veinticuatro = {
+        "bloques": len(bloques),
+        "f_vector_24celda": {"vertices": 24, "aristas": 96,
+                             "caras": 96, "celdas": 24},
+        "f_vector_600celda": {"vertices": 120, "aristas": 720,
+                              "caras": 1200, "celdas": 600},
+        "todas_24_celdas": all(r["es_24_celda"] for r in resumen),
+        "resumen": resumen,
+        "capas": capas,
+        "permutaciones_2i_bloques": inc["permutaciones_2i_bloques"],
+        "orbita_bloque_capa4": inc["orbita_bloque_capa4"],
+        "orbita_bloque_capa8": inc["orbita_bloque_capa8"],
+        "estabilizador_bloque": inc["estabilizador_bloque"],
+        "accion_A5_transitiva": bool(
+            inc["permutaciones_2i_bloques"] == 5
+            and inc["orbita_bloque_capa4"] == 5
+            and inc["orbita_bloque_capa8"] == 5
+            and inc["estabilizador_bloque"] == 24),
+    }
+
+    suma_sec = polarizacion["suma"]
+    inter_sec = polarizacion["interseccion"]
+    ok158 = bool(
+        suma_sec["rango"] == 8 and suma_sec["det"] == 16
+        and suma_sec["raices_norma2"] == 48
+        and suma_sec["espectro"]
+        == {"-2": 24, "-1": 192, "0": 720, "1": 192}
+        and suma_sec["verificada"] is True
+        and suma_sec["det_matriz"] in (1, -1)
+        and suma_sec["theta_ok"] is True
+        and suma_sec["componentes"] == 2
+        and suma_sec["tamanos_componentes"] == [24, 24]
+        and inter_sec["rango"] == 8 and inter_sec["det"] == 4096
+        and inter_sec["raices_norma4"] == 48
+        and inter_sec["espectro"]
+        == {"-4": 24, "-2": 192, "0": 720, "2": 192}
+        and inter_sec["verificada"] is True
+        and inter_sec["det_matriz"] in (1, -1)
+        and inter_sec["theta_ok"] is True
+        and inter_sec["fijos"] == 24 and inter_sec["mixtos"] == 24
+        and inter_sec["ortogonales_cruzados"] == 576
+        and indices["suma_sobre_L"] == 4
+        and indices["L_sobre_interseccion"] == 4
+        and indices["suma_sobre_interseccion"] == 16
+        and indices["interseccion_sobre_2suma"] == 16
+        and contenciones["L_en_suma"] is True
+        and contenciones["interseccion_en_L"] is True
+        and contenciones["2suma_en_interseccion"] is True
+        and contenciones["cadena_estricta"] is True)
+    ok159 = bool(
+        triality["es_F2_2"] is True and triality["orden"] == 4
+        and triality["raices_trivial"] == 48
+        and triality["raices_no_trivial"] == [64, 64, 64]
+        and triality["refinamiento_identico"] is True
+        and triality["imagen_orden"] == 3
+        and triality["fija_trivial"] is True
+        and triality["nucleo_es_q8"] is True
+        and triality["accion_c3"] is True
+        and triality["es_gl_2_2"] is True)
+    ok160 = bool(
+        veinticuatro["bloques"] == 10
+        and veinticuatro["todas_24_celdas"] is True
+        and veinticuatro["f_vector_24celda"] == {"vertices": 24,
+                                                 "aristas": 96,
+                                                 "caras": 96, "celdas": 24}
+        and capas["4"]["bloques"] == 5 and capas["8"]["bloques"] == 5
+        and capas["4"]["descomposicion_disjunta"] is True
+        and capas["8"]["descomposicion_disjunta"] is True
+        and capas["4"]["alineado_es_fijos"] is True
+        and capas["8"]["alineado_es_mixtos"] is True
+        and capas["4"]["sigma_fija_una"] is True
+        and capas["8"]["sigma_fija_una"] is True
+        and veinticuatro["accion_A5_transitiva"] is True)
+
+    leyes = {
+        "H_UNI_158": {
+            "nombre": "H_UNI_158",
+            "identificacion": (
+                "L+sigma(L) = D4+D4 ; L&sigma(L) = sqrt(2)*(D4+D4) ; "
+                "L = sqrt(2)*E8"),
+            "detalle": {
+                "suma_det": suma_sec["det"],
+                "suma_raices_norma2": suma_sec["raices_norma2"],
+                "suma_espectro": dict(suma_sec["espectro"]),
+                "suma_matriz": suma_sec["matriz"],
+                "suma_det_matriz": suma_sec["det_matriz"],
+                "suma_verificada": suma_sec["verificada"],
+                "suma_theta_ok": suma_sec["theta_ok"],
+                "suma_componentes": suma_sec["componentes"],
+                "interseccion_det": inter_sec["det"],
+                "interseccion_raices_norma4": inter_sec["raices_norma4"],
+                "interseccion_espectro": dict(inter_sec["espectro"]),
+                "interseccion_matriz": inter_sec["matriz"],
+                "interseccion_det_matriz": inter_sec["det_matriz"],
+                "interseccion_verificada": inter_sec["verificada"],
+                "interseccion_theta_ok": inter_sec["theta_ok"],
+                "interseccion_ortogonales_cruzados":
+                    inter_sec["ortogonales_cruzados"],
+                "indices": dict(indices),
+                "contenciones": dict(contenciones),
+            },
+            "se_cumple": ok158,
+        },
+        "H_UNI_159": {
+            "nombre": "H_UNI_159",
+            "identificacion":
+                "2T/Q8 = C3 < GL(2,2) sobre L/(L&sigma(L)) = F2^2",
+            "detalle": {
+                "cosets_l": list(triality["cosets_l"]),
+                "cociente_orden": triality["orden"],
+                "cociente_dimension": triality["dimension"],
+                "es_F2_2": triality["es_F2_2"],
+                "raices_trivial": triality["raices_trivial"],
+                "raices_no_trivial": list(triality["raices_no_trivial"]),
+                "refinamiento": [dict(r) for r in triality["refinamiento"]],
+                "refinamiento_identico": triality["refinamiento_identico"],
+                "permutaciones": [list(p) for p in triality["permutaciones"]],
+                "imagen_orden": triality["imagen_orden"],
+                "fija_trivial": triality["fija_trivial"],
+                "nucleo_es_q8": triality["nucleo_es_q8"],
+                "accion_c3": triality["accion_c3"],
+                "es_gl_2_2": triality["es_gl_2_2"],
+            },
+            "se_cumple": ok159,
+        },
+        "H_UNI_160": {
+            "nombre": "H_UNI_160",
+            "identificacion": (
+                "5 24-celdas por capa de 120 raíces, permutadas por "
+                "A5 = 2I/2T"),
+            "detalle": {
+                "bloques": veinticuatro["bloques"],
+                "f_vector_24celda": dict(veinticuatro["f_vector_24celda"]),
+                "f_vector_600celda": dict(veinticuatro["f_vector_600celda"]),
+                "todas_24_celdas": veinticuatro["todas_24_celdas"],
+                "capas": {nivel: dict(capa2)
+                          for nivel, capa2 in capas.items()},
+                "permutaciones_2i_bloques":
+                    veinticuatro["permutaciones_2i_bloques"],
+                "orbita_bloque_capa4": veinticuatro["orbita_bloque_capa4"],
+                "orbita_bloque_capa8": veinticuatro["orbita_bloque_capa8"],
+                "estabilizador_bloque":
+                    veinticuatro["estabilizador_bloque"],
+                "accion_A5_transitiva":
+                    veinticuatro["accion_A5_transitiva"],
+            },
+            "se_cumple": ok160,
+        },
+    }
+
+    bloque = {
+        "polarizacion": polarizacion,
+        "triality": triality,
+        "veinticuatro_celdas": veinticuatro,
+        "leyes": leyes,
+        "todas": bool(ok158 and ok159 and ok160),
+        "limites": {
+            "dimension": 8,
+            "cota": 20,
+            "rango_d4": 4,
+            "det_d4_suma": 16,
+            "det_d4_interseccion": 4096,
+            "raices_d4": 24,
+            "indice_L": cov_l,
+            "bloques": veinticuatro["bloques"],
+            "leyes": 3,
+        },
+    }
+    _TPG_MEMO["datos"] = bloque
+    return bloque
+
+
 def _indice_comprobaciones(recibo, indice):
     """Comprueba el indice progresivo ``ESTADO_PROGRESIVO_PUENTE.json``."""
     comprobaciones = []
@@ -11806,8 +12363,8 @@ def _indice_comprobaciones(recibo, indice):
     def check(nombre, ok, detalle=None):
         comprobaciones.append((nombre, bool(ok), detalle))
 
-    versiones = ["v0.%d.0" % i for i in range(1, 36)]
-    leyes = ["H_UNI_%d" % i for i in range(1, 158)]
+    versiones = ["v0.%d.0" % i for i in range(1, 37)]
+    leyes = ["H_UNI_%d" % i for i in range(1, 161)]
     check("indice_esquema",
           indice.get("esquema") == "ESTADO_PROGRESIVO_PUENTE")
     check("indice_version", indice.get("version") == VERSION)
@@ -11815,11 +12372,11 @@ def _indice_comprobaciones(recibo, indice):
     check("indice_leyes", indice.get("leyes") == leyes)
     conteos = indice.get("conteos", {})
     check("indice_conteos",
-          conteos.get("versiones") == 35
-          and conteos.get("leyes") == 157
+          conteos.get("versiones") == 36
+          and conteos.get("leyes") == 160
           and conteos.get("fundacionales") == 4
-          and conteos.get("teoremas") == 153
-          and conteos.get("leyes_verificadas") == 157
+          and conteos.get("teoremas") == 156
+          and conteos.get("leyes_verificadas") == 160
           and conteos.get("sin_duplicados") is True
           and conteos.get("sin_huecos") is True)
     bloques = indice.get("bloques", {})
@@ -11829,7 +12386,7 @@ def _indice_comprobaciones(recibo, indice):
     planas = [ley for version in versiones
               for ley in por_version.get(version, [])]
     check("indice_reparto_completo",
-          len(planas) == 157 and len(set(planas)) == 157
+          len(planas) == 160 and len(set(planas)) == 160
           and set(planas) == set(leyes))
     coincide = True
     for version, claves in bloques.items():
@@ -11970,7 +12527,24 @@ def _indice_comprobaciones(recibo, indice):
         "mtc_bloques": 10,
         "mtc_columnas_incidencia": [24, 32, 32, 32],
         "mtc_estabilizador": 24,
-        "bloque_ultimo": "modulo_2t_cosets"})
+        "tpg_suma_det": 16,
+        "tpg_suma_raices_norma2": 48,
+        "tpg_suma_det_matriz": 1,
+        "tpg_interseccion_det": 4096,
+        "tpg_interseccion_raices_norma4": 48,
+        "tpg_interseccion_det_matriz": 1,
+        "tpg_ortogonales_cruzados": 576,
+        "tpg_indice_suma_L": 4,
+        "tpg_indice_L_interseccion": 4,
+        "tpg_indice_suma_interseccion": 16,
+        "tpg_indice_interseccion_2suma": 16,
+        "tpg_cociente_triality": 4,
+        "tpg_cosets_no_triviales": [64, 64, 64],
+        "tpg_refinamiento": [32, 32],
+        "tpg_celdas_24": 10,
+        "tpg_bloques_por_capa": 5,
+        "tpg_f_vector_24": [24, 96, 96, 24],
+        "bloque_ultimo": "teorema_polarizacion_galois"})
     check("indice_sin_float", not _tiene_float(indice))
     check("indice_sin_rutas", not _tiene_ruta(indice))
     return comprobaciones
@@ -15191,6 +15765,52 @@ def verificar(recibo, indice=None):
         "raices_d4": 24, "orden_2t": 24, "orden_q8": 8,
         "bloques": 10, "leyes": 3})
     check("mtc_todas", mtc.get("todas") is True)
+
+    tpg = recibo.get("teorema_polarizacion_galois", {})
+    check("tpg_presente", isinstance(tpg, dict) and bool(tpg))
+    check("tpg_claves",
+          set(tpg) == {"polarizacion", "triality", "veinticuatro_celdas",
+                       "leyes", "todas", "limites"},
+          sorted(tpg))
+    tpg_auto = _gac_jsonable(_tpg_datos())
+    for clave in ("polarizacion", "triality", "veinticuatro_celdas",
+                  "limites"):
+        check("tpg_%s" % clave,
+              _gac_jsonable(_datos_ley(tpg.get(clave, {})))
+              == tpg_auto[clave])
+    tpg_leyes = tpg.get("leyes", {})
+    tpg_nombres = ("H_UNI_158", "H_UNI_159", "H_UNI_160")
+    check("tpg_leyes_claves", set(tpg_leyes) == set(tpg_nombres),
+          sorted(tpg_leyes))
+    for nombre in tpg_nombres:
+        ley = tpg_leyes.get(nombre, {})
+        check("%s: tpg_se_cumple" % nombre,
+              ley.get("se_cumple") is True and ley.get("nombre") == nombre
+              and ley.get("sin_float") is True
+              and ley.get("sin_rutas_absolutas") is True)
+        check("%s: tpg_datos" % nombre,
+              _gac_jsonable(_datos_ley(ley))
+              == _gac_jsonable(_datos_ley(tpg_auto["leyes"][nombre])))
+    check("tpg_158_testigo",
+          tpg_auto["polarizacion"]["suma"]["det"] == 16
+          and tpg_auto["polarizacion"]["interseccion"]["det"] == 4096
+          and tpg_auto["polarizacion"]["interseccion"]
+          ["ortogonales_cruzados"] == 576)
+    check("tpg_159_testigo",
+          tpg_auto["triality"]["es_F2_2"] is True
+          and tpg_auto["triality"]["raices_no_trivial"] == [64, 64, 64]
+          and tpg_auto["triality"]["refinamiento_identico"] is True)
+    check("tpg_160_testigo",
+          tpg_auto["veinticuatro_celdas"]["todas_24_celdas"] is True
+          and tpg_auto["veinticuatro_celdas"]["capas"]["4"]
+          ["alineado_es_fijos"] is True
+          and tpg_auto["veinticuatro_celdas"]["capas"]["8"]
+          ["alineado_es_mixtos"] is True)
+    check("tpg_limites_testigo", tpg.get("limites") == {
+        "dimension": 8, "cota": 20, "rango_d4": 4,
+        "det_d4_suma": 16, "det_d4_interseccion": 4096,
+        "raices_d4": 24, "indice_L": 16, "bloques": 10, "leyes": 3})
+    check("tpg_todas", tpg.get("todas") is True)
 
     consistencia = recibo.get("consistencia", {})
     afirmaciones = consistencia.get("afirmaciones", [])

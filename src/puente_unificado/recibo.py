@@ -287,6 +287,7 @@ from . import (
     puente_matroidal,
     representacion_icosiana,
     sesenta_celdas_y_cables,
+    teorema_polarizacion_galois,
     torsion,
 )
 from .exacto import sellar
@@ -632,6 +633,9 @@ def _cuerpo_recibo():
             polarizacion_galois.construir_polarizacion_galois(),
         "modulo_2t_cosets":
             modulo_2t_cosets.construir_modulo_2t_cosets(),
+        "teorema_polarizacion_galois":
+            teorema_polarizacion_galois
+            .construir_teorema_polarizacion_galois(),
     }
     cuerpo["consistencia"] = _consistencia(instancias)
     return sellar(cuerpo)

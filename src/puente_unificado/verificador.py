@@ -4544,6 +4544,103 @@ def _estructura_mtc(bloque):
     return comprobaciones
 
 
+def _estructura_tpg(bloque):
+    """Comprueba ``teorema_polarizacion_galois`` (v0.36.0).
+
+    Recalcula desde cero ``H_UNI_158``-``H_UNI_160`` -- el teorema de
+    polarización ``D4 + D4`` con isometrías 8x8 y series theta, la triality
+    ``2T/Q8 = C3 < GL(2,2)`` y las cinco 24-celdas por capa bajo ``A5`` -- y
+    compara el bloque completo con el recibo.
+    """
+    if not isinstance(bloque, dict):
+        return [_comprobacion("tpg_presente", False, None)]
+    comprobaciones = [_comprobacion("tpg_presente", True)]
+    comprobaciones.append(_comprobacion(
+        "tpg_claves",
+        set(bloque) == {"polarizacion", "triality", "veinticuatro_celdas",
+                        "leyes", "todas", "limites"},
+        sorted(bloque)))
+
+    from . import teorema_polarizacion_galois as tpg
+    from .exacto import a_jsonable
+
+    bloque = a_jsonable(bloque)
+    try:
+        actual = a_jsonable(tpg.construir_teorema_polarizacion_galois())
+    except (KeyError, TypeError, ValueError, IndexError,
+            ZeroDivisionError, ArithmeticError):
+        actual = None
+    if actual is None:
+        return comprobaciones + [_comprobacion("tpg_recomputo", False, None)]
+
+    pol = actual["polarizacion"]
+    suma = pol["suma"]
+    inter = pol["interseccion"]
+    comprobaciones.append(_comprobacion(
+        "tpg_polarizacion",
+        bloque.get("polarizacion") == pol
+        and suma["det"] == 16
+        and suma["raices_norma2"] == 48
+        and suma["verificada"] is True
+        and suma["det_matriz"] in (1, -1)
+        and suma["theta_ok"] is True
+        and suma["tamanos_componentes"] == [24, 24]
+        and inter["det"] == 4096
+        and inter["raices_norma4"] == 48
+        and inter["verificada"] is True
+        and inter["det_matriz"] in (1, -1)
+        and inter["theta_ok"] is True
+        and inter["ortogonales_cruzados"] == 576
+        and pol["indices"]["suma_sobre_L"] == 4
+        and pol["indices"]["L_sobre_interseccion"] == 4
+        and pol["indices"]["suma_sobre_interseccion"] == 16
+        and pol["indices"]["interseccion_sobre_2suma"] == 16))
+
+    tri = actual["triality"]
+    comprobaciones.append(_comprobacion(
+        "tpg_triality",
+        bloque.get("triality") == tri
+        and tri["es_F2_2"] is True
+        and tri["raices_trivial"] == 48
+        and tri["raices_no_trivial"] == [64, 64, 64]
+        and tri["refinamiento_identico"] is True
+        and tri["imagen_orden"] == 3
+        and tri["nucleo_es_q8"] is True
+        and tri["es_gl_2_2"] is True))
+
+    vc = actual["veinticuatro_celdas"]
+    comprobaciones.append(_comprobacion(
+        "tpg_24_celdas",
+        bloque.get("veinticuatro_celdas") == vc
+        and vc["bloques"] == 10
+        and vc["todas_24_celdas"] is True
+        and vc["capas"]["4"]["bloques"] == 5
+        and vc["capas"]["8"]["bloques"] == 5
+        and vc["capas"]["4"]["alineado_es_fijos"] is True
+        and vc["capas"]["8"]["alineado_es_mixtos"] is True
+        and vc["accion_A5_transitiva"] is True))
+
+    for nombre in ("H_UNI_158", "H_UNI_159", "H_UNI_160"):
+        ley = actual["leyes"][nombre]
+        comprobaciones.append(_comprobacion(
+            nombre,
+            bloque.get("leyes", {}).get(nombre) == ley
+            and ley["se_cumple"] is True
+            and ley["sin_float"] is True
+            and ley["sin_rutas_absolutas"] is True))
+    comprobaciones.append(_comprobacion(
+        "tpg_limites",
+        bloque.get("limites") == actual["limites"]
+        and actual["limites"] == {
+            "dimension": 8, "cota": 20, "rango_d4": 4,
+            "det_d4_suma": 16, "det_d4_interseccion": 4096,
+            "raices_d4": 24, "indice_L": 16, "bloques": 10, "leyes": 3}))
+    comprobaciones.append(_comprobacion(
+        "tpg_todas",
+        actual["todas"] is True and bloque.get("todas") is True))
+    return comprobaciones
+
+
 def _estructura_gv(bloque):
     """Comprueba ``gale_veronese`` (v0.26.0).
 
@@ -4928,6 +5025,8 @@ def verificar_estructura(recibo):
         recibo.get("polarizacion_galois")))
     comprobaciones.extend(_estructura_mtc(
         recibo.get("modulo_2t_cosets")))
+    comprobaciones.extend(_estructura_tpg(
+        recibo.get("teorema_polarizacion_galois")))
 
     return {
         "ok": all(c["se_cumple"] for c in comprobaciones),
@@ -7081,7 +7180,59 @@ def self_test():
               "bloques": 10, "leyes": 3})
     check("mtc_todas", bloque_mtc["todas"])
 
-    # --- Indice progresivo (v0.34.0, H_UNI_152-154) --------------------
+    # --- Teorema de polarizacion de Galois (v0.36.0) --------------------
+    from . import teorema_polarizacion_galois as tpg
+
+    bloque_tpg = tpg.construir_teorema_polarizacion_galois()
+    check("tpg_claves",
+          set(bloque_tpg) == {"polarizacion", "triality",
+                              "veinticuatro_celdas", "leyes", "todas",
+                              "limites"})
+    pol_tpg = bloque_tpg["polarizacion"]
+    check("tpg_polarizacion",
+          pol_tpg["suma"]["det"] == 16
+          and pol_tpg["suma"]["raices_norma2"] == 48
+          and pol_tpg["suma"]["verificada"] is True
+          and pol_tpg["suma"]["theta_ok"] is True
+          and pol_tpg["suma"]["tamanos_componentes"] == [24, 24]
+          and pol_tpg["interseccion"]["det"] == 4096
+          and pol_tpg["interseccion"]["raices_norma4"] == 48
+          and pol_tpg["interseccion"]["verificada"] is True
+          and pol_tpg["interseccion"]["theta_ok"] is True
+          and pol_tpg["interseccion"]["ortogonales_cruzados"] == 576
+          and pol_tpg["indices"]["suma_sobre_L"] == 4
+          and pol_tpg["indices"]["L_sobre_interseccion"] == 4
+          and pol_tpg["indices"]["suma_sobre_interseccion"] == 16
+          and pol_tpg["indices"]["interseccion_sobre_2suma"] == 16)
+    tri_tpg = bloque_tpg["triality"]
+    check("tpg_triality",
+          tri_tpg["es_F2_2"] is True
+          and tri_tpg["raices_trivial"] == 48
+          and tri_tpg["raices_no_trivial"] == [64, 64, 64]
+          and tri_tpg["refinamiento_identico"] is True
+          and tri_tpg["imagen_orden"] == 3
+          and tri_tpg["es_gl_2_2"] is True)
+    vc_tpg = bloque_tpg["veinticuatro_celdas"]
+    check("tpg_24_celdas",
+          vc_tpg["bloques"] == 10
+          and vc_tpg["todas_24_celdas"] is True
+          and vc_tpg["capas"]["4"]["bloques"] == 5
+          and vc_tpg["capas"]["8"]["bloques"] == 5
+          and vc_tpg["capas"]["4"]["alineado_es_fijos"] is True
+          and vc_tpg["capas"]["8"]["alineado_es_mixtos"] is True
+          and vc_tpg["accion_A5_transitiva"] is True)
+    for nombre in ("H_UNI_158", "H_UNI_159", "H_UNI_160"):
+        ley = bloque_tpg["leyes"][nombre]
+        check(nombre, ley["se_cumple"] and ley["sin_float"]
+              and ley["sin_rutas_absolutas"])
+    check("tpg_limites",
+          bloque_tpg["limites"] == {
+              "dimension": 8, "cota": 20, "rango_d4": 4,
+              "det_d4_suma": 16, "det_d4_interseccion": 4096,
+              "raices_d4": 24, "indice_L": 16, "bloques": 10, "leyes": 3})
+    check("tpg_todas", bloque_tpg["todas"])
+
+    # --- Indice progresivo (v0.36.0, H_UNI_158-160) --------------------
     import json
     import os
 
@@ -7089,12 +7240,12 @@ def self_test():
 
     base = epg.estructura()
     check("indice_estructura",
-          base["versiones"] == ["v0.%d.0" % i for i in range(1, 36)]
-          and base["leyes"] == ["H_UNI_%d" % i for i in range(1, 158)]
-          and base["conteos"]["versiones"] == 35
-          and base["conteos"]["leyes"] == 157
+          base["versiones"] == ["v0.%d.0" % i for i in range(1, 37)]
+          and base["leyes"] == ["H_UNI_%d" % i for i in range(1, 161)]
+          and base["conteos"]["versiones"] == 36
+          and base["conteos"]["leyes"] == 160
           and base["conteos"]["fundacionales"] == 4
-          and base["conteos"]["teoremas"] == 153)
+          and base["conteos"]["teoremas"] == 156)
     raiz = os.path.dirname(os.path.dirname(os.path.dirname(
         os.path.abspath(__file__))))
     ruta_indice = os.path.join(raiz, "ESTADO_PROGRESIVO_PUENTE.json")
@@ -7121,7 +7272,7 @@ def self_test():
                             "fundacionales"))
           and all(conteos_disco.get(clave) == valor
                   for clave, valor in base["conteos"].items())
-          and conteos_disco.get("leyes_verificadas") == 157
+          and conteos_disco.get("leyes_verificadas") == 160
           and disco.get("conteos", {}).get("sin_duplicados") is True
           and disco.get("conteos", {}).get("sin_huecos") is True)
     check("indice_sin_float", not contiene_float(disco))
