@@ -161,17 +161,18 @@ class PruebasModulo2TCosets(unittest.TestCase):
     def test_indice_aditivo(self):
         base = epg.estructura()
         for version in ("v0.33.0", "v0.34.0", "v0.35.0", "v0.36.0",
-                        "v0.37.0"):
+                        "v0.37.0", "v0.38.0"):
             self.assertIn(version, base["versiones"])
-        self.assertEqual(base["conteos"]["versiones"], 37)
-        self.assertEqual(base["conteos"]["leyes"], 164)
-        self.assertEqual(base["conteos"]["teoremas"], 160)
+        self.assertEqual(base["conteos"]["versiones"], 38)
+        self.assertEqual(base["conteos"]["leyes"], 166)
+        self.assertEqual(base["conteos"]["teoremas"], 162)
         self.assertEqual(epg.BLOQUES["v0.35.0"], ("modulo_2t_cosets",))
         self.assertEqual(epg.BLOQUES["v0.36.0"],
                          ("teorema_polarizacion_galois",))
         self.assertEqual(epg.BLOQUES["v0.37.0"], ("capas_galois_600",))
+        self.assertEqual(epg.BLOQUES["v0.38.0"], ("descenso_galois",))
         self.assertEqual(epg.INVARIANTES["bloque_ultimo"],
-                         "capas_galois_600")
+                         "descenso_galois")
 
     # -- verificador -------------------------------------------------------
     def test_estructura_del_verificador(self):

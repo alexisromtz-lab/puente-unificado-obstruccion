@@ -259,6 +259,7 @@ from . import (
     betti_calor_ollivier_rigidez,
     capas_galois_600,
     cohomologia_entera,
+    descenso_galois,
     clases_por_norma,
     complejo_consistencia,
     estratos_gauge_afin,
@@ -639,6 +640,8 @@ def _cuerpo_recibo():
             .construir_teorema_polarizacion_galois(),
         "capas_galois_600":
             capas_galois_600.construir_capas_galois_600(),
+        "descenso_galois":
+            descenso_galois.construir_descenso_galois(),
     }
     cuerpo["consistencia"] = _consistencia(instancias)
     return sellar(cuerpo)

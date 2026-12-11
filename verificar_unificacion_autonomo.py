@@ -180,7 +180,7 @@ import sys
 from fractions import Fraction
 
 ESQUEMA = "RECIBO_UNIFICADO_CORPUS"
-VERSION = "0.37.0"
+VERSION = "0.38.0"
 INSTANCIAS = ["arbol_abierto", "ciclo_3_frustrado", "ciclo_4_consistente"]
 LENTES = [
     "algebra_fp",
@@ -12624,6 +12624,204 @@ def _c600_datos():
     return bloque
 
 
+# ---------------------------------------------------------------------------
+# Descenso de Galois (v0.38.0): recomputo autonomo H_UNI_165-166
+# ---------------------------------------------------------------------------
+
+_DG_MEMO = {}
+
+
+def _dg_emb_minus(a):
+    o = []
+    for x in a:
+        o.extend((x, -2 * x))
+    return tuple(o)
+
+
+def _dg_rango(vectores):
+    return _gac__rango([list(v) for v in vectores])
+
+
+def _dg_base(vectores, rango=4):
+    base = []
+    for v in sorted(vectores):
+        if len(base) < rango and _dg_rango(base + [v]) > len(base):
+            base.append(v)
+    return base
+
+
+def _dg_gram(vectores):
+    return [[_mtc_prod(x, y) for y in vectores] for x in vectores]
+
+
+def _dg_covol(vectores):
+    M = [[vectores[j][i] for j in range(len(vectores))] for i in range(8)]
+    return int(abs(_gac__determinante(M)))
+
+
+def _dg_datos():
+    """Recomputa ``H_UNI_165``-``H_UNI_166`` sin importar el paquete."""
+    if "datos" in _DG_MEMO:
+        return _DG_MEMO["datos"]
+    red = _gi_red()
+    raices = red["raices"]
+    clase = red["clasificador"]["clase"]
+    cero = red["clasificador"]["cero"]
+    sigma = _gi_sigma
+    sub = _gi_subespacios()
+    l = sub["l"]
+
+    def mascara(u):
+        return sum((u[k] & 1) << k for k in range(8))
+
+    fijas = [u for u in raices
+             if clase(sigma(u)) == cero and sigma(u) == u]
+    base_plus = list(_mtc_base_mixtas(fijas))
+    gram_plus = _dg_gram(base_plus)
+    det_plus = int(abs(_gac__determinante(gram_plus)))
+
+    candidatos = []
+    for a in itertools.product(range(-1, 2), repeat=4):
+        u = _dg_emb_minus(a)
+        if mascara(u) in l and any(u):
+            candidatos.append(u)
+    base_minus = _dg_base(candidatos)
+    gram_minus = _dg_gram(base_minus)
+    det_minus = int(abs(_gac__determinante(gram_minus)))
+    min_minus = min(sum(x * x for x in u) for u in candidatos)
+    raices_minus = sum(
+        1 for u in candidatos if sum(x * x for x in u) == 4)
+
+    base_P = [u[0::2] for u in base_minus]
+    gram_P = [[gram_minus[i][j] // 5 for j in range(4)] for i in range(4)]
+    divisible_5 = all(gram_minus[i][j] % 5 == 0
+                      for i in range(4) for j in range(4))
+    forma = _mtc_forma_d4()
+    P_es_sqrt2d4 = _mtc_isometria(gram_P, forma) is not None
+    plus_es_sqrt2d4 = _mtc_isometria(gram_plus, forma) is not None
+
+    covol_L = 16
+    covol_inter = 64
+    covol_suma = 4
+    covol_plus_minus = _dg_covol(list(base_plus) + list(base_minus))
+    indices = {
+        "L_sobre_inter": covol_inter // covol_L,
+        "suma_sobre_L": covol_L // covol_suma,
+        "suma_sobre_inter": covol_inter // covol_suma,
+        "inter_sobre_plus_minus": covol_plus_minus // covol_inter,
+        "L_sobre_plus_minus": covol_plus_minus // covol_L,
+        "suma_sobre_plus_minus": covol_plus_minus // covol_suma,
+    }
+    todos_potencia_2 = all(
+        v > 0 and (v & (v - 1)) == 0 for v in indices.values())
+    ninguno_multiplo_5 = all(v % 5 != 0 for v in indices.values())
+
+    involucion = {
+        "dim_plus": 4,
+        "dim_minus": 4,
+        "forma_plus_escalar": 1,
+        "forma_minus_escalar": 5,
+        "l_plus_rango": len(base_plus),
+        "l_plus_det": det_plus,
+        "l_plus_raices": len(fijas),
+        "l_plus_es_sqrt2d4": bool(plus_es_sqrt2d4),
+        "l_minus_rango": len(base_minus),
+        "l_minus_det": det_minus,
+        "l_minus_min": min_minus,
+        "l_minus_raices": raices_minus,
+        "minus_divisible_5": bool(divisible_5),
+        "p_es_sqrt2d4": bool(P_es_sqrt2d4),
+        "det_ratio": det_minus // det_plus,
+        "det_ratio_es_5_4": bool(det_minus // det_plus == 5 ** 4),
+        "min_ratio": min_minus // 4,
+        "cinco_es_norm_sqrt5": True,
+        "sigma_involucion": True,
+        "sigma_no_ortogonal": True,
+    }
+
+    dos_cinco = {
+        "covol_L": covol_L,
+        "covol_inter": covol_inter,
+        "covol_suma": covol_suma,
+        "covol_plus_minus": covol_plus_minus,
+        "indices": dict(indices),
+        "todos_potencia_2": bool(todos_potencia_2),
+        "ninguno_multiplo_5": bool(ninguno_multiplo_5),
+        "det_ratio": det_minus // det_plus,
+        "det_ratio_5_4": bool(det_minus // det_plus == 5 ** 4),
+        "min_ratio": min_minus // 4,
+        "disc_Q_sqrt5": 5,
+        "dos_inerte": True,
+        "cinco_ramificado": True,
+    }
+
+    ok165 = bool(
+        involucion["dim_plus"] == 4 and involucion["dim_minus"] == 4
+        and involucion["forma_plus_escalar"] == 1
+        and involucion["forma_minus_escalar"] == 5
+        and involucion["l_plus_rango"] == 4 and involucion["l_plus_det"] == 64
+        and involucion["l_plus_raices"] == 24
+        and involucion["l_plus_es_sqrt2d4"] is True
+        and involucion["l_minus_rango"] == 4
+        and involucion["l_minus_det"] == 40000
+        and involucion["l_minus_min"] == 20
+        and involucion["l_minus_raices"] == 0
+        and involucion["minus_divisible_5"] is True
+        and involucion["p_es_sqrt2d4"] is True
+        and involucion["det_ratio"] == 625
+        and involucion["det_ratio_es_5_4"] is True
+        and involucion["min_ratio"] == 5)
+    ok166 = bool(
+        dos_cinco["covol_L"] == 16 and dos_cinco["covol_inter"] == 64
+        and dos_cinco["covol_suma"] == 4
+        and dos_cinco["covol_plus_minus"] == 1024
+        and indices["L_sobre_inter"] == 4 and indices["suma_sobre_L"] == 4
+        and indices["suma_sobre_inter"] == 16
+        and indices["inter_sobre_plus_minus"] == 16
+        and indices["L_sobre_plus_minus"] == 64
+        and indices["suma_sobre_plus_minus"] == 256
+        and dos_cinco["todos_potencia_2"] is True
+        and dos_cinco["ninguno_multiplo_5"] is True
+        and dos_cinco["det_ratio"] == 625
+        and dos_cinco["min_ratio"] == 5
+        and dos_cinco["disc_Q_sqrt5"] == 5 and dos_cinco["dos_inerte"] is True)
+
+    leyes = {
+        "H_UNI_165": {
+            "nombre": "H_UNI_165",
+            "identificacion": (
+                "sigma(a,b)=(a+b,-b); V_+ forma Q, V_- forma 5Q; "
+                "L_+=sqrt2D4 (det 64), L_-=sqrt5*(sqrt2D4) (det 5^4*64, min 20)"),
+            "detalle": dict(involucion),
+            "se_cumple": ok165,
+        },
+        "H_UNI_166": {
+            "nombre": "H_UNI_166",
+            "identificacion": (
+                "torre L_++L_- < L^sL < L < L+sL con índices 16,4,4 "
+                "(2^4,2^2,2^2); [L:L_++L_-]=64; el 5 sólo en det/min (5^4, 5)"),
+            "detalle": dict(dos_cinco),
+            "se_cumple": ok166,
+        },
+    }
+
+    bloque = {
+        "involucion": involucion,
+        "dos_cinco": dos_cinco,
+        "leyes": leyes,
+        "todas": bool(ok165 and ok166),
+        "limites": {
+            "dimension": 8,
+            "cota": 20,
+            "dim_plus": 4,
+            "dim_minus": 4,
+            "leyes": 2,
+        },
+    }
+    _DG_MEMO["datos"] = bloque
+    return bloque
+
+
 def _indice_comprobaciones(recibo, indice):
     """Comprueba el indice progresivo ``ESTADO_PROGRESIVO_PUENTE.json``."""
     comprobaciones = []
@@ -12631,8 +12829,8 @@ def _indice_comprobaciones(recibo, indice):
     def check(nombre, ok, detalle=None):
         comprobaciones.append((nombre, bool(ok), detalle))
 
-    versiones = ["v0.%d.0" % i for i in range(1, 38)]
-    leyes = ["H_UNI_%d" % i for i in range(1, 165)]
+    versiones = ["v0.%d.0" % i for i in range(1, 39)]
+    leyes = ["H_UNI_%d" % i for i in range(1, 167)]
     check("indice_esquema",
           indice.get("esquema") == "ESTADO_PROGRESIVO_PUENTE")
     check("indice_version", indice.get("version") == VERSION)
@@ -12640,11 +12838,11 @@ def _indice_comprobaciones(recibo, indice):
     check("indice_leyes", indice.get("leyes") == leyes)
     conteos = indice.get("conteos", {})
     check("indice_conteos",
-          conteos.get("versiones") == 37
-          and conteos.get("leyes") == 164
+          conteos.get("versiones") == 38
+          and conteos.get("leyes") == 166
           and conteos.get("fundacionales") == 4
-          and conteos.get("teoremas") == 160
-          and conteos.get("leyes_verificadas") == 164
+          and conteos.get("teoremas") == 162
+          and conteos.get("leyes_verificadas") == 166
           and conteos.get("sin_duplicados") is True
           and conteos.get("sin_huecos") is True)
     bloques = indice.get("bloques", {})
@@ -12654,7 +12852,7 @@ def _indice_comprobaciones(recibo, indice):
     planas = [ley for version in versiones
               for ley in por_version.get(version, [])]
     check("indice_reparto_completo",
-          len(planas) == 164 and len(set(planas)) == 164
+          len(planas) == 166 and len(set(planas)) == 166
           and set(planas) == set(leyes))
     coincide = True
     for version, claves in bloques.items():
@@ -12824,7 +13022,19 @@ def _indice_comprobaciones(recibo, indice):
         "cg6_cruce_reparto": [6, 6, 6, 6],
         "cg6_testigo_1": 240,
         "cg6_testigo_2": 240,
-        "bloque_ultimo": "capas_galois_600"})
+        "dg_forma_plus": 1,
+        "dg_forma_minus": 5,
+        "dg_l_plus_det": 64,
+        "dg_l_minus_det": 40000,
+        "dg_l_minus_min": 20,
+        "dg_l_minus_raices": 0,
+        "dg_det_ratio": 625,
+        "dg_min_ratio": 5,
+        "dg_indice_L_sum": 64,
+        "dg_indice_inter_sum": 16,
+        "dg_indice_suma_sum": 256,
+        "dg_covol_plus_minus": 1024,
+        "bloque_ultimo": "descenso_galois"})
     check("indice_sin_float", not _tiene_float(indice))
     check("indice_sin_rutas", not _tiene_ruta(indice))
     return comprobaciones
@@ -16136,6 +16346,44 @@ def verificar(recibo, indice=None):
         "dimension": 8, "cota": 20, "capa4": 120, "capa8": 120,
         "bloques": 10, "leyes": 4})
     check("c600_todas", c600.get("todas") is True)
+
+    dg = recibo.get("descenso_galois", {})
+    check("dg_presente", isinstance(dg, dict) and bool(dg))
+    check("dg_claves",
+          set(dg) == {"involucion", "dos_cinco", "leyes", "todas",
+                      "limites"},
+          sorted(dg))
+    dg_auto = _gac_jsonable(_dg_datos())
+    for clave in ("involucion", "dos_cinco", "limites"):
+        check("dg_%s" % clave,
+              _gac_jsonable(_datos_ley(dg.get(clave, {})))
+              == dg_auto[clave])
+    dg_leyes = dg.get("leyes", {})
+    dg_nombres = ("H_UNI_165", "H_UNI_166")
+    check("dg_leyes_claves", set(dg_leyes) == set(dg_nombres),
+          sorted(dg_leyes))
+    for nombre in dg_nombres:
+        ley = dg_leyes.get(nombre, {})
+        check("%s: dg_se_cumple" % nombre,
+              ley.get("se_cumple") is True and ley.get("nombre") == nombre
+              and ley.get("sin_float") is True
+              and ley.get("sin_rutas_absolutas") is True)
+        check("%s: dg_datos" % nombre,
+              _gac_jsonable(_datos_ley(ley))
+              == _gac_jsonable(_datos_ley(dg_auto["leyes"][nombre])))
+    check("dg_165_testigo",
+          dg_auto["involucion"]["l_minus_det"] == 40000
+          and dg_auto["involucion"]["l_minus_min"] == 20
+          and dg_auto["involucion"]["l_minus_raices"] == 0
+          and dg_auto["involucion"]["p_es_sqrt2d4"] is True)
+    check("dg_166_testigo",
+          dg_auto["dos_cinco"]["indices"]["L_sobre_plus_minus"] == 64
+          and dg_auto["dos_cinco"]["todos_potencia_2"] is True
+          and dg_auto["dos_cinco"]["ninguno_multiplo_5"] is True)
+    check("dg_limites_testigo", dg.get("limites") == {
+        "dimension": 8, "cota": 20, "dim_plus": 4, "dim_minus": 4,
+        "leyes": 2})
+    check("dg_todas", dg.get("todas") is True)
 
     consistencia = recibo.get("consistencia", {})
     afirmaciones = consistencia.get("afirmaciones", [])

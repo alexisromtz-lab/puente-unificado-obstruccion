@@ -4733,6 +4733,82 @@ def _estructura_c600(bloque):
     return comprobaciones
 
 
+def _estructura_dg(bloque):
+    """Comprueba ``descenso_galois`` (v0.38.0).
+
+    Recalcula ``H_UNI_165``-``H_UNI_166`` -- formas ``Q``/``5Q`` sobre ``V_+``/
+    ``V_-``, ``L_+ = sqrt2*D4`` (det 64), ``L_- = sqrt5*(sqrt2*D4)`` (det
+    ``5^4*64``, min 20, sin raíces) y la torre de índices potencia de 2 -- y
+    compara con el recibo.
+    """
+    if not isinstance(bloque, dict):
+        return [_comprobacion("dg_presente", False, None)]
+    comprobaciones = [_comprobacion("dg_presente", True)]
+    comprobaciones.append(_comprobacion(
+        "dg_claves",
+        set(bloque) == {"involucion", "dos_cinco", "leyes", "todas",
+                        "limites"},
+        sorted(bloque)))
+
+    from . import descenso_galois as dg
+    from .exacto import a_jsonable
+
+    bloque = a_jsonable(bloque)
+    try:
+        actual = a_jsonable(dg.construir_descenso_galois())
+    except (KeyError, TypeError, ValueError, IndexError,
+            ZeroDivisionError, ArithmeticError):
+        actual = None
+    if actual is None:
+        return comprobaciones + [_comprobacion("dg_recomputo", False, None)]
+
+    inv = actual["involucion"]
+    comprobaciones.append(_comprobacion(
+        "dg_involucion",
+        bloque.get("involucion") == inv
+        and inv["forma_plus_escalar"] == 1
+        and inv["forma_minus_escalar"] == 5
+        and inv["l_plus_det"] == 64 and inv["l_plus_raices"] == 24
+        and inv["l_minus_det"] == 40000 and inv["l_minus_min"] == 20
+        and inv["l_minus_raices"] == 0
+        and inv["l_minus_rango"] == 4
+        and inv["p_es_sqrt2d4"] is True
+        and inv["det_ratio"] == 625 and inv["min_ratio"] == 5))
+
+    dc = actual["dos_cinco"]
+    comprobaciones.append(_comprobacion(
+        "dg_dos_cinco",
+        bloque.get("dos_cinco") == dc
+        and dc["covol_plus_minus"] == 1024
+        and dc["indices"] == {
+            "L_sobre_inter": 4, "suma_sobre_L": 4, "suma_sobre_inter": 16,
+            "inter_sobre_plus_minus": 16, "L_sobre_plus_minus": 64,
+            "suma_sobre_plus_minus": 256}
+        and dc["todos_potencia_2"] is True
+        and dc["ninguno_multiplo_5"] is True
+        and dc["det_ratio"] == 625 and dc["min_ratio"] == 5
+        and dc["disc_Q_sqrt5"] == 5 and dc["dos_inerte"] is True))
+
+    for nombre in ("H_UNI_165", "H_UNI_166"):
+        ley = actual["leyes"][nombre]
+        comprobaciones.append(_comprobacion(
+            nombre,
+            bloque.get("leyes", {}).get(nombre) == ley
+            and ley["se_cumple"] is True
+            and ley["sin_float"] is True
+            and ley["sin_rutas_absolutas"] is True))
+    comprobaciones.append(_comprobacion(
+        "dg_limites",
+        bloque.get("limites") == actual["limites"]
+        and actual["limites"] == {
+            "dimension": 8, "cota": 20, "dim_plus": 4, "dim_minus": 4,
+            "leyes": 2}))
+    comprobaciones.append(_comprobacion(
+        "dg_todas",
+        actual["todas"] is True and bloque.get("todas") is True))
+    return comprobaciones
+
+
 def _estructura_gv(bloque):
     """Comprueba ``gale_veronese`` (v0.26.0).
 
@@ -5121,6 +5197,8 @@ def verificar_estructura(recibo):
         recibo.get("teorema_polarizacion_galois")))
     comprobaciones.extend(_estructura_c600(
         recibo.get("capas_galois_600")))
+    comprobaciones.extend(_estructura_dg(
+        recibo.get("descenso_galois")))
 
     return {
         "ok": all(c["se_cumple"] for c in comprobaciones),
@@ -7372,7 +7450,41 @@ def self_test():
               "bloques": 10, "leyes": 4})
     check("c600_todas", bloque_c600["todas"])
 
-    # --- Indice progresivo (v0.37.0, H_UNI_161-164) --------------------
+    # --- Descenso de Galois (v0.38.0) ----------------------------------
+    from . import descenso_galois as dg
+
+    bloque_dg = dg.construir_descenso_galois()
+    check("dg_claves",
+          set(bloque_dg) == {"involucion", "dos_cinco", "leyes", "todas",
+                             "limites"})
+    inv_dg = bloque_dg["involucion"]
+    check("dg_involucion",
+          inv_dg["l_plus_det"] == 64 and inv_dg["l_plus_raices"] == 24
+          and inv_dg["l_minus_det"] == 40000 and inv_dg["l_minus_min"] == 20
+          and inv_dg["l_minus_raices"] == 0
+          and inv_dg["forma_minus_escalar"] == 5
+          and inv_dg["p_es_sqrt2d4"] is True
+          and inv_dg["det_ratio"] == 625 and inv_dg["min_ratio"] == 5)
+    dc_dg = bloque_dg["dos_cinco"]
+    check("dg_dos_cinco",
+          dc_dg["covol_plus_minus"] == 1024
+          and dc_dg["indices"] == {
+              "L_sobre_inter": 4, "suma_sobre_L": 4,
+              "suma_sobre_inter": 16, "inter_sobre_plus_minus": 16,
+              "L_sobre_plus_minus": 64, "suma_sobre_plus_minus": 256}
+          and dc_dg["todos_potencia_2"] is True
+          and dc_dg["ninguno_multiplo_5"] is True)
+    for nombre in ("H_UNI_165", "H_UNI_166"):
+        ley = bloque_dg["leyes"][nombre]
+        check(nombre, ley["se_cumple"] and ley["sin_float"]
+              and ley["sin_rutas_absolutas"])
+    check("dg_limites",
+          bloque_dg["limites"] == {
+              "dimension": 8, "cota": 20, "dim_plus": 4, "dim_minus": 4,
+              "leyes": 2})
+    check("dg_todas", bloque_dg["todas"])
+
+    # --- Indice progresivo (v0.38.0, H_UNI_165-166) --------------------
     import json
     import os
 
@@ -7380,12 +7492,12 @@ def self_test():
 
     base = epg.estructura()
     check("indice_estructura",
-          base["versiones"] == ["v0.%d.0" % i for i in range(1, 38)]
-          and base["leyes"] == ["H_UNI_%d" % i for i in range(1, 165)]
-          and base["conteos"]["versiones"] == 37
-          and base["conteos"]["leyes"] == 164
+          base["versiones"] == ["v0.%d.0" % i for i in range(1, 39)]
+          and base["leyes"] == ["H_UNI_%d" % i for i in range(1, 167)]
+          and base["conteos"]["versiones"] == 38
+          and base["conteos"]["leyes"] == 166
           and base["conteos"]["fundacionales"] == 4
-          and base["conteos"]["teoremas"] == 160)
+          and base["conteos"]["teoremas"] == 162)
     raiz = os.path.dirname(os.path.dirname(os.path.dirname(
         os.path.abspath(__file__))))
     ruta_indice = os.path.join(raiz, "ESTADO_PROGRESIVO_PUENTE.json")
@@ -7412,7 +7524,7 @@ def self_test():
                             "fundacionales"))
           and all(conteos_disco.get(clave) == valor
                   for clave, valor in base["conteos"].items())
-          and conteos_disco.get("leyes_verificadas") == 164
+          and conteos_disco.get("leyes_verificadas") == 166
           and disco.get("conteos", {}).get("sin_duplicados") is True
           and disco.get("conteos", {}).get("sin_huecos") is True)
     check("indice_sin_float", not contiene_float(disco))
