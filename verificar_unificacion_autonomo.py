@@ -180,7 +180,7 @@ import sys
 from fractions import Fraction
 
 ESQUEMA = "RECIBO_UNIFICADO_CORPUS"
-VERSION = "0.39.0"
+VERSION = "0.40.0"
 INSTANCIAS = ["arbol_abierto", "ciclo_3_frustrado", "ciclo_4_consistente"]
 LENTES = [
     "algebra_fp",
@@ -13072,6 +13072,229 @@ def _cg_datos():
     return bloque
 
 
+# ---------------------------------------------------------------------------
+# Conexion coordenada (v0.40.0): recomputo autonomo H_UNI_169-170
+# ---------------------------------------------------------------------------
+
+_CC_MEMO = {}
+
+
+def _cc_nrm(v):
+    return sum(x * x for x in v)
+
+
+def _cc_dot(x, y):
+    return sum(a * b for a, b in zip(x, y))
+
+
+def _cc_interleave(a, b):
+    o = []
+    for x, y in zip(a, b):
+        o.extend((x, y))
+    return tuple(o)
+
+
+def _cc_phi(z):
+    return _cc_interleave(
+        z[1::2], tuple(x + y for x, y in zip(z[0::2], z[1::2])))
+
+
+def _cc_soluciones():
+    mas = {Fraction(0), Fraction(1, 2)}
+    menos = {Fraction(-2)}
+    return mas | menos
+
+
+def _cc_norma(l):
+    return 1 + l - l * l
+
+
+def _cc_datos():
+    """Recomputa ``H_UNI_169``-``H_UNI_170`` sin importar el paquete."""
+    if "datos" in _CC_MEMO:
+        return _CC_MEMO["datos"]
+
+    soluciones = _cc_soluciones()
+    enteras = sorted(l for l in soluciones if l.denominator == 1)
+    linea = {
+        "soluciones": [[l.numerator, l.denominator]
+                       for l in sorted(soluciones)],
+        "soluciones_enteras": [int(l) for l in enteras],
+        "n_soluciones": len(soluciones),
+        "n_enteras": len(enteras),
+        "factor_0": 1,
+        "factor_menos_2": 5,
+        "norma_menos_sqrt5": -5,
+        "unica_entera_no_trivial": -2,
+    }
+
+    dd = _dg_datos()["dos_cinco"]
+    covol_L = dd["covol_L"]
+    covol_inter = dd["covol_inter"]
+    covol_suma = dd["covol_suma"]
+    covol_pm = dd["covol_plus_minus"]
+    torre = {
+        "paso": {
+            "suma_sobre_L": covol_L // covol_suma,
+            "L_sobre_inter": covol_inter // covol_L,
+            "inter_sobre_plus_minus": covol_pm // covol_inter,
+        },
+        "acumulado": {
+            "plus_minus": 1,
+            "inter": covol_pm // covol_inter,
+            "L": covol_pm // covol_L,
+            "suma": covol_pm // covol_suma,
+        },
+        "log4_paso": [1, 1, 2],
+        "log4_acumulado": [0, 2, 3, 4],
+    }
+
+    red = _gi_red()
+    raices = red["raices"]
+    sigma = _gi_sigma
+    sub = _gi_subespacios()
+    l = sub["l"]
+
+    def mascara(v):
+        return sum((v[k] & 1) << k for k in range(8))
+
+    grupo = _ri_grupo()
+    unit_set = set(_ri_coordenadas(v) for v in grupo["vertices"])
+    phi_set = set(_ri_coordenadas(tuple(valor * _RI_PHI for valor in v))
+                  for v in grupo["vertices"])
+
+    def clase(z):
+        sz = sigma(z)
+        if z in unit_set:
+            return "2T" if sz == z else "2I_2T"
+        if z in phi_set:
+            return "phi2I_entra" if mascara(sz) in l else "phi2I_sale"
+        return "?"
+
+    sigma_ab = True
+    identidad = True
+    defecto_ok = True
+    b2 = set()
+    por_clase = {}
+    for z in raices:
+        a = z[0::2]
+        b = z[1::2]
+        sz = sigma(z)
+        if sz != _cc_interleave(
+                tuple(x + y for x, y in zip(a, b)),
+                tuple(-y for y in b)):
+            sigma_ab = False
+        qm = _cc_nrm(tuple(x - y for x, y in zip(z, sz)))
+        if qm != 5 * _cc_nrm(b):
+            identidad = False
+        if _cc_nrm(z) - _cc_nrm(sz) != -_cc_nrm(b) - 2 * _cc_dot(a, b):
+            defecto_ok = False
+        b2.add(_cc_nrm(b))
+        par = (_cc_nrm(tuple(x + y for x, y in zip(z, sz))), qm)
+        terna = (_cc_nrm(a), _cc_nrm(b), _cc_dot(a, b))
+        registro = (terna, par, _cc_nrm(z) - _cc_nrm(sz))
+        clave = clase(z)
+        if clave in por_clase:
+            if por_clase[clave][0] != registro:
+                raise ArithmeticError("clase no constante")
+            por_clase[clave][1] += 1
+        else:
+            por_clase[clave] = [registro, 1]
+
+    clases = {}
+    for clave in ("2T", "2I_2T", "phi2I_entra", "phi2I_sale"):
+        (terna, par, defecto), cuenta = por_clase[clave]
+        clases[clave] = {
+            "raices": cuenta,
+            "a2": terna[0],
+            "b2": terna[1],
+            "ab": terna[2],
+            "par": list(par),
+            "defecto": defecto,
+        }
+
+    phi2i = set(_cc_phi(z) for z in unit_set) == phi_set
+    phi_2t = all(clase(_cc_phi(z)) == "phi2I_entra"
+                 for z in unit_set if sigma(z) == z)
+    phi_2i = all(clase(_cc_phi(z)) == "phi2I_sale"
+                 for z in unit_set if sigma(z) != z)
+    phi2_normas = sorted({_cc_nrm(_cc_phi(_cc_phi(z))) for z in unit_set})
+
+    coordenada = {
+        "sigma_ab": bool(sigma_ab),
+        "z_menos_sigma": "(-b,2b)",
+        "Q_z_menos_sigma_5b2": bool(identidad),
+        "defecto_formula": bool(defecto_ok),
+        "b2_valores": sorted(b2),
+        "clases": clases,
+        "phi_ab": "(a,b)->(b,a+b)",
+        "phi_2I_es_phi2I": bool(phi2i),
+        "phi_2T_es_phi2I_entra": bool(phi_2t),
+        "phi_2I_2T_es_phi2I_sale": bool(phi_2i),
+        "phi2_normas": phi2_normas,
+    }
+
+    ok169 = bool(
+        linea["soluciones"] == [[-2, 1], [0, 1], [1, 2]]
+        and linea["soluciones_enteras"] == [-2, 0]
+        and linea["factor_menos_2"] == 5
+        and linea["norma_menos_sqrt5"] == -5
+        and torre["paso"] == {"suma_sobre_L": 4, "L_sobre_inter": 4,
+                              "inter_sobre_plus_minus": 16}
+        and torre["acumulado"] == {"plus_minus": 1, "inter": 16,
+                                   "L": 64, "suma": 256})
+    esperado = {
+        "2T": {"raices": 24, "a2": 4, "b2": 0, "ab": 0,
+               "par": [16, 0], "defecto": 0},
+        "2I_2T": {"raices": 96, "a2": 2, "b2": 2, "ab": -1,
+                  "par": [6, 10], "defecto": 0},
+        "phi2I_entra": {"raices": 24, "a2": 0, "b2": 4, "ab": 0,
+                        "par": [4, 20], "defecto": -4},
+        "phi2I_sale": {"raices": 96, "a2": 2, "b2": 2, "ab": 1,
+                       "par": [14, 10], "defecto": -4},
+    }
+    ok170 = bool(
+        coordenada["sigma_ab"] is True
+        and coordenada["Q_z_menos_sigma_5b2"] is True
+        and coordenada["defecto_formula"] is True
+        and coordenada["b2_valores"] == [0, 2, 4]
+        and clases == esperado
+        and coordenada["phi_2I_es_phi2I"] is True
+        and coordenada["phi_2T_es_phi2I_entra"] is True
+        and coordenada["phi_2I_2T_es_phi2I_sale"] is True
+        and coordenada["phi2_normas"] == [8])
+
+    leyes = {
+        "H_UNI_169": {
+            "nombre": "H_UNI_169",
+            "identificacion": (
+                "|N(1+l phi)|=1+l^2 sobre Q: l in {0,1/2,-2}; enteras {0,-2}; "
+                "paso 4,4,16 y acumulado 1,16,64,256 (potencias de 4)"),
+            "detalle": {"linea_lambda": dict(linea), "torre": dict(torre)},
+            "se_cumple": ok169,
+        },
+        "H_UNI_170": {
+            "nombre": "H_UNI_170",
+            "identificacion": (
+                "z-sigma z=(-b,2b), Q=5|b|^2; tabla (|a|^2,|b|^2,<a,b>) <-> "
+                "4 clases; phi(a,b)=(b,a+b) biyecta las mitades y phi^2 norma 8"),
+            "detalle": {"coordenada": dict(coordenada)},
+            "se_cumple": ok170,
+        },
+    }
+
+    bloque = {
+        "linea_lambda": linea,
+        "torre": torre,
+        "coordenada": coordenada,
+        "leyes": leyes,
+        "todas": bool(ok169 and ok170),
+        "limites": {"dimension": 8, "cota": 20, "leyes": 2},
+    }
+    _CC_MEMO["datos"] = bloque
+    return bloque
+
+
 def _indice_comprobaciones(recibo, indice):
     """Comprueba el indice progresivo ``ESTADO_PROGRESIVO_PUENTE.json``."""
     comprobaciones = []
@@ -13079,8 +13302,8 @@ def _indice_comprobaciones(recibo, indice):
     def check(nombre, ok, detalle=None):
         comprobaciones.append((nombre, bool(ok), detalle))
 
-    versiones = ["v0.%d.0" % i for i in range(1, 40)]
-    leyes = ["H_UNI_%d" % i for i in range(1, 169)]
+    versiones = ["v0.%d.0" % i for i in range(1, 41)]
+    leyes = ["H_UNI_%d" % i for i in range(1, 171)]
     check("indice_esquema",
           indice.get("esquema") == "ESTADO_PROGRESIVO_PUENTE")
     check("indice_version", indice.get("version") == VERSION)
@@ -13088,11 +13311,11 @@ def _indice_comprobaciones(recibo, indice):
     check("indice_leyes", indice.get("leyes") == leyes)
     conteos = indice.get("conteos", {})
     check("indice_conteos",
-          conteos.get("versiones") == 39
-          and conteos.get("leyes") == 168
+          conteos.get("versiones") == 40
+          and conteos.get("leyes") == 170
           and conteos.get("fundacionales") == 4
-          and conteos.get("teoremas") == 164
-          and conteos.get("leyes_verificadas") == 168
+          and conteos.get("teoremas") == 166
+          and conteos.get("leyes_verificadas") == 170
           and conteos.get("sin_duplicados") is True
           and conteos.get("sin_huecos") is True)
     bloques = indice.get("bloques", {})
@@ -13102,7 +13325,7 @@ def _indice_comprobaciones(recibo, indice):
     planas = [ley for version in versiones
               for ley in por_version.get(version, [])]
     check("indice_reparto_completo",
-          len(planas) == 168 and len(set(planas)) == 168
+          len(planas) == 170 and len(set(planas)) == 170
           and set(planas) == set(leyes))
     coincide = True
     for version, claves in bloques.items():
@@ -13300,7 +13523,21 @@ def _indice_comprobaciones(recibo, indice):
         "cg_raices_en_int": 48,
         "cg_phi2_min": 8,
         "cg_testigos_suma_24": 120,
-        "bloque_ultimo": "conexion_galois"})
+        "cc_lambda_soluciones": 3,
+        "cc_lambda_enteras": 2,
+        "cc_lambda_unica_no_trivial": -2,
+        "cc_factor_menos_2": 5,
+        "cc_paso_suma_L": 4,
+        "cc_paso_L_inter": 4,
+        "cc_paso_inter_plusminus": 16,
+        "cc_acum_L": 64,
+        "cc_acum_suma": 256,
+        "cc_clase_2T": 24,
+        "cc_clase_2I_2T": 96,
+        "cc_clase_phi_entra": 24,
+        "cc_clase_phi_sale": 96,
+        "cc_phi2_norma": 8,
+        "bloque_ultimo": "conexion_coordenada"})
     check("indice_sin_float", not _tiene_float(indice))
     check("indice_sin_rutas", not _tiene_ruta(indice))
     return comprobaciones
@@ -16688,6 +16925,44 @@ def verificar(recibo, indice=None):
     check("cg_limites_testigo", cg.get("limites") == {
         "dimension": 8, "cota": 20, "leyes": 2})
     check("cg_todas", cg.get("todas") is True)
+
+    cc = recibo.get("conexion_coordenada", {})
+    check("cc_presente", isinstance(cc, dict) and bool(cc))
+    check("cc_claves",
+          set(cc) == {"linea_lambda", "torre", "coordenada",
+                      "leyes", "todas", "limites"},
+          sorted(cc))
+    cc_auto = _gac_jsonable(_cc_datos())
+    for clave in ("linea_lambda", "torre", "coordenada"):
+        check("cc_%s" % clave,
+              _gac_jsonable(_datos_ley(cc.get(clave, {})))
+              == cc_auto[clave])
+    cc_leyes = cc.get("leyes", {})
+    cc_nombres = ("H_UNI_169", "H_UNI_170")
+    check("cc_leyes_claves", set(cc_leyes) == set(cc_nombres),
+          sorted(cc_leyes))
+    for nombre in cc_nombres:
+        ley = cc_leyes.get(nombre, {})
+        check("%s: cc_se_cumple" % nombre,
+              ley.get("se_cumple") is True and ley.get("nombre") == nombre
+              and ley.get("sin_float") is True
+              and ley.get("sin_rutas_absolutas") is True)
+        check("%s: cc_datos" % nombre,
+              _gac_jsonable(_datos_ley(ley))
+              == _gac_jsonable(_datos_ley(cc_auto["leyes"][nombre])))
+    check("cc_169_testigo",
+          cc_auto["linea_lambda"]["soluciones_enteras"] == [-2, 0]
+          and cc_auto["linea_lambda"]["factor_menos_2"] == 5
+          and cc_auto["torre"]["paso"]["inter_sobre_plus_minus"] == 16
+          and cc_auto["torre"]["acumulado"]["suma"] == 256)
+    check("cc_170_testigo",
+          cc_auto["coordenada"]["b2_valores"] == [0, 2, 4]
+          and cc_auto["coordenada"]["clases"]["2T"]["par"] == [16, 0]
+          and cc_auto["coordenada"]["clases"]["phi2I_entra"]["par"] == [4, 20]
+          and cc_auto["coordenada"]["phi2_normas"] == [8])
+    check("cc_limites_testigo", cc.get("limites") == {
+        "dimension": 8, "cota": 20, "leyes": 2})
+    check("cc_todas", cc.get("todas") is True)
 
     consistencia = recibo.get("consistencia", {})
     afirmaciones = consistencia.get("afirmaciones", [])

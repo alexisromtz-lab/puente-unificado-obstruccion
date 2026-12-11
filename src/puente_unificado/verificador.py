@@ -4895,6 +4895,81 @@ def _estructura_cg(bloque):
     return comprobaciones
 
 
+def _estructura_cc(bloque):
+    """Comprueba ``conexion_coordenada`` (v0.40.0).
+
+    Recalcula ``H_UNI_169`` (línea de Galois ``lambda in {0,1/2,-2}`` y torre
+    graduada por ``4``) y ``H_UNI_170`` (identidad coordenada
+    ``z-sigma z=(-b,2b)``, tabla ``(|a|^2,|b|^2,<a,b>)`` y ``phi(a,b)=(b,a+b)``).
+    """
+    if not isinstance(bloque, dict):
+        return [_comprobacion("cc_presente", False, None)]
+    comprobaciones = [_comprobacion("cc_presente", True)]
+    comprobaciones.append(_comprobacion(
+        "cc_claves",
+        set(bloque) == {"linea_lambda", "torre", "coordenada",
+                        "leyes", "todas", "limites"},
+        sorted(bloque)))
+
+    from . import conexion_coordenada as cc
+    from .exacto import a_jsonable
+
+    bloque = a_jsonable(bloque)
+    try:
+        actual = a_jsonable(cc.construir_conexion_coordenada())
+    except (KeyError, TypeError, ValueError, IndexError,
+            ZeroDivisionError, ArithmeticError):
+        actual = None
+    if actual is None:
+        return comprobaciones + [_comprobacion("cc_recomputo", False, None)]
+
+    ln = actual["linea_lambda"]
+    comprobaciones.append(_comprobacion(
+        "cc_linea_lambda",
+        bloque.get("linea_lambda") == ln
+        and ln["soluciones"] == [[-2, 1], [0, 1], [1, 2]]
+        and ln["soluciones_enteras"] == [-2, 0]
+        and ln["factor_menos_2"] == 5 and ln["norma_menos_sqrt5"] == -5))
+
+    to = actual["torre"]
+    comprobaciones.append(_comprobacion(
+        "cc_torre",
+        bloque.get("torre") == to
+        and to["paso"] == {"suma_sobre_L": 4, "L_sobre_inter": 4,
+                           "inter_sobre_plus_minus": 16}
+        and to["acumulado"] == {"plus_minus": 1, "inter": 16,
+                                "L": 64, "suma": 256}))
+
+    co = actual["coordenada"]
+    comprobaciones.append(_comprobacion(
+        "cc_coordenada",
+        bloque.get("coordenada") == co
+        and co["sigma_ab"] is True
+        and co["Q_z_menos_sigma_5b2"] is True
+        and co["defecto_formula"] is True
+        and co["b2_valores"] == [0, 2, 4]
+        and co["phi_2T_es_phi2I_entra"] is True
+        and co["phi_2I_2T_es_phi2I_sale"] is True
+        and co["phi2_normas"] == [8]))
+
+    for nombre in ("H_UNI_169", "H_UNI_170"):
+        ley = actual["leyes"][nombre]
+        comprobaciones.append(_comprobacion(
+            nombre,
+            bloque.get("leyes", {}).get(nombre) == ley
+            and ley["se_cumple"] is True
+            and ley["sin_float"] is True
+            and ley["sin_rutas_absolutas"] is True))
+    comprobaciones.append(_comprobacion(
+        "cc_limites",
+        bloque.get("limites") == actual["limites"]
+        and actual["limites"] == {"dimension": 8, "cota": 20, "leyes": 2}))
+    comprobaciones.append(_comprobacion(
+        "cc_todas",
+        actual["todas"] is True and bloque.get("todas") is True))
+    return comprobaciones
+
+
 def _estructura_gv(bloque):
     """Comprueba ``gale_veronese`` (v0.26.0).
 
@@ -5287,6 +5362,8 @@ def verificar_estructura(recibo):
         recibo.get("descenso_galois")))
     comprobaciones.extend(_estructura_cg(
         recibo.get("conexion_galois")))
+    comprobaciones.extend(_estructura_cc(
+        recibo.get("conexion_coordenada")))
 
     return {
         "ok": all(c["se_cumple"] for c in comprobaciones),
@@ -7615,7 +7692,44 @@ def self_test():
               "dimension": 8, "cota": 20, "leyes": 2})
     check("cg_todas", bloque_cg["todas"])
 
-    # --- Indice progresivo (v0.39.0, H_UNI_167-168) --------------------
+    # --- Conexion coordenada (v0.40.0) ---------------------------------
+    from . import conexion_coordenada as cc
+
+    bloque_cc = cc.construir_conexion_coordenada()
+    check("cc_claves",
+          set(bloque_cc) == {"linea_lambda", "torre", "coordenada",
+                             "leyes", "todas", "limites"})
+    ln_cc = bloque_cc["linea_lambda"]
+    check("cc_linea_lambda",
+          ln_cc["soluciones"] == [[-2, 1], [0, 1], [1, 2]]
+          and ln_cc["soluciones_enteras"] == [-2, 0]
+          and ln_cc["factor_menos_2"] == 5
+          and ln_cc["norma_menos_sqrt5"] == -5)
+    to_cc = bloque_cc["torre"]
+    check("cc_torre",
+          to_cc["paso"] == {"suma_sobre_L": 4, "L_sobre_inter": 4,
+                            "inter_sobre_plus_minus": 16}
+          and to_cc["acumulado"] == {"plus_minus": 1, "inter": 16,
+                                     "L": 64, "suma": 256})
+    co_cc = bloque_cc["coordenada"]
+    check("cc_coordenada",
+          co_cc["sigma_ab"] is True
+          and co_cc["Q_z_menos_sigma_5b2"] is True
+          and co_cc["defecto_formula"] is True
+          and co_cc["b2_valores"] == [0, 2, 4]
+          and co_cc["phi_2T_es_phi2I_entra"] is True
+          and co_cc["phi_2I_2T_es_phi2I_sale"] is True
+          and co_cc["phi2_normas"] == [8])
+    for nombre in ("H_UNI_169", "H_UNI_170"):
+        ley = bloque_cc["leyes"][nombre]
+        check(nombre, ley["se_cumple"] and ley["sin_float"]
+              and ley["sin_rutas_absolutas"])
+    check("cc_limites",
+          bloque_cc["limites"] == {
+              "dimension": 8, "cota": 20, "leyes": 2})
+    check("cc_todas", bloque_cc["todas"])
+
+    # --- Indice progresivo (v0.40.0, H_UNI_169-170) --------------------
     import json
     import os
 
@@ -7623,12 +7737,12 @@ def self_test():
 
     base = epg.estructura()
     check("indice_estructura",
-          base["versiones"] == ["v0.%d.0" % i for i in range(1, 40)]
-          and base["leyes"] == ["H_UNI_%d" % i for i in range(1, 169)]
-          and base["conteos"]["versiones"] == 39
-          and base["conteos"]["leyes"] == 168
+          base["versiones"] == ["v0.%d.0" % i for i in range(1, 41)]
+          and base["leyes"] == ["H_UNI_%d" % i for i in range(1, 171)]
+          and base["conteos"]["versiones"] == 40
+          and base["conteos"]["leyes"] == 170
           and base["conteos"]["fundacionales"] == 4
-          and base["conteos"]["teoremas"] == 164)
+          and base["conteos"]["teoremas"] == 166)
     raiz = os.path.dirname(os.path.dirname(os.path.dirname(
         os.path.abspath(__file__))))
     ruta_indice = os.path.join(raiz, "ESTADO_PROGRESIVO_PUENTE.json")
@@ -7655,7 +7769,7 @@ def self_test():
                             "fundacionales"))
           and all(conteos_disco.get(clave) == valor
                   for clave, valor in base["conteos"].items())
-          and conteos_disco.get("leyes_verificadas") == 168
+          and conteos_disco.get("leyes_verificadas") == 170
           and disco.get("conteos", {}).get("sin_duplicados") is True
           and disco.get("conteos", {}).get("sin_huecos") is True)
     check("indice_sin_float", not contiene_float(disco))

@@ -1,8 +1,8 @@
-"""Indice progresivo del corpus (``v0.39.0``, ``H_UNI_167``-``H_UNI_168``).
+"""Indice progresivo del corpus (``v0.40.0``, ``H_UNI_169``-``H_UNI_170``).
 
 El indice ``ESTADO_PROGRESIVO_PUENTE.json`` publica, de forma determinista,
-la lista de versiones ``v0.1.0``-``v0.39.0``, la lista completa de leyes
-``H_UNI_1``-``H_UNI_168``, el reparto de leyes por version y los conteos e
+la lista de versiones ``v0.1.0``-``v0.40.0``, la lista completa de leyes
+``H_UNI_1``-``H_UNI_170``, el reparto de leyes por version y los conteos e
 invariantes clave del corpus.  Se construye desde el recibo (solo nombres y
 estructura, nunca valores de sello) y no contiene ``float``, red, reloj ni
 rutas absolutas.
@@ -11,8 +11,8 @@ rutas absolutas.
 from . import __version__
 
 ESQUEMA = "ESTADO_PROGRESIVO_PUENTE"
-VERSIONES = tuple("v0.%d.0" % i for i in range(1, 40))
-LEYES = tuple("H_UNI_%d" % i for i in range(1, 169))
+VERSIONES = tuple("v0.%d.0" % i for i in range(1, 41))
+LEYES = tuple("H_UNI_%d" % i for i in range(1, 171))
 FUNDACIONALES = tuple("H_UNI_%d" % i for i in range(1, 5))
 
 #: Reparto aditivo: version -> claves de primer nivel del recibo.
@@ -57,6 +57,7 @@ BLOQUES = {
     "v0.37.0": ("capas_galois_600",),
     "v0.38.0": ("descenso_galois",),
     "v0.39.0": ("conexion_galois",),
+    "v0.40.0": ("conexion_coordenada",),
 }
 
 #: Invariantes exactos del bloque ``v0.28.0`` (constantes del corpus).
@@ -242,7 +243,21 @@ INVARIANTES = {
     "cg_raices_en_int": 48,
     "cg_phi2_min": 8,
     "cg_testigos_suma_24": 120,
-    "bloque_ultimo": "conexion_galois",
+    "cc_lambda_soluciones": 3,
+    "cc_lambda_enteras": 2,
+    "cc_lambda_unica_no_trivial": -2,
+    "cc_factor_menos_2": 5,
+    "cc_paso_suma_L": 4,
+    "cc_paso_L_inter": 4,
+    "cc_paso_inter_plusminus": 16,
+    "cc_acum_L": 64,
+    "cc_acum_suma": 256,
+    "cc_clase_2T": 24,
+    "cc_clase_2I_2T": 96,
+    "cc_clase_phi_entra": 24,
+    "cc_clase_phi_sale": 96,
+    "cc_phi2_norma": 8,
+    "bloque_ultimo": "conexion_coordenada",
 }
 
 
