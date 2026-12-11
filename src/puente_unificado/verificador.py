@@ -4444,6 +4444,106 @@ def _estructura_pg(bloque):
     return comprobaciones
 
 
+def _estructura_mtc(bloque):
+    """Comprueba ``modulo_2t_cosets`` (v0.35.0).
+
+    Recalcula desde cero ``H_UNI_155``-``H_UNI_157`` -- la isometria
+    ``sqrt(2)*D4`` de ``L_+`` y de ``O_mix``, el cociente ``2T/Q8 = C3``
+    sobre los cosets de ``L`` y la incidencia ``5 x 4`` -- y compara el
+    bloque completo con el recibo.
+    """
+    if not isinstance(bloque, dict):
+        return [_comprobacion("mtc_presente", False, None)]
+    comprobaciones = [_comprobacion("mtc_presente", True)]
+    comprobaciones.append(_comprobacion(
+        "mtc_claves",
+        set(bloque) == {"isometria", "modulo_2t", "incidencia", "leyes",
+                        "todas", "limites"},
+        sorted(bloque)))
+
+    from . import modulo_2t_cosets as mtc
+    from .exacto import a_jsonable
+
+    bloque = a_jsonable(bloque)
+    try:
+        actual = a_jsonable(mtc.construir_modulo_2t_cosets())
+    except (KeyError, TypeError, ValueError, IndexError,
+            ZeroDivisionError, ArithmeticError):
+        actual = None
+    if actual is None:
+        return comprobaciones + [_comprobacion("mtc_recomputo", False, None)]
+
+    iso = actual["isometria"]
+    comprobaciones.append(_comprobacion(
+        "mtc_isometria",
+        bloque.get("isometria") == iso
+        and iso["d4"]["det"] == 64
+        and iso["d4"]["raices"] == 24
+        and iso["l_plus"]["rango"] == 4
+        and iso["l_plus"]["det"] == 64
+        and iso["l_plus"]["raices"] == 24
+        and iso["l_plus"]["verificada"] is True
+        and iso["l_plus"]["det_matriz"] in (1, -1)
+        and iso["o_mix"]["rango"] == 4
+        and iso["o_mix"]["det"] == 64
+        and iso["o_mix"]["raices"] == 24
+        and iso["o_mix"]["verificada"] is True
+        and iso["o_mix"]["det_matriz"] in (1, -1)
+        and iso["minimos"] == 48
+        and iso["fijos"] == 24
+        and iso["mixtos"] == 24
+        and iso["anti"] == 0))
+
+    mod = actual["modulo_2t"]
+    comprobaciones.append(_comprobacion(
+        "mtc_modulo",
+        bloque.get("modulo_2t") == mod
+        and mod["orden_2t"] == 24
+        and mod["orden_q8"] == 8
+        and mod["perfil_q8"] == {"1": 1, "2": 1, "4": 6}
+        and mod["q8_cerrado"] is True
+        and mod["q8_normal"] is True
+        and mod["cosets_q8"] == 3
+        and mod["cosets_l"] == [48, 64, 64, 64]
+        and mod["accion"]["imagen_orden"] == 3
+        and mod["accion"]["nucleo_es_q8"] is True
+        and mod["accion"]["accion_c3"] is True
+        and all(fila["raices"] == 64 and fila["orbitas"] == 8
+                for fila in mod["orbitas_q8"])))
+
+    inc = actual["incidencia"]
+    comprobaciones.append(_comprobacion(
+        "mtc_incidencia",
+        bloque.get("incidencia") == inc
+        and inc["bloques"] == 10
+        and inc["capas"]["4"]["columnas"] == [24, 32, 32, 32]
+        and inc["capas"]["8"]["columnas"] == [24, 32, 32, 32]
+        and inc["alineadas"]["4"]["es_fijos"] is True
+        and inc["alineadas"]["8"]["es_mixtos"] is True
+        and inc["permutaciones_2i_bloques"] == 5
+        and inc["estabilizador_bloque"] == 24))
+
+    for nombre in ("H_UNI_155", "H_UNI_156", "H_UNI_157"):
+        ley = actual["leyes"][nombre]
+        comprobaciones.append(_comprobacion(
+            nombre,
+            bloque.get("leyes", {}).get(nombre) == ley
+            and ley["se_cumple"] is True
+            and ley["sin_float"] is True
+            and ley["sin_rutas_absolutas"] is True))
+    comprobaciones.append(_comprobacion(
+        "mtc_limites",
+        bloque.get("limites") == actual["limites"]
+        and actual["limites"] == {
+            "dimension": 8, "cota": 20, "rango_d4": 4, "det_d4": 64,
+            "raices_d4": 24, "orden_2t": 24, "orden_q8": 8,
+            "bloques": 10, "leyes": 3}))
+    comprobaciones.append(_comprobacion(
+        "mtc_todas",
+        actual["todas"] is True and bloque.get("todas") is True))
+    return comprobaciones
+
+
 def _estructura_gv(bloque):
     """Comprueba ``gale_veronese`` (v0.26.0).
 
@@ -4826,6 +4926,8 @@ def verificar_estructura(recibo):
         recibo.get("galois_icosiano")))
     comprobaciones.extend(_estructura_pg(
         recibo.get("polarizacion_galois")))
+    comprobaciones.extend(_estructura_mtc(
+        recibo.get("modulo_2t_cosets")))
 
     return {
         "ok": all(c["se_cumple"] for c in comprobaciones),
@@ -6919,6 +7021,66 @@ def self_test():
               "orden_2t": 24, "orbitas_240": 10, "leyes": 3})
     check("pg_todas", bloque_pg["todas"])
 
+    # --- Modulo 2T y cosets (v0.35.0) ----------------------------------
+    from . import modulo_2t_cosets as mtc
+
+    bloque_mtc = mtc.construir_modulo_2t_cosets()
+    check("mtc_claves",
+          set(bloque_mtc) == {"isometria", "modulo_2t", "incidencia",
+                              "leyes", "todas", "limites"})
+    iso_mtc = bloque_mtc["isometria"]
+    check("mtc_isometria",
+          iso_mtc["d4"]["det"] == 64
+          and iso_mtc["d4"]["raices"] == 24
+          and iso_mtc["l_plus"]["rango"] == 4
+          and iso_mtc["l_plus"]["det"] == 64
+          and iso_mtc["l_plus"]["raices"] == 24
+          and iso_mtc["l_plus"]["verificada"] is True
+          and iso_mtc["l_plus"]["det_matriz"] in (1, -1)
+          and iso_mtc["o_mix"]["rango"] == 4
+          and iso_mtc["o_mix"]["det"] == 64
+          and iso_mtc["o_mix"]["raices"] == 24
+          and iso_mtc["o_mix"]["verificada"] is True
+          and iso_mtc["o_mix"]["det_matriz"] in (1, -1)
+          and iso_mtc["l_plus"]["espectro"] == iso_mtc["d4"]["espectro"]
+          == iso_mtc["o_mix"]["espectro"]
+          and iso_mtc["minimos"] == 48
+          and iso_mtc["fijos"] == 24
+          and iso_mtc["mixtos"] == 24)
+    mod_mtc = bloque_mtc["modulo_2t"]
+    check("mtc_modulo",
+          mod_mtc["orden_2t"] == 24
+          and mod_mtc["orden_q8"] == 8
+          and mod_mtc["perfil_q8"] == {"1": 1, "2": 1, "4": 6}
+          and mod_mtc["q8_normal"] is True
+          and mod_mtc["cosets_q8"] == 3
+          and mod_mtc["cosets_l"] == [48, 64, 64, 64]
+          and mod_mtc["accion"]["imagen_orden"] == 3
+          and mod_mtc["accion"]["nucleo_es_q8"] is True
+          and mod_mtc["accion"]["accion_c3"] is True
+          and all(fila["raices"] == 64 and fila["orbitas"] == 8
+                  and fila["por_norma"] == {"4": 4, "8": 4}
+                  for fila in mod_mtc["orbitas_q8"]))
+    inc_mtc = bloque_mtc["incidencia"]
+    check("mtc_incidencia",
+          inc_mtc["bloques"] == 10
+          and inc_mtc["capas"]["4"]["columnas"] == [24, 32, 32, 32]
+          and inc_mtc["capas"]["8"]["columnas"] == [24, 32, 32, 32]
+          and inc_mtc["alineadas"]["4"]["es_fijos"] is True
+          and inc_mtc["alineadas"]["8"]["es_mixtos"] is True
+          and inc_mtc["permutaciones_2i_bloques"] == 5
+          and inc_mtc["estabilizador_bloque"] == 24)
+    for nombre in ("H_UNI_155", "H_UNI_156", "H_UNI_157"):
+        ley = bloque_mtc["leyes"][nombre]
+        check(nombre, ley["se_cumple"] and ley["sin_float"]
+              and ley["sin_rutas_absolutas"])
+    check("mtc_limites",
+          bloque_mtc["limites"] == {
+              "dimension": 8, "cota": 20, "rango_d4": 4, "det_d4": 64,
+              "raices_d4": 24, "orden_2t": 24, "orden_q8": 8,
+              "bloques": 10, "leyes": 3})
+    check("mtc_todas", bloque_mtc["todas"])
+
     # --- Indice progresivo (v0.34.0, H_UNI_152-154) --------------------
     import json
     import os
@@ -6927,12 +7089,12 @@ def self_test():
 
     base = epg.estructura()
     check("indice_estructura",
-          base["versiones"] == ["v0.%d.0" % i for i in range(1, 35)]
-          and base["leyes"] == ["H_UNI_%d" % i for i in range(1, 155)]
-          and base["conteos"]["versiones"] == 34
-          and base["conteos"]["leyes"] == 154
+          base["versiones"] == ["v0.%d.0" % i for i in range(1, 36)]
+          and base["leyes"] == ["H_UNI_%d" % i for i in range(1, 158)]
+          and base["conteos"]["versiones"] == 35
+          and base["conteos"]["leyes"] == 157
           and base["conteos"]["fundacionales"] == 4
-          and base["conteos"]["teoremas"] == 150)
+          and base["conteos"]["teoremas"] == 153)
     raiz = os.path.dirname(os.path.dirname(os.path.dirname(
         os.path.abspath(__file__))))
     ruta_indice = os.path.join(raiz, "ESTADO_PROGRESIVO_PUENTE.json")
@@ -6959,7 +7121,7 @@ def self_test():
                             "fundacionales"))
           and all(conteos_disco.get(clave) == valor
                   for clave, valor in base["conteos"].items())
-          and conteos_disco.get("leyes_verificadas") == 154
+          and conteos_disco.get("leyes_verificadas") == 157
           and disco.get("conteos", {}).get("sin_duplicados") is True
           and disco.get("conteos", {}).get("sin_huecos") is True)
     check("indice_sin_float", not contiene_float(disco))

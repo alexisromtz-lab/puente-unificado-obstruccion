@@ -274,6 +274,7 @@ from . import (
     morse_betti_determinante_dehn,
     morse_reisner,
     moore_penrose_k_polinomio,
+    modulo_2t_cosets,
     nucleo_fraccionario_obstruccion,
     orden_superior,
     ortogonal_dual_curvatura,
@@ -629,6 +630,8 @@ def _cuerpo_recibo():
             galois_icosiano.construir_galois_icosiano(),
         "polarizacion_galois":
             polarizacion_galois.construir_polarizacion_galois(),
+        "modulo_2t_cosets":
+            modulo_2t_cosets.construir_modulo_2t_cosets(),
     }
     cuerpo["consistencia"] = _consistencia(instancias)
     return sellar(cuerpo)

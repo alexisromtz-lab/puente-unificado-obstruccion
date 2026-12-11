@@ -1,8 +1,8 @@
-"""Indice progresivo del corpus (``v0.34.0``, ``H_UNI_152``-``H_UNI_154``).
+"""Indice progresivo del corpus (``v0.35.0``, ``H_UNI_155``-``H_UNI_157``).
 
 El indice ``ESTADO_PROGRESIVO_PUENTE.json`` publica, de forma determinista,
-la lista de versiones ``v0.1.0``-``v0.34.0``, la lista completa de leyes
-``H_UNI_1``-``H_UNI_154``, el reparto de leyes por version y los conteos e
+la lista de versiones ``v0.1.0``-``v0.35.0``, la lista completa de leyes
+``H_UNI_1``-``H_UNI_157``, el reparto de leyes por version y los conteos e
 invariantes clave del corpus.  Se construye desde el recibo (solo nombres y
 estructura, nunca valores de sello) y no contiene ``float``, red, reloj ni
 rutas absolutas.
@@ -11,8 +11,8 @@ rutas absolutas.
 from . import __version__
 
 ESQUEMA = "ESTADO_PROGRESIVO_PUENTE"
-VERSIONES = tuple("v0.%d.0" % i for i in range(1, 35))
-LEYES = tuple("H_UNI_%d" % i for i in range(1, 155))
+VERSIONES = tuple("v0.%d.0" % i for i in range(1, 36))
+LEYES = tuple("H_UNI_%d" % i for i in range(1, 158))
 FUNDACIONALES = tuple("H_UNI_%d" % i for i in range(1, 5))
 
 #: Reparto aditivo: version -> claves de primer nivel del recibo.
@@ -52,6 +52,7 @@ BLOQUES = {
     "v0.32.0": ("clases_por_norma",),
     "v0.33.0": ("galois_icosiano",),
     "v0.34.0": ("polarizacion_galois",),
+    "v0.35.0": ("modulo_2t_cosets",),
 }
 
 #: Invariantes exactos del bloque ``v0.28.0`` (constantes del corpus).
@@ -163,7 +164,24 @@ INVARIANTES = {
     "pg_arf": 0,
     "pg_orden_2t": 24,
     "pg_orbitas_240": 10,
-    "bloque_ultimo": "polarizacion_galois",
+    "mtc_det_d4": 64,
+    "mtc_raices_d4": 24,
+    "mtc_l_plus_det_matriz": -1,
+    "mtc_o_mix_det_matriz": 1,
+    "mtc_pares_adyacentes": 96,
+    "mtc_pares_ortogonales": 72,
+    "mtc_pares_opuestos": 96,
+    "mtc_pares_antipodales": 12,
+    "mtc_minimos": 48,
+    "mtc_fijos": 24,
+    "mtc_mixtos": 24,
+    "mtc_orden_q8": 8,
+    "mtc_cosets_q8": 3,
+    "mtc_orbitas_q8": 8,
+    "mtc_bloques": 10,
+    "mtc_columnas_incidencia": [24, 32, 32, 32],
+    "mtc_estabilizador": 24,
+    "bloque_ultimo": "modulo_2t_cosets",
 }
 
 

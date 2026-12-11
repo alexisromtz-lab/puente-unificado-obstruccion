@@ -180,7 +180,7 @@ import sys
 from fractions import Fraction
 
 ESQUEMA = "RECIBO_UNIFICADO_CORPUS"
-VERSION = "0.34.0"
+VERSION = "0.35.0"
 INSTANCIAS = ["arbol_abierto", "ciclo_3_frustrado", "ciclo_4_consistente"]
 LENTES = [
     "algebra_fp",
@@ -11167,6 +11167,638 @@ def _pg_datos():
     return bloque
 
 
+# ---------------------------------------------------------------------------
+# Modulo 2T y cosets (v0.35.0): recomputo autonomo de H_UNI_155-157
+# ---------------------------------------------------------------------------
+
+import itertools as _MTC_IT
+
+_MTC_MEMO = {}
+_MTC_D4_BASE = ((1, -1, 0, 0), (0, 1, -1, 0), (0, 0, 1, -1), (0, 0, 1, 1))
+
+
+def _mtc_prod(x, y):
+    return sum(a * b for a, b in zip(x, y))
+
+
+def _mtc_forma_d4():
+    return [[2 * _mtc_prod(a, b) for b in _MTC_D4_BASE] for a in _MTC_D4_BASE]
+
+
+def _mtc_bnorm(x, G):
+    n = len(G)
+    return sum(x[i] * G[i][j] * x[j] for i in range(n) for j in range(n))
+
+
+def _mtc_bpair(x, y, G):
+    n = len(G)
+    return sum(x[i] * G[i][j] * y[j] for i in range(n) for j in range(n))
+
+
+def _mtc_raices_forma(G, radio=3):
+    salida = []
+    for x in _MTC_IT.product(range(-radio, radio + 1), repeat=len(G)):
+        if _mtc_bnorm(x, G) == 4:
+            salida.append(tuple(x))
+    return salida
+
+
+def _mtc_espectro(raices, G):
+    cuenta = {}
+    for i in range(len(raices)):
+        for j in range(i + 1, len(raices)):
+            k = _mtc_bpair(raices[i], raices[j], G)
+            cuenta[k] = cuenta.get(k, 0) + 1
+    return {str(k): cuenta[k] for k in sorted(cuenta)}
+
+
+def _mtc_transpuesta(M):
+    return [[M[j][i] for j in range(len(M))] for i in range(len(M[0]))]
+
+
+def _mtc_mm(P, Q):
+    return [[sum(P[i][k] * Q[k][j] for k in range(len(Q)))
+             for j in range(len(Q[0]))] for i in range(len(P))]
+
+
+def _mtc_conjuga(U, G):
+    return _mtc_mm(_mtc_mm(_mtc_transpuesta(U), G), U)
+
+
+def _mtc_isometria(A, B):
+    por_norma = {}
+    for v in _MTC_IT.product(range(-3, 4), repeat=len(B)):
+        por_norma.setdefault(_mtc_bnorm(v, B), []).append(v)
+    columnas = [por_norma.get(A[i][i], []) for i in range(len(A))]
+    if any(not col for col in columnas):
+        return None
+    for u0 in columnas[0]:
+        for u1 in columnas[1]:
+            if _mtc_bpair(u0, u1, B) != A[0][1]:
+                continue
+            for u2 in columnas[2]:
+                if (_mtc_bpair(u0, u2, B) != A[0][2]
+                        or _mtc_bpair(u1, u2, B) != A[1][2]):
+                    continue
+                for u3 in columnas[3]:
+                    if not (_mtc_bpair(u0, u3, B) == A[0][3]
+                            and _mtc_bpair(u1, u3, B) == A[1][3]
+                            and _mtc_bpair(u2, u3, B) == A[2][3]
+                            and _mtc_bpair(u3, u3, B) == A[3][3]):
+                        continue
+                    U = [[u0[i], u1[i], u2[i], u3[i]] for i in range(len(A))]
+                    if abs(_gi_det(U)) == 1:
+                        return U
+    return None
+
+
+def _mtc_rango(vectores):
+    if not vectores:
+        return 0
+    filas = [[Fraction(x) for x in v] for v in vectores]
+    n = len(filas[0])
+    r = 0
+    for c in range(n):
+        piv = None
+        for i in range(r, len(filas)):
+            if filas[i][c] != 0:
+                piv = i
+                break
+        if piv is None:
+            continue
+        filas[r], filas[piv] = filas[piv], filas[r]
+        pv = filas[r][c]
+        filas[r] = [x / pv for x in filas[r]]
+        for i in range(len(filas)):
+            if i != r and filas[i][c] != 0:
+                f = filas[i][c]
+                filas[i] = [a - f * b for a, b in zip(filas[i], filas[r])]
+        r += 1
+        if r == len(filas):
+            break
+    return r
+
+
+def _mtc_coords(v, base):
+    n = len(base)
+    filas = [[Fraction(base[j][i]) for j in range(n)] + [Fraction(v[i])]
+             for i in range(len(v))]
+    r = 0
+    pivotes = []
+    for c in range(n):
+        piv = None
+        for i in range(r, len(filas)):
+            if filas[i][c] != 0:
+                piv = i
+                break
+        if piv is None:
+            continue
+        filas[r], filas[piv] = filas[piv], filas[r]
+        pv = filas[r][c]
+        filas[r] = [x / pv for x in filas[r]]
+        for i in range(len(filas)):
+            if i != r and filas[i][c] != 0:
+                f = filas[i][c]
+                filas[i] = [a - f * b for a, b in zip(filas[i], filas[r])]
+        pivotes.append(c)
+        r += 1
+        if r == len(filas):
+            break
+    for i in range(r, len(filas)):
+        if filas[i][n] != 0:
+            return None
+    sol = [Fraction(0)] * n
+    for k, c in enumerate(pivotes):
+        sol[c] = filas[k][n]
+    if all(s.denominator == 1 for s in sol):
+        return tuple(int(s) for s in sol)
+    return None
+
+
+def _mtc_generadores_4d(s):
+    generadores = []
+    for i in range(4):
+        a = [0, 0, 0, 0]
+        a[i] = 2
+        generadores.append(tuple(a))
+    for s0 in sorted(s):
+        if s0:
+            generadores.append(tuple((s0 >> j) & 1 for j in range(4)))
+    return generadores
+
+
+def _mtc_base_plus(s):
+    generadores = _mtc_generadores_4d(s)
+    for combo in _MTC_IT.combinations(generadores, 4):
+        M = [[combo[j][i] for j in range(4)] for i in range(4)]
+        if abs(_gi_det(M)) == 8:
+            return combo
+    raise ArithmeticError("sin base para L_+")
+
+
+def _mtc_base_mixtas(mixtas):
+    base = []
+    for m in mixtas:
+        if _mtc_rango(base + [m]) > len(base):
+            base.append(m)
+        if len(base) == 4:
+            break
+    return tuple(base)
+
+
+def _mtc_clave(u, interseccion):
+    m = _pg_mascara(u)
+    return min(frozenset(m ^ i for i in interseccion))
+
+
+def _mtc_cosets(subgrupo, universo, tabla):
+    vistos = set()
+    salida = []
+    for x in universo:
+        if x in vistos:
+            continue
+        coset = frozenset(tabla[x][q] for q in subgrupo)
+        vistos |= set(coset)
+        salida.append(sorted(coset))
+    return salida
+
+
+def _mtc_datos():
+    """Recomputa ``H_UNI_155``-``H_UNI_157`` sin importar el paquete."""
+    if "datos" in _MTC_MEMO:
+        return _MTC_MEMO["datos"]
+    red = _gi_red()
+    raices = red["raices"]
+    clase = red["clasificador"]["clase"]
+    cero = red["clasificador"]["cero"]
+    sub = _gi_subespacios()
+    interseccion = sub["interseccion"]
+    s = _pg_s()
+    sigma = _gi_sigma
+
+    def en_l(u):
+        return clase(u) == cero
+
+    ref = _mtc_forma_d4()
+    raices_ref = _mtc_raices_forma(ref)
+    espectro_ref = _mtc_espectro(raices_ref, ref)
+
+    base_plus = _mtc_base_plus(s)
+    gram_plus = [[_mtc_prod(x, y) for y in base_plus] for x in base_plus]
+    raices_plus = _mtc_raices_forma(gram_plus)
+    espectro_plus = _mtc_espectro(raices_plus, gram_plus)
+    U_plus = _mtc_isometria(gram_plus, ref)
+    plus_ver = bool(U_plus is not None
+                    and _mtc_conjuga(U_plus, ref) == gram_plus)
+
+    minimos = [u for u in raices if en_l(sigma(u))]
+    fijas = [u for u in minimos if sigma(u) == u]
+    anti = [u for u in minimos if sigma(u) == tuple(-x for x in u)]
+    mixtas = [u for u in minimos
+              if sigma(u) != u and sigma(u) != tuple(-x for x in u)]
+    base_mix = _mtc_base_mixtas(mixtas)
+    gram_mix = [[_mtc_prod(x, y) for y in base_mix] for x in base_mix]
+    genera = bool(len(base_mix) == 4
+                  and all(_mtc_coords(m, base_mix) is not None
+                          for m in mixtas))
+    raices_mix = _mtc_raices_forma(gram_mix)
+    espectro_mix = _mtc_espectro(raices_mix, gram_mix)
+    U_mix = _mtc_isometria(gram_mix, ref)
+    mix_ver = bool(U_mix is not None and _mtc_conjuga(U_mix, ref) == gram_mix)
+
+    grupo = _ri_grupo()
+    vertices = grupo["vertices"]
+    tabla = grupo["tabla"]
+    ordenes = grupo["ordenes"]
+    inversos = grupo["inversos"]
+    n = len(vertices)
+    vcoord = [_ie_dobles(v) for v in vertices]
+    phicoord = [_ie_dobles(tuple(val * _RI_PHI for val in v))
+                for v in vertices]
+    unit_set = set(vcoord)
+    vindex = {c: i for i, c in enumerate(vcoord)}
+    pindex = {c: i for i, c in enumerate(phicoord)}
+    h = [i for i in range(n) if sigma(vcoord[i]) in unit_set]
+    q8 = [i for i in h if ordenes[i] in (1, 2, 4)]
+    qset = set(q8)
+    q8_cerrado = all(tabla[a][b] in qset for a in q8 for b in q8)
+    q8_normal = all(tabla[tabla[t][q]][inversos[t]] in qset
+                    for t in h for q in q8)
+    perfil_q8 = {}
+    for i in q8:
+        clave_orden = str(ordenes[i])
+        perfil_q8[clave_orden] = perfil_q8.get(clave_orden, 0) + 1
+    perfil_q8 = {k: perfil_q8[k] for k in sorted(perfil_q8)}
+    cosets_q8 = _mtc_cosets(q8, h, tabla)
+
+    claves = sorted({_mtc_clave(u, interseccion) for u in raices})
+    indice = {k: i for i, k in enumerate(claves)}
+    cero_key = _mtc_clave((0,) * 8, interseccion)
+    indice_cero = indice[cero_key]
+    reps = {}
+    for u in raices:
+        reps.setdefault(_mtc_clave(u, interseccion), u)
+    cuentas = {}
+    for u in raices:
+        k = _mtc_clave(u, interseccion)
+        cuentas[k] = cuentas.get(k, 0) + 1
+    cosets_l = [cuentas[k] for k in claves]
+
+    def lm(u, gi):
+        if u in vindex:
+            return vcoord[tabla[gi][vindex[u]]]
+        return phicoord[tabla[gi][pindex[u]]]
+
+    def perm(gi):
+        return tuple(indice[_mtc_clave(lm(reps[k], gi), interseccion)]
+                     for k in claves)
+
+    identidad_perm = tuple(range(len(claves)))
+    perms = sorted({perm(i) for i in h})
+    nucleo = [i for i in h if perm(i) == identidad_perm]
+    nucleo_q8 = bool(set(nucleo) == qset)
+    fija_trivial = all(p[indice_cero] == indice_cero for p in perms)
+    no_trivial = [i for i in range(len(claves)) if i != indice_cero]
+
+    def restriccion(p):
+        pos = {idx: k for k, idx in enumerate(no_trivial)}
+        return tuple(pos[p[idx]] for idx in no_trivial)
+
+    restricciones = {restriccion(p) for p in perms}
+    accion_c3 = bool(
+        restricciones == {(0, 1, 2), (1, 2, 0), (2, 0, 1)}
+        and len(perms) == 3)
+
+    def orbitas_q8(cosas):
+        vistos = set()
+        salida = []
+        for u in cosas:
+            if u in vistos:
+                continue
+            orb = frozenset(lm(u, q) for q in q8)
+            vistos |= set(orb)
+            salida.append(orb)
+        return salida
+
+    def datos_coset(k):
+        rc = [u for u in raices if _mtc_clave(u, interseccion) == k]
+        orb = orbitas_q8(rc)
+        tam = sorted(len(o) for o in orb)
+        por_norma = {}
+        for o in orb:
+            nn = next(iter({sum(x * x for x in sigma(u)) for u in o}))
+            por_norma[str(nn)] = por_norma.get(str(nn), 0) + 1
+        por_norma = {kk: por_norma[kk] for kk in sorted(por_norma)}
+        return {
+            "rep": list(_gi_vector(k)),
+            "raices": len(rc),
+            "orbitas": len(orb),
+            "tamanos": tam,
+            "por_norma": por_norma,
+        }
+
+    orbitas_c0 = datos_coset(cero_key)
+    orbitas_nt = [datos_coset(k) for k in claves if k != cero_key]
+
+    capa = {u: sum(x * x for x in sigma(u)) for u in raices}
+    vistos = set()
+    bloques = []
+    for u in raices:
+        if u in vistos:
+            continue
+        b = frozenset(lm(u, gi) for gi in h)
+        vistos |= set(b)
+        bloques.append(b)
+    raiz_bloque = {}
+    for bi, b in enumerate(bloques):
+        for u in b:
+            raiz_bloque[u] = bi
+    bloque_reps = [min(b) for b in bloques]
+
+    capas = {}
+    alineadas = {}
+    for nivel in (4, 8):
+        bs = [b for b in bloques if all(capa[u] == nivel for u in b)]
+        filas = []
+        for b in bs:
+            fila = [0] * len(claves)
+            for u in b:
+                fila[indice[_mtc_clave(u, interseccion)]] += 1
+            filas.append(fila)
+        columnas = [sum(f[j] for f in filas) for j in range(len(claves))]
+        alineada = [i for i, fila in enumerate(filas)
+                    if fila[indice_cero] == len(b)]
+        no_al = [fila for fila in filas if fila[indice_cero] == 0]
+        capas[str(nivel)] = {
+            "filas": filas,
+            "columnas": columnas,
+            "bloques": len(bs),
+            "filas_alineadas": len(alineada),
+            "reparto_no_alineado": bool(
+                no_al and all(all(f[j] == 8 for j in no_trivial)
+                              for f in no_al)),
+        }
+        if alineada:
+            conjunto = set(bs[alineada[0]])
+            alineadas[str(nivel)] = {
+                "es_fijos": bool(conjunto == set(fijas)),
+                "es_mixtos": bool(conjunto == set(mixtas)),
+            }
+        else:
+            alineadas[str(nivel)] = {"es_fijos": False, "es_mixtos": False}
+
+    def bloque_de(u):
+        return raiz_bloque[u]
+
+    perms_bloques = set()
+    for gi in range(n):
+        perms_bloques.add(tuple(bloque_de(lm(bloque_reps[k], gi))
+                                for k in range(len(bloques))))
+    perms_bloques = sorted(perms_bloques)
+
+    def orbita_bloque(semilla):
+        visto = {semilla}
+        frontera = [semilla]
+        while frontera:
+            nueva = []
+            for x in frontera:
+                for p in perms_bloques:
+                    y = p[x]
+                    if y not in visto:
+                        visto.add(y)
+                        nueva.append(y)
+            frontera = nueva
+        return len(visto)
+
+    semilla_capa = {}
+    for nivel in (4, 8):
+        for bi, b in enumerate(bloques):
+            if capa[next(iter(b))] == nivel:
+                semilla_capa[nivel] = bi
+                break
+    estabilizador = sum(
+        1 for gi in range(n)
+        if bloque_de(lm(bloque_reps[semilla_capa[4]], gi))
+        == semilla_capa[4])
+
+    isometria = {
+        "d4": {
+            "gram": [list(fila) for fila in ref],
+            "det": _gi_det(ref),
+            "raices": len(raices_ref),
+            "espectro": dict(espectro_ref),
+        },
+        "l_plus": {
+            "rango": _mtc_rango(list(base_plus)),
+            "gram": [list(fila) for fila in gram_plus],
+            "det": _gi_det(gram_plus),
+            "raices": len(raices_plus),
+            "espectro": dict(espectro_plus),
+            "matriz": None if U_plus is None else [list(f) for f in U_plus],
+            "det_matriz": None if U_plus is None else _gi_det(U_plus),
+            "verificada": plus_ver,
+            "es_d4": bool(espectro_plus == espectro_ref),
+        },
+        "o_mix": {
+            "rango": _mtc_rango(list(base_mix)),
+            "gram": [list(fila) for fila in gram_mix],
+            "det": _gi_det(gram_mix),
+            "raices": len(raices_mix),
+            "espectro": dict(espectro_mix),
+            "matriz": None if U_mix is None else [list(f) for f in U_mix],
+            "det_matriz": None if U_mix is None else _gi_det(U_mix),
+            "verificada": mix_ver,
+            "es_d4": bool(espectro_mix == espectro_ref),
+            "genera_la_orbita": genera,
+        },
+        "minimos": len(minimos),
+        "fijos": len(fijas),
+        "mixtos": len(mixtas),
+        "anti": len(anti),
+    }
+    modulo = {
+        "orden_2t": len(h),
+        "orden_q8": len(q8),
+        "perfil_q8": perfil_q8,
+        "q8_cerrado": bool(q8_cerrado),
+        "q8_normal": bool(q8_normal),
+        "cosets_q8": len(cosets_q8),
+        "cosets_l": cosets_l,
+        "claves": [list(_gi_vector(k)) for k in claves],
+        "indice_trivial": indice_cero,
+        "accion": {
+            "permutaciones": [list(p) for p in perms],
+            "imagen_orden": len(perms),
+            "nucleo_es_q8": nucleo_q8,
+            "fija_trivial": bool(fija_trivial),
+            "accion_c3": accion_c3,
+        },
+        "orbitas_q8_c0": orbitas_c0,
+        "orbitas_q8": orbitas_nt,
+    }
+    incidencia = {
+        "bloques": len(bloques),
+        "capas": capas,
+        "alineadas": alineadas,
+        "permutaciones_2i_bloques": len(perms_bloques),
+        "orbita_bloque_capa4": orbita_bloque(semilla_capa[4]),
+        "orbita_bloque_capa8": orbita_bloque(semilla_capa[8]),
+        "estabilizador_bloque": estabilizador,
+    }
+
+    iso = isometria
+    mod = modulo
+    inc = incidencia
+    no_trivial_ok = bool(
+        mod["orbitas_q8"]
+        and all(fila["raices"] == 64 and fila["orbitas"] == 8
+                and fila["tamanos"] == [8] * 8
+                and fila["por_norma"] == {"4": 4, "8": 4}
+                for fila in mod["orbitas_q8"]))
+    ok155 = bool(
+        iso["d4"]["det"] == 64 and iso["d4"]["raices"] == 24
+        and iso["l_plus"]["rango"] == 4 and iso["l_plus"]["det"] == 64
+        and iso["l_plus"]["raices"] == 24 and iso["l_plus"]["es_d4"] is True
+        and iso["l_plus"]["verificada"] is True
+        and iso["l_plus"]["det_matriz"] in (1, -1)
+        and iso["o_mix"]["rango"] == 4 and iso["o_mix"]["det"] == 64
+        and iso["o_mix"]["raices"] == 24 and iso["o_mix"]["es_d4"] is True
+        and iso["o_mix"]["verificada"] is True
+        and iso["o_mix"]["det_matriz"] in (1, -1)
+        and iso["o_mix"]["genera_la_orbita"] is True
+        and iso["l_plus"]["espectro"] == iso["o_mix"]["espectro"]
+        == iso["d4"]["espectro"]
+        and iso["minimos"] == 48 and iso["fijos"] == 24
+        and iso["mixtos"] == 24 and iso["anti"] == 0)
+    ok156 = bool(
+        mod["orden_2t"] == 24 and mod["orden_q8"] == 8
+        and mod["perfil_q8"] == {"1": 1, "2": 1, "4": 6}
+        and mod["q8_cerrado"] is True and mod["q8_normal"] is True
+        and mod["cosets_q8"] == 3 and mod["cosets_l"] == [48, 64, 64, 64]
+        and mod["accion"]["imagen_orden"] == 3
+        and mod["accion"]["nucleo_es_q8"] is True
+        and mod["accion"]["fija_trivial"] is True
+        and mod["accion"]["accion_c3"] is True
+        and no_trivial_ok
+        and mod["orbitas_q8_c0"]["raices"] == 48
+        and mod["orbitas_q8_c0"]["orbitas"] == 6
+        and mod["orbitas_q8_c0"]["tamanos"] == [8] * 6
+        and mod["orbitas_q8_c0"]["por_norma"] == {"4": 3, "8": 3})
+    inc_ok = bool(
+        inc["capas"]["4"]["bloques"] == 5
+        and inc["capas"]["8"]["bloques"] == 5
+        and inc["capas"]["4"]["filas_alineadas"] == 1
+        and inc["capas"]["8"]["filas_alineadas"] == 1
+        and inc["capas"]["4"]["reparto_no_alineado"] is True
+        and inc["capas"]["8"]["reparto_no_alineado"] is True
+        and inc["capas"]["4"]["columnas"] == [24, 32, 32, 32]
+        and inc["capas"]["8"]["columnas"] == [24, 32, 32, 32]
+        and inc["alineadas"]["4"]["es_fijos"] is True
+        and inc["alineadas"]["8"]["es_mixtos"] is True)
+    ok157 = bool(
+        inc["bloques"] == 10 and inc_ok
+        and inc["permutaciones_2i_bloques"] == 5
+        and inc["orbita_bloque_capa4"] == 5
+        and inc["orbita_bloque_capa8"] == 5
+        and inc["estabilizador_bloque"] == 24)
+
+    leyes = {
+        "H_UNI_155": {
+            "nombre": "H_UNI_155",
+            "identificacion": "L_+ = O_mix = sqrt(2)*D4",
+            "detalle": {
+                "d4_det": iso["d4"]["det"],
+                "d4_raices": iso["d4"]["raices"],
+                "d4_espectro": dict(iso["d4"]["espectro"]),
+                "l_plus_rango": iso["l_plus"]["rango"],
+                "l_plus_det": iso["l_plus"]["det"],
+                "l_plus_raices": iso["l_plus"]["raices"],
+                "l_plus_espectro": dict(iso["l_plus"]["espectro"]),
+                "l_plus_matriz": iso["l_plus"]["matriz"],
+                "l_plus_det_matriz": iso["l_plus"]["det_matriz"],
+                "l_plus_verificada": iso["l_plus"]["verificada"],
+                "o_mix_rango": iso["o_mix"]["rango"],
+                "o_mix_det": iso["o_mix"]["det"],
+                "o_mix_raices": iso["o_mix"]["raices"],
+                "o_mix_espectro": dict(iso["o_mix"]["espectro"]),
+                "o_mix_matriz": iso["o_mix"]["matriz"],
+                "o_mix_det_matriz": iso["o_mix"]["det_matriz"],
+                "o_mix_verificada": iso["o_mix"]["verificada"],
+                "o_mix_genera_la_orbita": iso["o_mix"]["genera_la_orbita"],
+                "minimos": iso["minimos"],
+                "fijos": iso["fijos"],
+                "mixtos": iso["mixtos"],
+                "anti": iso["anti"],
+            },
+            "se_cumple": ok155,
+        },
+        "H_UNI_156": {
+            "nombre": "H_UNI_156",
+            "identificacion": "2T / Q8 = C3 actua sobre L / (L ^ sigma(L))",
+            "detalle": {
+                "orden_2t": mod["orden_2t"],
+                "orden_q8": mod["orden_q8"],
+                "perfil_q8": dict(mod["perfil_q8"]),
+                "q8_cerrado": mod["q8_cerrado"],
+                "q8_normal": mod["q8_normal"],
+                "cosets_q8": mod["cosets_q8"],
+                "cosets_l": list(mod["cosets_l"]),
+                "imagen_orden": mod["accion"]["imagen_orden"],
+                "nucleo_es_q8": mod["accion"]["nucleo_es_q8"],
+                "fija_trivial": mod["accion"]["fija_trivial"],
+                "accion_c3": mod["accion"]["accion_c3"],
+                "orbitas_q8": [dict(fila) for fila in mod["orbitas_q8"]],
+                "orbitas_q8_c0": dict(mod["orbitas_q8_c0"]),
+            },
+            "se_cumple": ok156,
+        },
+        "H_UNI_157": {
+            "nombre": "H_UNI_157",
+            "identificacion":
+                "incidencia 5 x 4: 2I/2T contra L/(L ^ sigma(L))",
+            "detalle": {
+                "bloques": inc["bloques"],
+                "capas": {nivel: {
+                    "filas": [list(f) for f in capa["filas"]],
+                    "columnas": list(capa["columnas"]),
+                    "bloques": capa["bloques"],
+                    "filas_alineadas": capa["filas_alineadas"],
+                    "reparto_no_alineado": capa["reparto_no_alineado"],
+                } for nivel, capa in inc["capas"].items()},
+                "alineadas": {nivel: dict(al) for nivel, al in
+                              inc["alineadas"].items()},
+                "permutaciones_2i_bloques":
+                    inc["permutaciones_2i_bloques"],
+                "orbita_bloque_capa4": inc["orbita_bloque_capa4"],
+                "orbita_bloque_capa8": inc["orbita_bloque_capa8"],
+                "estabilizador_bloque": inc["estabilizador_bloque"],
+            },
+            "se_cumple": ok157,
+        },
+    }
+
+    bloque = {
+        "isometria": isometria,
+        "modulo_2t": modulo,
+        "incidencia": incidencia,
+        "leyes": leyes,
+        "todas": bool(ok155 and ok156 and ok157),
+        "limites": {
+            "dimension": 8,
+            "cota": 20,
+            "rango_d4": 4,
+            "det_d4": 64,
+            "raices_d4": 24,
+            "orden_2t": mod["orden_2t"],
+            "orden_q8": mod["orden_q8"],
+            "bloques": inc["bloques"],
+            "leyes": 3,
+        },
+    }
+    _MTC_MEMO["datos"] = bloque
+    return bloque
+
+
 def _indice_comprobaciones(recibo, indice):
     """Comprueba el indice progresivo ``ESTADO_PROGRESIVO_PUENTE.json``."""
     comprobaciones = []
@@ -11174,8 +11806,8 @@ def _indice_comprobaciones(recibo, indice):
     def check(nombre, ok, detalle=None):
         comprobaciones.append((nombre, bool(ok), detalle))
 
-    versiones = ["v0.%d.0" % i for i in range(1, 35)]
-    leyes = ["H_UNI_%d" % i for i in range(1, 155)]
+    versiones = ["v0.%d.0" % i for i in range(1, 36)]
+    leyes = ["H_UNI_%d" % i for i in range(1, 158)]
     check("indice_esquema",
           indice.get("esquema") == "ESTADO_PROGRESIVO_PUENTE")
     check("indice_version", indice.get("version") == VERSION)
@@ -11183,11 +11815,11 @@ def _indice_comprobaciones(recibo, indice):
     check("indice_leyes", indice.get("leyes") == leyes)
     conteos = indice.get("conteos", {})
     check("indice_conteos",
-          conteos.get("versiones") == 34
-          and conteos.get("leyes") == 154
+          conteos.get("versiones") == 35
+          and conteos.get("leyes") == 157
           and conteos.get("fundacionales") == 4
-          and conteos.get("teoremas") == 150
-          and conteos.get("leyes_verificadas") == 154
+          and conteos.get("teoremas") == 153
+          and conteos.get("leyes_verificadas") == 157
           and conteos.get("sin_duplicados") is True
           and conteos.get("sin_huecos") is True)
     bloques = indice.get("bloques", {})
@@ -11197,7 +11829,7 @@ def _indice_comprobaciones(recibo, indice):
     planas = [ley for version in versiones
               for ley in por_version.get(version, [])]
     check("indice_reparto_completo",
-          len(planas) == 154 and len(set(planas)) == 154
+          len(planas) == 157 and len(set(planas)) == 157
           and set(planas) == set(leyes))
     coincide = True
     for version, claves in bloques.items():
@@ -11321,7 +11953,24 @@ def _indice_comprobaciones(recibo, indice):
         "pg_arf": 0,
         "pg_orden_2t": 24,
         "pg_orbitas_240": 10,
-        "bloque_ultimo": "polarizacion_galois"})
+        "mtc_det_d4": 64,
+        "mtc_raices_d4": 24,
+        "mtc_l_plus_det_matriz": -1,
+        "mtc_o_mix_det_matriz": 1,
+        "mtc_pares_adyacentes": 96,
+        "mtc_pares_ortogonales": 72,
+        "mtc_pares_opuestos": 96,
+        "mtc_pares_antipodales": 12,
+        "mtc_minimos": 48,
+        "mtc_fijos": 24,
+        "mtc_mixtos": 24,
+        "mtc_orden_q8": 8,
+        "mtc_cosets_q8": 3,
+        "mtc_orbitas_q8": 8,
+        "mtc_bloques": 10,
+        "mtc_columnas_incidencia": [24, 32, 32, 32],
+        "mtc_estabilizador": 24,
+        "bloque_ultimo": "modulo_2t_cosets"})
     check("indice_sin_float", not _tiene_float(indice))
     check("indice_sin_rutas", not _tiene_ruta(indice))
     return comprobaciones
@@ -14499,6 +15148,49 @@ def verificar(recibo, indice=None):
         "dimension": 8, "cota": 20, "indice_lint": 64,
         "orden_2t": 24, "orbitas_240": 10, "leyes": 3})
     check("pg_todas", pg.get("todas") is True)
+
+    mtc = recibo.get("modulo_2t_cosets", {})
+    check("mtc_presente", isinstance(mtc, dict) and bool(mtc))
+    check("mtc_claves",
+          set(mtc) == {"isometria", "modulo_2t", "incidencia", "leyes",
+                       "todas", "limites"},
+          sorted(mtc))
+    mtc_auto = _gac_jsonable(_mtc_datos())
+    for clave in ("isometria", "modulo_2t", "incidencia", "limites"):
+        check("mtc_%s" % clave,
+              _gac_jsonable(_datos_ley(mtc.get(clave, {})))
+              == mtc_auto[clave])
+    mtc_leyes = mtc.get("leyes", {})
+    mtc_nombres = ("H_UNI_155", "H_UNI_156", "H_UNI_157")
+    check("mtc_leyes_claves", set(mtc_leyes) == set(mtc_nombres),
+          sorted(mtc_leyes))
+    for nombre in mtc_nombres:
+        ley = mtc_leyes.get(nombre, {})
+        check("%s: mtc_se_cumple" % nombre,
+              ley.get("se_cumple") is True and ley.get("nombre") == nombre
+              and ley.get("sin_float") is True
+              and ley.get("sin_rutas_absolutas") is True)
+        check("%s: mtc_datos" % nombre,
+              _gac_jsonable(_datos_ley(ley))
+              == _gac_jsonable(_datos_ley(mtc_auto["leyes"][nombre])))
+    check("mtc_155_testigo",
+          mtc_auto["isometria"]["l_plus"]["det"] == 64
+          and mtc_auto["isometria"]["o_mix"]["det"] == 64
+          and mtc_auto["isometria"]["minimos"] == 48
+          and mtc_auto["isometria"]["fijos"] == 24)
+    check("mtc_156_testigo",
+          mtc_auto["modulo_2t"]["orden_q8"] == 8
+          and mtc_auto["modulo_2t"]["cosets_q8"] == 3
+          and mtc_auto["modulo_2t"]["accion"]["accion_c3"] is True)
+    check("mtc_157_testigo",
+          mtc_auto["incidencia"]["capas"]["4"]["columnas"]
+          == [24, 32, 32, 32]
+          and mtc_auto["incidencia"]["permutaciones_2i_bloques"] == 5)
+    check("mtc_limites_testigo", mtc.get("limites") == {
+        "dimension": 8, "cota": 20, "rango_d4": 4, "det_d4": 64,
+        "raices_d4": 24, "orden_2t": 24, "orden_q8": 8,
+        "bloques": 10, "leyes": 3})
+    check("mtc_todas", mtc.get("todas") is True)
 
     consistencia = recibo.get("consistencia", {})
     afirmaciones = consistencia.get("afirmaciones", [])
