@@ -4970,6 +4970,122 @@ def _estructura_cc(bloque):
     return comprobaciones
 
 
+def _estructura_md(bloque):
+    """Comprueba ``marcos_d4`` (v0.41.0).
+
+    Recalcula ``H_UNI_171`` (cinco marcos ortogonales ``D4+D4``, celdas puras,
+    ``phi`` de capa 4 a su mate y ``phi^2(2I)`` de norma 8) y ``H_UNI_172``
+    (``L&sL = P+P``, ``phi(L_++L_-) = 2P+P``, conjugación ``sigma phi
+    sigma^-1 = I-phi`` y ``phi^3 = I (mod 2)``).
+    """
+    if not isinstance(bloque, dict):
+        return [_comprobacion("md_presente", False, None)]
+    comprobaciones = [_comprobacion("md_presente", True)]
+    comprobaciones.append(_comprobacion(
+        "md_claves",
+        set(bloque) == {"celdas", "marcos", "phi", "refutaciones", "redes",
+                        "operadores", "leyes", "todas", "limites"},
+        sorted(bloque)))
+
+    from . import marcos_d4 as md
+    from .exacto import a_jsonable
+
+    bloque = a_jsonable(bloque)
+    try:
+        actual = a_jsonable(md.construir_marcos_d4())
+    except (KeyError, TypeError, ValueError, IndexError,
+            ZeroDivisionError, ArithmeticError):
+        actual = None
+    if actual is None:
+        return comprobaciones + [_comprobacion("md_recomputo", False, None)]
+
+    for clave in ("celdas", "marcos", "phi", "refutaciones", "redes",
+                  "operadores"):
+        comprobaciones.append(_comprobacion(
+            "md_%s" % clave, bloque.get(clave) == actual[clave]))
+
+    c = actual["celdas"]
+    comprobaciones.append(_comprobacion(
+        "md_171_celdas",
+        c["total"] == 10 and c["por_capa"] == {"4": 5, "8": 5}
+        and c["pares_unicos"] is True and c["cubren_240"] is True
+        and c["puros"] is True
+        and c["clases_por_capa"] == {
+            "4": {"2,2,-1": 4, "4,0,0": 1},
+            "8": {"0,4,0": 1, "2,2,1": 4}}))
+
+    m = actual["marcos"]
+    comprobaciones.append(_comprobacion(
+        "md_171_marcos",
+        m["total"] == 5 and m["raices"] == 48
+        and m["censo"] == {"-4": 24, "-2": 192, "0": 720, "2": 192}
+        and m["censo_identico"] is True
+        and m["marco_0_es_interseccion"] is True
+        and m["marco_0_clase"] == {"0,4,0": 1, "4,0,0": 1}))
+
+    p = actual["phi"]
+    f = actual["refutaciones"]
+    comprobaciones.append(_comprobacion(
+        "md_171_phi",
+        p["phi_2I_raices"] == 120 and p["phi_2I_normas"] == [4]
+        and p["phi2_2I_vectores"] == 120 and p["phi2_2I_normas"] == [8]
+        and p["interseccion_phi_phi2"] == 0 and p["union_240"] is True
+        and p["capa4_a_capa8"] == 5 and p["capa4_a_mate"] == 5
+        and p["capa8_a_norma8"] == 5
+        and f["phi2_2I_cubre_240_norma8"] is False
+        and f["phi2_2I_vectores"] == 120
+        and f["union_phi_phi2"] == 240
+        and f["phi_permuta_las_10_celdas"] is False))
+
+    r = actual["redes"]
+    comprobaciones.append(_comprobacion(
+        "md_172_redes",
+        r["P_det"] == 8 and r["P_gram_det"] == 64
+        and r["P_plus_P_covol"] == 64
+        and r["P_plus_P_en_L_y_sigmaL"] is True
+        and r["P_plus_P_reduccion_mod2_es_inter"] is True
+        and r["P_plus_P_es_interseccion"] is True
+        and r["L_plus_menos_covol"] == 1024
+        and r["L_plus_menos_es_P_2P"] is True
+        and r["phi_Lplus_menos_es_2P_P"] is True
+        and r["interseccion_es_2P_2P"] is True
+        and r["suma_es_P_plus_P"] is True
+        and r["indice_suma_interseccion"] == 16
+        and r["dos_P_dos_P_covol"] == 16384))
+
+    o = actual["operadores"]
+    comprobaciones.append(_comprobacion(
+        "md_172_operadores",
+        o["M_phi"] == [[0, 1], [1, 1]]
+        and o["M_sigma"] == [[1, 1], [0, -1]]
+        and o["matrices_en_P_plus_P"] is True
+        and o["M_sigma_involucion"] is True
+        and o["sigma_conjuga_phi_en_1_menos_phi"] is True
+        and o["M_phi2_mas_M_phi_mas_I_mod2_cero"] is True
+        and o["orden_mod2"] == 3
+        and o["orbitas_F2_8"] == {"elementos": 256, "orbitas": 86,
+                                  "fijas": 1, "de_tres": 85}))
+
+    for nombre in ("H_UNI_171", "H_UNI_172"):
+        ley = actual["leyes"][nombre]
+        comprobaciones.append(_comprobacion(
+            nombre,
+            bloque.get("leyes", {}).get(nombre) == ley
+            and ley["se_cumple"] is True
+            and ley["sin_float"] is True
+            and ley["sin_rutas_absolutas"] is True))
+    comprobaciones.append(_comprobacion(
+        "md_limites",
+        bloque.get("limites") == actual["limites"]
+        and actual["limites"] == {
+            "dimension": 8, "cota": 20, "rango_d4": 4, "celdas": 10,
+            "marcos": 5, "leyes": 2}))
+    comprobaciones.append(_comprobacion(
+        "md_todas",
+        actual["todas"] is True and bloque.get("todas") is True))
+    return comprobaciones
+
+
 def _estructura_gv(bloque):
     """Comprueba ``gale_veronese`` (v0.26.0).
 
@@ -5364,6 +5480,8 @@ def verificar_estructura(recibo):
         recibo.get("conexion_galois")))
     comprobaciones.extend(_estructura_cc(
         recibo.get("conexion_coordenada")))
+    comprobaciones.extend(_estructura_md(
+        recibo.get("marcos_d4")))
 
     return {
         "ok": all(c["se_cumple"] for c in comprobaciones),
@@ -7729,7 +7847,73 @@ def self_test():
               "dimension": 8, "cota": 20, "leyes": 2})
     check("cc_todas", bloque_cc["todas"])
 
-    # --- Indice progresivo (v0.40.0, H_UNI_169-170) --------------------
+    # --- Marcos D4 + D4 (v0.41.0) --------------------------------------
+    from . import marcos_d4 as md
+
+    bloque_md = md.construir_marcos_d4()
+    check("md_claves",
+          set(bloque_md) == {"celdas", "marcos", "phi", "refutaciones",
+                             "redes", "operadores", "leyes", "todas",
+                             "limites"})
+    ce_md = bloque_md["celdas"]
+    check("md_celdas",
+          ce_md["total"] == 10 and ce_md["por_capa"] == {"4": 5, "8": 5}
+          and ce_md["pares_unicos"] is True and ce_md["cubren_240"] is True
+          and ce_md["puros"] is True
+          and ce_md["clases_por_capa"] == {
+              "4": {"2,2,-1": 4, "4,0,0": 1},
+              "8": {"0,4,0": 1, "2,2,1": 4}})
+    ma_md = bloque_md["marcos"]
+    check("md_marcos",
+          ma_md["total"] == 5 and ma_md["raices"] == 48
+          and ma_md["censo"] == {"-4": 24, "-2": 192, "0": 720, "2": 192}
+          and ma_md["censo_identico"] is True
+          and ma_md["marco_0_es_interseccion"] is True)
+    ph_md = bloque_md["phi"]
+    rf_md = bloque_md["refutaciones"]
+    check("md_phi",
+          ph_md["phi_2I_raices"] == 120 and ph_md["phi_2I_normas"] == [4]
+          and ph_md["phi2_2I_vectores"] == 120
+          and ph_md["phi2_2I_normas"] == [8]
+          and ph_md["interseccion_phi_phi2"] == 0
+          and ph_md["union_240"] is True
+          and ph_md["capa4_a_capa8"] == 5 and ph_md["capa4_a_mate"] == 5
+          and ph_md["capa8_a_norma8"] == 5
+          and rf_md["phi2_2I_cubre_240_norma8"] is False
+          and rf_md["union_phi_phi2"] == 240
+          and rf_md["phi_permuta_las_10_celdas"] is False)
+    re_md = bloque_md["redes"]
+    check("md_redes",
+          re_md["P_det"] == 8 and re_md["P_gram_det"] == 64
+          and re_md["P_plus_P_covol"] == 64
+          and re_md["P_plus_P_es_interseccion"] is True
+          and re_md["L_plus_menos_covol"] == 1024
+          and re_md["L_plus_menos_es_P_2P"] is True
+          and re_md["phi_Lplus_menos_es_2P_P"] is True
+          and re_md["interseccion_es_2P_2P"] is True
+          and re_md["suma_es_P_plus_P"] is True
+          and re_md["indice_suma_interseccion"] == 16)
+    op_md = bloque_md["operadores"]
+    check("md_operadores",
+          op_md["M_phi"] == [[0, 1], [1, 1]]
+          and op_md["M_sigma"] == [[1, 1], [0, -1]]
+          and op_md["matrices_en_P_plus_P"] is True
+          and op_md["sigma_conjuga_phi_en_1_menos_phi"] is True
+          and op_md["M_phi2_mas_M_phi_mas_I_mod2_cero"] is True
+          and op_md["orden_mod2"] == 3
+          and op_md["orbitas_F2_8"] == {"elementos": 256, "orbitas": 86,
+                                        "fijas": 1, "de_tres": 85})
+    for nombre in ("H_UNI_171", "H_UNI_172"):
+        ley = bloque_md["leyes"][nombre]
+        check(nombre, ley["se_cumple"] and ley["sin_float"]
+              and ley["sin_rutas_absolutas"])
+    check("md_limites",
+          bloque_md["limites"] == {
+              "dimension": 8, "cota": 20, "rango_d4": 4, "celdas": 10,
+              "marcos": 5, "leyes": 2})
+    check("md_todas", bloque_md["todas"])
+
+    # --- Indice progresivo (v0.41.0, H_UNI_171-172) --------------------
     import json
     import os
 
@@ -7737,12 +7921,12 @@ def self_test():
 
     base = epg.estructura()
     check("indice_estructura",
-          base["versiones"] == ["v0.%d.0" % i for i in range(1, 41)]
-          and base["leyes"] == ["H_UNI_%d" % i for i in range(1, 171)]
-          and base["conteos"]["versiones"] == 40
-          and base["conteos"]["leyes"] == 170
+          base["versiones"] == ["v0.%d.0" % i for i in range(1, 42)]
+          and base["leyes"] == ["H_UNI_%d" % i for i in range(1, 173)]
+          and base["conteos"]["versiones"] == 41
+          and base["conteos"]["leyes"] == 172
           and base["conteos"]["fundacionales"] == 4
-          and base["conteos"]["teoremas"] == 166)
+          and base["conteos"]["teoremas"] == 168)
     raiz = os.path.dirname(os.path.dirname(os.path.dirname(
         os.path.abspath(__file__))))
     ruta_indice = os.path.join(raiz, "ESTADO_PROGRESIVO_PUENTE.json")
@@ -7769,7 +7953,7 @@ def self_test():
                             "fundacionales"))
           and all(conteos_disco.get(clave) == valor
                   for clave, valor in base["conteos"].items())
-          and conteos_disco.get("leyes_verificadas") == 170
+          and conteos_disco.get("leyes_verificadas") == 172
           and disco.get("conteos", {}).get("sin_duplicados") is True
           and disco.get("conteos", {}).get("sin_huecos") is True)
     check("indice_sin_float", not contiene_float(disco))

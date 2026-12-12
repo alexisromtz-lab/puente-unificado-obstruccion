@@ -1,8 +1,8 @@
-"""Indice progresivo del corpus (``v0.40.0``, ``H_UNI_169``-``H_UNI_170``).
+"""Indice progresivo del corpus (``v0.41.0``, ``H_UNI_171``-``H_UNI_172``).
 
 El indice ``ESTADO_PROGRESIVO_PUENTE.json`` publica, de forma determinista,
-la lista de versiones ``v0.1.0``-``v0.40.0``, la lista completa de leyes
-``H_UNI_1``-``H_UNI_170``, el reparto de leyes por version y los conteos e
+la lista de versiones ``v0.1.0``-``v0.41.0``, la lista completa de leyes
+``H_UNI_1``-``H_UNI_172``, el reparto de leyes por version y los conteos e
 invariantes clave del corpus.  Se construye desde el recibo (solo nombres y
 estructura, nunca valores de sello) y no contiene ``float``, red, reloj ni
 rutas absolutas.
@@ -11,8 +11,8 @@ rutas absolutas.
 from . import __version__
 
 ESQUEMA = "ESTADO_PROGRESIVO_PUENTE"
-VERSIONES = tuple("v0.%d.0" % i for i in range(1, 41))
-LEYES = tuple("H_UNI_%d" % i for i in range(1, 171))
+VERSIONES = tuple("v0.%d.0" % i for i in range(1, 42))
+LEYES = tuple("H_UNI_%d" % i for i in range(1, 173))
 FUNDACIONALES = tuple("H_UNI_%d" % i for i in range(1, 5))
 
 #: Reparto aditivo: version -> claves de primer nivel del recibo.
@@ -58,6 +58,7 @@ BLOQUES = {
     "v0.38.0": ("descenso_galois",),
     "v0.39.0": ("conexion_galois",),
     "v0.40.0": ("conexion_coordenada",),
+    "v0.41.0": ("marcos_d4",),
 }
 
 #: Invariantes exactos del bloque ``v0.28.0`` (constantes del corpus).
@@ -257,7 +258,24 @@ INVARIANTES = {
     "cc_clase_phi_entra": 24,
     "cc_clase_phi_sale": 96,
     "cc_phi2_norma": 8,
-    "bloque_ultimo": "conexion_coordenada",
+    "md_celdas": 10,
+    "md_marcos": 5,
+    "md_raices_marco": 48,
+    "md_censo_marco": {"-4": 24, "-2": 192, "0": 720, "2": 192},
+    "md_clase_capa4": {"4,0,0": 1, "2,2,-1": 4},
+    "md_clase_capa8": {"0,4,0": 1, "2,2,1": 4},
+    "md_phi_2I": 120,
+    "md_phi2_2I": 120,
+    "md_phi2_norma": 8,
+    "md_union_phi_phi2": 240,
+    "md_P_det": 8,
+    "md_P_gram_det": 64,
+    "md_P_plus_P_covol": 64,
+    "md_L_plus_menos_covol": 1024,
+    "md_indice_suma_interseccion": 16,
+    "md_orden_mod2_phi": 3,
+    "md_orbitas_F2_8": 86,
+    "bloque_ultimo": "marcos_d4",
 }
 
 

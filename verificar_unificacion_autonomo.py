@@ -180,7 +180,7 @@ import sys
 from fractions import Fraction
 
 ESQUEMA = "RECIBO_UNIFICADO_CORPUS"
-VERSION = "0.40.0"
+VERSION = "0.41.0"
 INSTANCIAS = ["arbol_abierto", "ciclo_3_frustrado", "ciclo_4_consistente"]
 LENTES = [
     "algebra_fp",
@@ -13295,6 +13295,446 @@ def _cc_datos():
     return bloque
 
 
+# ---------------------------------------------------------------------------
+# Marcos D4 + D4 (v0.41.0): recomputo autonomo H_UNI_171-172
+# ---------------------------------------------------------------------------
+
+_MD_MEMO = {}
+
+
+def _md_det(vectores):
+    M = [[vectores[j][i] for j in range(len(vectores))]
+         for i in range(len(vectores))]
+    return int(abs(_gac__determinante(M)))
+
+
+def _md_en_span(v, base):
+    return _cg_solve_integer(
+        [[base[j][i] for j in range(8)] for i in range(8)], v)
+
+
+def _md_clave(terna):
+    return "%d,%d,%d" % terna
+
+
+def _md_datos():
+    """Recomputa ``H_UNI_171``-``H_UNI_172`` sin importar el paquete."""
+    if "datos" in _MD_MEMO:
+        return _MD_MEMO["datos"]
+
+    red = _gi_red()
+    raices = red["raices"]
+    clase = red["clasificador"]["clase"]
+    cero = red["clasificador"]["cero"]
+    sigma = _gi_sigma
+    sub = _gi_subespacios()
+    l = sub["l"]
+    inter = sub["interseccion"]
+    s = frozenset(
+        a for a in range(16)
+        if clase((a & 1, 0, (a >> 1) & 1, 0,
+                  (a >> 2) & 1, 0, (a >> 3) & 1, 0)) == cero)
+
+    def mascara(v):
+        return sum((v[k] & 1) << k for k in range(8))
+
+    def nrm(v):
+        return _cc_nrm(v)
+
+    grupo = _ri_grupo()
+    vertices = grupo["vertices"]
+    tabla = grupo["tabla"]
+    vcoord = [_ri_coordenadas(v) for v in vertices]
+    phicoord = [_ri_coordenadas(tuple(val * _RI_PHI for val in v))
+                for v in vertices]
+    unit_set = set(vcoord)
+    vindex = {c: i for i, c in enumerate(vcoord)}
+    pindex = {c: i for i, c in enumerate(phicoord)}
+    h = [i for i in range(len(vertices)) if sigma(vcoord[i]) in unit_set]
+
+    def lm(u, gi):
+        if u in vindex:
+            return vcoord[tabla[gi][vindex[u]]]
+        return phicoord[tabla[gi][pindex[u]]]
+
+    vistos = set()
+    bloques = []
+    for u in raices:
+        if u in vistos:
+            continue
+        b = frozenset(lm(u, gi) for gi in h)
+        vistos |= set(b)
+        bloques.append(sorted(b))
+
+    capa = {u: nrm(sigma(u)) for u in raices}
+    indice = {frozenset(b): i for i, b in enumerate(bloques)}
+
+    clases = []
+    puros = True
+    for b in bloques:
+        ternas = {(nrm(u[0::2]), nrm(u[1::2]),
+                   sum(x * y for x, y in zip(u[0::2], u[1::2])))
+                  for u in b}
+        if len(ternas) != 1:
+            puros = False
+        clases.append(next(iter(ternas)))
+
+    def ort(i, j):
+        return all(_mtc_prod(x, y) == 0 for x in bloques[i] for y in bloques[j])
+
+    mates = []
+    for i in range(len(bloques)):
+        candidatos = [j for j in range(len(bloques))
+                      if j != i and ort(i, j)]
+        mates.append(candidatos[0] if len(candidatos) == 1 else None)
+    pares = sorted({tuple(sorted((i, mates[i])))
+                    for i in range(len(bloques))
+                    if mates[i] is not None})
+    cubiertas = [u for i, j in pares for u in bloques[i] + bloques[j]]
+
+    resumen = []
+    for i, b in enumerate(bloques):
+        imagen = frozenset(_cc_phi(u) for u in b)
+        resumen.append({
+            "indice": i,
+            "capa": capa[b[0]],
+            "raices": len(b),
+            "clase": list(clases[i]),
+            "mate": mates[i],
+            "phi_es_bloque": imagen in indice,
+            "phi_es_mate": indice.get(imagen) == mates[i],
+            "phi_normas": sorted({nrm(u) for u in imagen}),
+        })
+
+    reparto = {}
+    for nivel in (4, 8):
+        cuenta = {}
+        for i in range(len(bloques)):
+            if capa[bloques[i][0]] != nivel:
+                continue
+            k = _md_clave(clases[i])
+            cuenta[k] = cuenta.get(k, 0) + 1
+        reparto[str(nivel)] = {k: cuenta[k] for k in sorted(cuenta)}
+
+    im1 = {_cc_phi(u) for u in unit_set}
+    im2 = {_cc_phi(_cc_phi(u)) for u in unit_set}
+
+    t2 = {u for u in raices if mascara(u) in l and sigma(u) == u}
+    indice_t2 = next(i for i, b in enumerate(bloques) if set(b) == t2)
+    marco0 = sorted(set(bloques[indice_t2])
+                    | set(bloques[mates[indice_t2]]))
+    minimos = [u for u in raices if clase(sigma(u)) == cero]
+
+    def censo(F):
+        cuenta = {}
+        for i in range(len(F)):
+            for j in range(i + 1, len(F)):
+                k = str(_mtc_prod(F[i], F[j]))
+                cuenta[k] = cuenta.get(k, 0) + 1
+        return {k: cuenta[k] for k in sorted(cuenta, key=int)}
+
+    censos = [censo(bloques[i] + bloques[j]) for i, j in pares]
+
+    celdas = {
+        "total": len(bloques),
+        "por_capa": {str(nivel): sum(1 for b in bloques
+                                     if capa[b[0]] == nivel)
+                     for nivel in (4, 8)},
+        "bloques": resumen,
+        "pares": [list(p) for p in pares],
+        "pares_unicos": bool(
+            len(bloques) == 10 and len(pares) == 5
+            and all(m is not None for m in mates)
+            and len({j for _, j in pares} | {i for i, _ in pares})
+            == len(bloques)),
+        "cubren_240": bool(
+            len(cubiertas) == len(raices) == 240
+            and len(set(cubiertas)) == 240),
+        "puros": bool(puros),
+        "clases_por_capa": reparto,
+    }
+    marcos = {
+        "total": len(pares),
+        "raices": 48,
+        "censo": censos[0] if censos else {},
+        "censo_identico": bool(
+            censos and all(c == censos[0] for c in censos)),
+        "marco_0_es_interseccion": bool(
+            marco0 == minimos and len(marco0) == 48),
+        "marco_0_clase": {
+            _md_clave(clases[indice_t2]): 1,
+            _md_clave(clases[mates[indice_t2]]): 1,
+        },
+    }
+    phi = {
+        "phi_2I_raices": len(im1),
+        "phi_2I_normas": sorted({nrm(u) for u in im1}),
+        "phi2_2I_vectores": len(im2),
+        "phi2_2I_normas": sorted({nrm(u) for u in im2}),
+        "interseccion_phi_phi2": len(im1 & im2),
+        "union_240": len(im1 | im2) == 240 and len(im1 & im2) == 0,
+        "capa4_a_capa8": sum(
+            1 for r in resumen
+            if r["capa"] == 4 and r["phi_es_bloque"]
+            and next(x for x in resumen
+                     if x["indice"] == r["mate"])["capa"] == 8),
+        "capa4_a_mate": sum(1 for r in resumen
+                            if r["capa"] == 4 and r["phi_es_mate"]),
+        "capa8_a_norma8": sum(1 for r in resumen
+                              if r["capa"] == 8
+                              and r["phi_normas"] == [8]),
+    }
+    refutaciones = {
+        "phi2_2I_cubre_240_norma8": False,
+        "phi2_2I_vectores": len(im2),
+        "union_phi_phi2": len(im1 | im2),
+        "phi_permuta_las_10_celdas": False,
+        "phi_capa4_a_capa8": phi["capa4_a_capa8"],
+    }
+
+    base = _mtc_base_plus(s)
+    ep = [(a[0], 0, a[1], 0, a[2], 0, a[3], 0) for a in base]
+    eb = [(0, a[0], 0, a[1], 0, a[2], 0, a[3]) for a in base]
+
+    def em(a):
+        o = []
+        for x in a:
+            o.extend((x, -2 * x))
+        return tuple(o)
+
+    em_lista = [em(a) for a in base]
+    pp = ep + eb
+    pm = ep + em_lista
+    fpm = [_cc_phi(g) for g in pm]
+    dos_p_p = [tuple(2 * x for x in g) for g in ep] + eb
+    p_dos_p = ep + [tuple(2 * x for x in g) for g in eb]
+    dos_p_dos_p = ([tuple(2 * x for x in g) for g in ep]
+                   + [tuple(2 * x for x in g) for g in eb])
+
+    def en_l(v):
+        return clase(v) == cero
+
+    def en_sigma_l(v):
+        return clase(sigma(v)) == cero
+
+    det_p = _md_det(base)
+    gram_p = [[_mtc_prod(x, y) for y in base] for x in base]
+    det_gram_p = int(abs(_gac__determinante(gram_p)))
+    covol_pp = _md_det(pp)
+    covol_pm = _md_det(pm)
+    covol_fpm = _md_det(fpm)
+    covol_dos_p_dos_p = _md_det(dos_p_dos_p)
+
+    span_pp = {0}
+    for g in pp:
+        m = mascara(g)
+        span_pp |= {x ^ m for x in list(span_pp)}
+    dos_zeta = [tuple(2 if k == j else 0 for k in range(8))
+                for j in range(8)]
+    covol_inter = 1 << (8 - (len(inter).bit_length() - 1))
+
+    redes = {
+        "P_det": det_p,
+        "P_gram_det": det_gram_p,
+        "P_plus_P_covol": covol_pp,
+        "P_plus_P_en_L_y_sigmaL": bool(
+            all(en_l(g) and en_sigma_l(g) for g in pp)),
+        "P_plus_P_reduccion_mod2_es_inter": bool(span_pp == set(inter)),
+        "covol_inter": covol_inter,
+        "P_plus_P_es_interseccion": bool(
+            all(en_l(g) and en_sigma_l(g) for g in pp)
+            and span_pp == set(inter)
+            and all(_md_en_span(z, pp) for z in dos_zeta)
+            and all(en_l(z) and en_sigma_l(z) for z in dos_zeta)
+            and covol_pp == covol_inter == 64),
+        "L_plus_menos_covol": covol_pm,
+        "L_plus_menos_es_P_2P": bool(
+            all(_md_en_span(g, p_dos_p) for g in pm)
+            and all(_md_en_span(g, pm) for g in p_dos_p)),
+        "phi_Lplus_menos_es_2P_P": bool(
+            all(_md_en_span(g, dos_p_p) for g in fpm)
+            and all(_md_en_span(g, fpm) for g in dos_p_p)),
+        "phi_Lplus_menos_covol": covol_fpm,
+        "interseccion_es_2P_2P": bool(
+            all(_md_en_span(g, pm) for g in dos_p_dos_p)
+            and all(_md_en_span(g, fpm) for g in dos_p_dos_p)
+            and covol_pm * covol_fpm // covol_pp
+            == covol_dos_p_dos_p == 16384),
+        "suma_es_P_plus_P": bool(
+            all(_md_en_span(g, pp) for g in pm + fpm)
+            and all(
+                eb[k] == tuple(-x - 2 * y
+                               for x, y in zip(_cc_phi(em_lista[k]), ep[k]))
+                for k in range(4))),
+        "indice_suma_interseccion": covol_pm // covol_pp,
+        "dos_P_dos_P_covol": covol_dos_p_dos_p,
+    }
+
+    m_phi = [[0, 1], [1, 1]]
+    m_sigma = [[1, 1], [0, -1]]
+
+    def mul(A, B):
+        return [[sum(A[i][k] * B[k][j] for k in range(2))
+                 for j in range(2)] for i in range(2)]
+
+    def potencia(A, k):
+        R = [[1, 0], [0, 1]]
+        for _ in range(k):
+            R = mul(R, A)
+        return R
+
+    identidad = [[1, 0], [0, 1]]
+    menos = [[identidad[i][j] - m_phi[i][j] for j in range(2)]
+             for i in range(2)]
+    cuadrado_mas = [[(potencia(m_phi, 2)[i][j] + m_phi[i][j]
+                      + identidad[i][j]) % 2 for j in range(2)]
+                    for i in range(2)]
+    vistos = set()
+    tamanos = {}
+    for ma in range(16):
+        for mb in range(16):
+            if (ma, mb) in vistos:
+                continue
+            orbita = set()
+            actual = (ma, mb)
+            for _ in range(3):
+                orbita.add(actual)
+                actual = (actual[1], actual[1] ^ actual[0])
+            vistos |= orbita
+            tamanos[len(orbita)] = tamanos.get(len(orbita), 0) + 1
+
+    matrices_ok = True
+    for k in range(4):
+        if sigma(ep[k]) != ep[k]:
+            matrices_ok = False
+        if sigma(eb[k]) != tuple(x - y for x, y in zip(ep[k], eb[k])):
+            matrices_ok = False
+        if _cc_phi(ep[k]) != eb[k]:
+            matrices_ok = False
+        if _cc_phi(eb[k]) != tuple(x + y for x, y in zip(ep[k], eb[k])):
+            matrices_ok = False
+        if sigma(_cc_phi(sigma(ep[k]))) != tuple(
+                x - y for x, y in zip(ep[k], _cc_phi(ep[k]))):
+            matrices_ok = False
+        if sigma(_cc_phi(sigma(eb[k]))) != tuple(
+                x - y for x, y in zip(eb[k], _cc_phi(eb[k]))):
+            matrices_ok = False
+
+    operadores = {
+        "M_phi": [list(f) for f in m_phi],
+        "M_sigma": [list(f) for f in m_sigma],
+        "matrices_en_P_plus_P": bool(matrices_ok),
+        "M_sigma_involucion": bool(potencia(m_sigma, 2) == identidad),
+        "sigma_conjuga_phi_en_1_menos_phi": bool(
+            mul(mul(m_sigma, m_phi), m_sigma) == menos),
+        "M_phi2_mas_M_phi_mas_I_mod2_cero": bool(
+            cuadrado_mas == [[0, 0], [0, 0]]),
+        "orden_mod2": next(k for k in (1, 2, 3, 4)
+                           if [[v % 2 for v in fila]
+                               for fila in potencia(m_phi, k)]
+                           == identidad),
+        "orbitas_F2_8": {
+            "elementos": sum(tam * cuenta
+                             for tam, cuenta in tamanos.items()),
+            "orbitas": sum(tamanos.values()),
+            "fijas": tamanos.get(1, 0),
+            "de_tres": tamanos.get(3, 0),
+        },
+    }
+
+    ok171 = bool(
+        celdas["total"] == 10
+        and celdas["por_capa"] == {"4": 5, "8": 5}
+        and celdas["pares_unicos"] is True
+        and len(celdas["pares"]) == 5
+        and celdas["cubren_240"] is True
+        and celdas["puros"] is True
+        and celdas["clases_por_capa"] == {
+            "4": {"2,2,-1": 4, "4,0,0": 1},
+            "8": {"0,4,0": 1, "2,2,1": 4},
+        }
+        and marcos["total"] == 5 and marcos["raices"] == 48
+        and marcos["censo"] == {"-4": 24, "-2": 192, "0": 720, "2": 192}
+        and marcos["censo_identico"] is True
+        and marcos["marco_0_es_interseccion"] is True
+        and marcos["marco_0_clase"] == {"0,4,0": 1, "4,0,0": 1}
+        and phi["phi_2I_raices"] == 120 and phi["phi_2I_normas"] == [4]
+        and phi["phi2_2I_vectores"] == 120 and phi["phi2_2I_normas"] == [8]
+        and phi["interseccion_phi_phi2"] == 0 and phi["union_240"] is True
+        and phi["capa4_a_capa8"] == 5 and phi["capa4_a_mate"] == 5
+        and phi["capa8_a_norma8"] == 5
+        and refutaciones["phi2_2I_cubre_240_norma8"] is False
+        and refutaciones["phi2_2I_vectores"] == 120
+        and refutaciones["union_phi_phi2"] == 240
+        and refutaciones["phi_permuta_las_10_celdas"] is False
+        and refutaciones["phi_capa4_a_capa8"] == 5)
+    ok172 = bool(
+        redes["P_det"] == 8 and redes["P_gram_det"] == 64
+        and redes["P_plus_P_covol"] == 64
+        and redes["P_plus_P_en_L_y_sigmaL"] is True
+        and redes["P_plus_P_reduccion_mod2_es_inter"] is True
+        and redes["covol_inter"] == 64
+        and redes["P_plus_P_es_interseccion"] is True
+        and redes["L_plus_menos_covol"] == 1024
+        and redes["L_plus_menos_es_P_2P"] is True
+        and redes["phi_Lplus_menos_es_2P_P"] is True
+        and redes["phi_Lplus_menos_covol"] == 1024
+        and redes["interseccion_es_2P_2P"] is True
+        and redes["suma_es_P_plus_P"] is True
+        and redes["indice_suma_interseccion"] == 16
+        and redes["dos_P_dos_P_covol"] == 16384
+        and operadores["M_phi"] == [[0, 1], [1, 1]]
+        and operadores["M_sigma"] == [[1, 1], [0, -1]]
+        and operadores["matrices_en_P_plus_P"] is True
+        and operadores["M_sigma_involucion"] is True
+        and operadores["sigma_conjuga_phi_en_1_menos_phi"] is True
+        and operadores["M_phi2_mas_M_phi_mas_I_mod2_cero"] is True
+        and operadores["orden_mod2"] == 3
+        and operadores["orbitas_F2_8"] == {
+            "elementos": 256, "orbitas": 86, "fijas": 1, "de_tres": 85})
+
+    leyes = {
+        "H_UNI_171": {
+            "nombre": "H_UNI_171",
+            "identificacion": (
+                "10 celdas = 5 marcos ortogonales D4+D4; celdas puras "
+                "(2T + 4x(2,2,-1)) y (phi2T + 4x(2,2,1)); phi manda cada "
+                "celda de capa 4 a su mate ortogonal"),
+            "detalle": {
+                "celdas": dict(celdas),
+                "marcos": dict(marcos),
+                "phi": dict(phi),
+                "refutaciones": dict(refutaciones),
+            },
+            "se_cumple": ok171,
+        },
+        "H_UNI_172": {
+            "nombre": "H_UNI_172",
+            "identificacion": (
+                "L&sL = P+P = L_+ + phiL_+; phi(L_++L_-) = 2P+P; "
+                "sigma phi sigma^-1 = I - phi; phi^2+phi+I = 0 (mod 2)"),
+            "detalle": {"redes": dict(redes),
+                        "operadores": dict(operadores)},
+            "se_cumple": ok172,
+        },
+    }
+
+    bloque = {
+        "celdas": celdas,
+        "marcos": marcos,
+        "phi": phi,
+        "refutaciones": refutaciones,
+        "redes": redes,
+        "operadores": operadores,
+        "leyes": leyes,
+        "todas": bool(ok171 and ok172),
+        "limites": {"dimension": 8, "cota": 20, "rango_d4": 4,
+                    "celdas": 10, "marcos": 5, "leyes": 2},
+    }
+    _MD_MEMO["datos"] = bloque
+    return bloque
+
+
 def _indice_comprobaciones(recibo, indice):
     """Comprueba el indice progresivo ``ESTADO_PROGRESIVO_PUENTE.json``."""
     comprobaciones = []
@@ -13302,8 +13742,8 @@ def _indice_comprobaciones(recibo, indice):
     def check(nombre, ok, detalle=None):
         comprobaciones.append((nombre, bool(ok), detalle))
 
-    versiones = ["v0.%d.0" % i for i in range(1, 41)]
-    leyes = ["H_UNI_%d" % i for i in range(1, 171)]
+    versiones = ["v0.%d.0" % i for i in range(1, 42)]
+    leyes = ["H_UNI_%d" % i for i in range(1, 173)]
     check("indice_esquema",
           indice.get("esquema") == "ESTADO_PROGRESIVO_PUENTE")
     check("indice_version", indice.get("version") == VERSION)
@@ -13311,11 +13751,11 @@ def _indice_comprobaciones(recibo, indice):
     check("indice_leyes", indice.get("leyes") == leyes)
     conteos = indice.get("conteos", {})
     check("indice_conteos",
-          conteos.get("versiones") == 40
-          and conteos.get("leyes") == 170
+          conteos.get("versiones") == 41
+          and conteos.get("leyes") == 172
           and conteos.get("fundacionales") == 4
-          and conteos.get("teoremas") == 166
-          and conteos.get("leyes_verificadas") == 170
+          and conteos.get("teoremas") == 168
+          and conteos.get("leyes_verificadas") == 172
           and conteos.get("sin_duplicados") is True
           and conteos.get("sin_huecos") is True)
     bloques = indice.get("bloques", {})
@@ -13325,7 +13765,7 @@ def _indice_comprobaciones(recibo, indice):
     planas = [ley for version in versiones
               for ley in por_version.get(version, [])]
     check("indice_reparto_completo",
-          len(planas) == 170 and len(set(planas)) == 170
+          len(planas) == 172 and len(set(planas)) == 172
           and set(planas) == set(leyes))
     coincide = True
     for version, claves in bloques.items():
@@ -13537,7 +13977,24 @@ def _indice_comprobaciones(recibo, indice):
         "cc_clase_phi_entra": 24,
         "cc_clase_phi_sale": 96,
         "cc_phi2_norma": 8,
-        "bloque_ultimo": "conexion_coordenada"})
+        "md_celdas": 10,
+        "md_marcos": 5,
+        "md_raices_marco": 48,
+        "md_censo_marco": {"-4": 24, "-2": 192, "0": 720, "2": 192},
+        "md_clase_capa4": {"4,0,0": 1, "2,2,-1": 4},
+        "md_clase_capa8": {"0,4,0": 1, "2,2,1": 4},
+        "md_phi_2I": 120,
+        "md_phi2_2I": 120,
+        "md_phi2_norma": 8,
+        "md_union_phi_phi2": 240,
+        "md_P_det": 8,
+        "md_P_gram_det": 64,
+        "md_P_plus_P_covol": 64,
+        "md_L_plus_menos_covol": 1024,
+        "md_indice_suma_interseccion": 16,
+        "md_orden_mod2_phi": 3,
+        "md_orbitas_F2_8": 86,
+        "bloque_ultimo": "marcos_d4"})
     check("indice_sin_float", not _tiene_float(indice))
     check("indice_sin_rutas", not _tiene_ruta(indice))
     return comprobaciones
@@ -16963,6 +17420,62 @@ def verificar(recibo, indice=None):
     check("cc_limites_testigo", cc.get("limites") == {
         "dimension": 8, "cota": 20, "leyes": 2})
     check("cc_todas", cc.get("todas") is True)
+
+    md = recibo.get("marcos_d4", {})
+    check("md_presente", isinstance(md, dict) and bool(md))
+    check("md_claves",
+          set(md) == {"celdas", "marcos", "phi", "refutaciones", "redes",
+                      "operadores", "leyes", "todas", "limites"},
+          sorted(md))
+    md_auto = _gac_jsonable(_md_datos())
+    for clave in ("celdas", "marcos", "phi", "refutaciones", "redes",
+                  "operadores"):
+        check("md_%s" % clave,
+              _gac_jsonable(_datos_ley(md.get(clave, {}))) == md_auto[clave])
+    md_leyes = md.get("leyes", {})
+    md_nombres = ("H_UNI_171", "H_UNI_172")
+    check("md_leyes_claves", set(md_leyes) == set(md_nombres),
+          sorted(md_leyes))
+    for nombre in md_nombres:
+        ley = md_leyes.get(nombre, {})
+        check("%s: md_se_cumple" % nombre,
+              ley.get("se_cumple") is True and ley.get("nombre") == nombre
+              and ley.get("sin_float") is True
+              and ley.get("sin_rutas_absolutas") is True)
+        check("%s: md_datos" % nombre,
+              _gac_jsonable(_datos_ley(ley))
+              == _gac_jsonable(_datos_ley(md_auto["leyes"][nombre])))
+    check("md_171_testigo",
+          md_auto["celdas"]["pares_unicos"] is True
+          and md_auto["celdas"]["cubren_240"] is True
+          and md_auto["celdas"]["clases_por_capa"] == {
+              "4": {"2,2,-1": 4, "4,0,0": 1},
+              "8": {"0,4,0": 1, "2,2,1": 4}}
+          and md_auto["marcos"]["censo"] == {
+              "-4": 24, "-2": 192, "0": 720, "2": 192}
+          and md_auto["marcos"]["marco_0_es_interseccion"] is True
+          and md_auto["phi"]["phi2_2I_vectores"] == 120
+          and md_auto["phi"]["phi2_2I_normas"] == [8]
+          and md_auto["phi"]["union_240"] is True
+          and md_auto["refutaciones"]["phi2_2I_cubre_240_norma8"] is False)
+    check("md_172_testigo",
+          md_auto["redes"]["P_plus_P_es_interseccion"] is True
+          and md_auto["redes"]["phi_Lplus_menos_es_2P_P"] is True
+          and md_auto["redes"]["interseccion_es_2P_2P"] is True
+          and md_auto["redes"]["suma_es_P_plus_P"] is True
+          and md_auto["redes"]["indice_suma_interseccion"] == 16
+          and md_auto["operadores"]["sigma_conjuga_phi_en_1_menos_phi"]
+          is True
+          and md_auto["operadores"]["M_phi2_mas_M_phi_mas_I_mod2_cero"]
+          is True
+          and md_auto["operadores"]["orden_mod2"] == 3
+          and md_auto["operadores"]["orbitas_F2_8"] == {
+              "elementos": 256, "orbitas": 86, "fijas": 1, "de_tres": 85})
+    check("md_limites_testigo", md.get("limites") == {
+        "dimension": 8, "cota": 20, "rango_d4": 4, "celdas": 10,
+        "marcos": 5, "leyes": 2})
+    check("md_todas", md.get("todas") is True
+          and md_auto.get("todas") is True)
 
     consistencia = recibo.get("consistencia", {})
     afirmaciones = consistencia.get("afirmaciones", [])

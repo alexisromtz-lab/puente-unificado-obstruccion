@@ -185,7 +185,7 @@ class PruebasRecibo(unittest.TestCase):
         self.assertEqual(c3["invariantes_smith"], [1, 1, 2])
 
     def test_version_dieciocho(self):
-        self.assertEqual(self.recibo["version"], "0.40.0")
+        self.assertEqual(self.recibo["version"], __version__)
 
     def test_bloque_torre_presente(self):
         torre = self.recibo["torre_obstruccion"]

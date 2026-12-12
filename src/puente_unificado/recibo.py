@@ -275,6 +275,7 @@ from . import (
     joins,
     juegos_kkt,
     kirchhoff_froberg,
+    marcos_d4,
     morse_betti_determinante_dehn,
     morse_reisner,
     moore_penrose_k_polinomio,
@@ -648,6 +649,8 @@ def _cuerpo_recibo():
             conexion_galois.construir_conexion_galois(),
         "conexion_coordenada":
             conexion_coordenada.construir_conexion_coordenada(),
+        "marcos_d4":
+            marcos_d4.construir_marcos_d4(),
     }
     cuerpo["consistencia"] = _consistencia(instancias)
     return sellar(cuerpo)

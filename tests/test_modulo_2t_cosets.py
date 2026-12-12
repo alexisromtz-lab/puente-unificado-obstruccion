@@ -163,9 +163,9 @@ class PruebasModulo2TCosets(unittest.TestCase):
         for version in ("v0.33.0", "v0.34.0", "v0.35.0", "v0.36.0",
                         "v0.37.0", "v0.38.0", "v0.39.0", "v0.40.0"):
             self.assertIn(version, base["versiones"])
-        self.assertEqual(base["conteos"]["versiones"], 40)
-        self.assertEqual(base["conteos"]["leyes"], 170)
-        self.assertEqual(base["conteos"]["teoremas"], 166)
+        self.assertEqual(base["conteos"]["versiones"], 41)
+        self.assertEqual(base["conteos"]["leyes"], 172)
+        self.assertEqual(base["conteos"]["teoremas"], 168)
         self.assertEqual(epg.BLOQUES["v0.35.0"], ("modulo_2t_cosets",))
         self.assertEqual(epg.BLOQUES["v0.36.0"],
                          ("teorema_polarizacion_galois",))
@@ -174,7 +174,7 @@ class PruebasModulo2TCosets(unittest.TestCase):
         self.assertEqual(epg.BLOQUES["v0.39.0"], ("conexion_galois",))
         self.assertEqual(epg.BLOQUES["v0.40.0"], ("conexion_coordenada",))
         self.assertEqual(epg.INVARIANTES["bloque_ultimo"],
-                         "conexion_coordenada")
+                         "marcos_d4")
 
     # -- verificador -------------------------------------------------------
     def test_estructura_del_verificador(self):
