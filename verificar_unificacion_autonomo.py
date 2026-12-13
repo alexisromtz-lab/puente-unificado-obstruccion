@@ -180,7 +180,7 @@ import sys
 from fractions import Fraction
 
 ESQUEMA = "RECIBO_UNIFICADO_CORPUS"
-VERSION = "0.41.0"
+VERSION = "0.42.0"
 INSTANCIAS = ["arbol_abierto", "ciclo_3_frustrado", "ciclo_4_consistente"]
 LENTES = [
     "algebra_fp",
@@ -13735,6 +13735,407 @@ def _md_datos():
     return bloque
 
 
+# ---------------------------------------------------------------------------
+# Accion de Galois en celdas (v0.42.0): recomputo autonomo H_UNI_173-174
+# ---------------------------------------------------------------------------
+
+_AGC_MEMO = {}
+
+
+def _agc_nrm(v):
+    return _cc_nrm(v)
+
+
+def _agc_clase(u):
+    return (_agc_nrm(u[0::2]), _agc_nrm(u[1::2]),
+            sum(x * y for x, y in zip(u[0::2], u[1::2])))
+
+
+def _agc_c4(v, base):
+    c = _mtc_coords(v, base)
+    return None if c is None else tuple(x % 2 for x in c)
+
+
+def _agc_cls8(u, base):
+    ca = _agc_c4(tuple(u[0::2]), base)
+    cb = _agc_c4(tuple(u[1::2]), base)
+    return None if ca is None or cb is None else (ca, cb)
+
+
+def _agc_phi_cls(k):
+    ca, cb = k
+    return (cb, tuple(x ^ y for x, y in zip(ca, cb)))
+
+
+def _agc_orbita(k):
+    vistos = set()
+    actual = k
+    for _ in range(3):
+        vistos.add(actual)
+        actual = _agc_phi_cls(actual)
+    return frozenset(vistos)
+
+
+def _agc_datos():
+    """Recomputa ``H_UNI_173``-``H_UNI_174`` sin importar el paquete."""
+    if "datos" in _AGC_MEMO:
+        return _AGC_MEMO["datos"]
+
+    red = _gi_red()
+    raices = red["raices"]
+    clase = red["clasificador"]["clase"]
+    cero = red["clasificador"]["cero"]
+    sigma = _gi_sigma
+    sub = _gi_subespacios()
+    l = sub["l"]
+    inter = sub["interseccion"]
+    s = frozenset(
+        a for a in range(16)
+        if clase((a & 1, 0, (a >> 1) & 1, 0,
+                  (a >> 2) & 1, 0, (a >> 3) & 1, 0)) == cero)
+    base = _mtc_base_plus(s)
+
+    grupo = _ri_grupo()
+    vertices = grupo["vertices"]
+    tabla = grupo["tabla"]
+    vcoord = [_ri_coordenadas(v) for v in vertices]
+    phicoord = [_ri_coordenadas(tuple(val * _RI_PHI for val in v))
+                for v in vertices]
+    unit_set = set(vcoord)
+    phi_set = set(phicoord)
+    vindex = {c: i for i, c in enumerate(vcoord)}
+    pindex = {c: i for i, c in enumerate(phicoord)}
+    h = [i for i in range(len(vertices)) if sigma(vcoord[i]) in unit_set]
+
+    def lm(u, gi):
+        if u in vindex:
+            return vcoord[tabla[gi][vindex[u]]]
+        return phicoord[tabla[gi][pindex[u]]]
+
+    vistos = set()
+    bloques = []
+    for u in raices:
+        if u in vistos:
+            continue
+        b = frozenset(lm(u, gi) for gi in h)
+        vistos |= set(b)
+        bloques.append(sorted(b))
+    conj = {frozenset(b): i for i, b in enumerate(bloques)}
+
+    def en_l(v):
+        return clase(v) == cero
+
+    def en_sigma_l(v):
+        return clase(sigma(v)) == cero
+
+    por_celda = []
+    for i, b in enumerate(bloques):
+        imagen = frozenset(sigma(u) for u in b)
+        por_celda.append({
+            "indice": i,
+            "capa": _agc_nrm(sigma(b[0])),
+            "clase": list(_agc_clase(b[0])),
+            "raices": len(b),
+            "sig_en_L": sum(1 for u in b if en_l(sigma(u))),
+            "sig_en_sigmaL": sum(1 for u in b if en_sigma_l(sigma(u))),
+            "sig_normas": sorted({_agc_nrm(u) for u in imagen}),
+            "setwise": bool(imagen == set(b)),
+            "imagen_es_celda": imagen in conj,
+        })
+
+    estables = [r["indice"] for r in por_celda if r["setwise"]]
+    fuera = [r["indice"] for r in por_celda if r["sig_en_L"] == 0]
+    norma8 = [r["indice"] for r in por_celda
+              if r["sig_en_L"] == r["raices"] and r["sig_normas"] == [8]]
+
+    ort = [[all(_mtc_prod(x, y) == 0 for x in bloques[i] for y in bloques[j])
+            for j in range(len(bloques))] for i in range(len(bloques))]
+    mates = [next(j for j in range(len(bloques)) if j != i and ort[i][j])
+             for i in range(len(bloques))]
+    por_marco = []
+    for i in range(len(bloques)):
+        if i < mates[i]:
+            frame = bloques[i] + bloques[mates[i]]
+            por_marco.append({
+                "marco": [i, mates[i]],
+                "sig_en_L": sum(1 for u in frame if en_l(sigma(u))),
+            })
+
+    comunes = [u for u in raices if en_l(sigma(u))]
+    cuenta_comunes = {}
+    for u in comunes:
+        k = "%d,%d,%d" % _agc_clase(u)
+        cuenta_comunes[k] = cuenta_comunes.get(k, 0) + 1
+
+    imenos = set()
+    for u in unit_set:
+        a, b = u[0::2], u[1::2]
+        salida = []
+        for x, y in zip(a, b):
+            salida.extend((x - y, -x))
+        imenos.add(tuple(salida))
+    sig_phi = {sigma(_cc_phi(u)) for u in unit_set}
+    operador = {sigma(_cc_phi(sigma(u))) for u in unit_set}
+
+    def cuenta(conjunto):
+        salida = {}
+        for u in conjunto:
+            k = "%d,%d,%d" % _agc_clase(u)
+            salida[k] = salida.get(k, 0) + 1
+        return {k: salida[k] for k in sorted(salida)}
+
+    raices_comunes = {
+        "total": len(comunes),
+        "clases": {k: cuenta_comunes[k] for k in sorted(cuenta_comunes)},
+        "sigma_2I_en_L": sum(1 for u in unit_set if en_l(sigma(u))),
+        "sigma_phi2I_en_L": sum(1 for u in phi_set if en_l(sigma(u))),
+        "interseccion_2I_sigma2I": len(
+            unit_set & {sigma(u) for u in unit_set}),
+        "raices_en_sigmaL": sum(1 for u in raices if en_sigma_l(u)),
+    }
+    conjugacion = {
+        "I_menos_phi_2I": len(imenos),
+        "I_menos_phi_normas": sorted({_agc_nrm(u) for u in imenos}),
+        "I_menos_phi_en_L": sum(1 for u in imenos if en_l(u)),
+        "I_menos_phi_clases": cuenta(imenos),
+        "sigma_phi_2I_clases": cuenta(sig_phi),
+        "sigma_phi_2I_en_L": sum(1 for u in sig_phi if en_l(u)),
+        "interseccion": len(imenos & sig_phi),
+        "igualdad": bool(imenos == sig_phi),
+        "identidad_operador": bool(imenos == operador),
+    }
+    sigma_celdas = {
+        "total": len(bloques),
+        "por_celda": por_celda,
+        "estables_setwise": estables,
+        "fuera_de_L": fuera,
+        "norma8_en_L": norma8,
+        "por_marco": por_marco,
+        "claves_en_PP": [i for i, b in enumerate(bloques)
+                         if all(_agc_c4(tuple(u[0::2]), base) is not None
+                                and _agc_c4(tuple(u[1::2]), base) is not None
+                                for u in b)],
+    }
+    refut_173 = {
+        "E8_sigmaE8_2I_120": False,
+        "raices_comunes": len(comunes),
+        "sigma_estabiliza_4_celdas_2I_2T": False,
+        "sigma_empareja_2_mas_2": False,
+        "I_menos_phi_2I_sigma_phi_2I": False,
+        "testigos_discrepantes": len(imenos) - len(imenos & sig_phi),
+    }
+
+    def coords_ok(u):
+        return (_mtc_coords(tuple(u[0::2]), base) is not None
+                and _mtc_coords(tuple(u[1::2]), base) is not None)
+
+    en_pp = [u for u in raices if coords_ok(u)]
+    celdas_pp = [i for i, b in enumerate(bloques)
+                 if all(coords_ok(u) for u in b)]
+    T2 = [u for u in raices if tuple(u[1::2]) == (0, 0, 0, 0)]
+    P2T = [u for u in raices if tuple(u[0::2]) == (0, 0, 0, 0)]
+    clases_T2 = {_agc_cls8(u, base) for u in T2}
+    clases_P2T = {_agc_cls8(u, base) for u in P2T}
+    clases_frame0 = clases_T2 | clases_P2T
+    orbitas_T2 = {_agc_orbita(k) for k in clases_T2}
+    orbitas_frame0 = {_agc_orbita(k) for k in clases_frame0}
+    phi2_T2 = {_cc_phi(_cc_phi(u)) for u in T2}
+    terceros = {(c, c) for c, _ in clases_T2}
+
+    vistos = set()
+    tamanos = {}
+    for ca in itertools.product((0, 1), repeat=4):
+        for cb in itertools.product((0, 1), repeat=4):
+            k = (tuple(ca), tuple(cb))
+            if k in vistos:
+                continue
+            orb = _agc_orbita(k)
+            vistos |= orb
+            tamanos[len(orb)] = tamanos.get(len(orb), 0) + 1
+
+    trivial = _mtc_clave((0,) * 8, inter)
+    marco0_trivial = all(
+        _mtc_clave(u, inter) == trivial
+        for i in (0, 9) for u in bloques[i])
+    repartos = []
+    for i in range(10):
+        if i in (0, 9):
+            continue
+        cuenta_cosets = {}
+        for u in bloques[i]:
+            k = _mtc_clave(u, inter)
+            cuenta_cosets[k] = cuenta_cosets.get(k, 0) + 1
+        repartos.append(sorted(cuenta_cosets.values()))
+    cosets_raices = {}
+    for u in raices:
+        k = _mtc_clave(u, inter)
+        cosets_raices[k] = cosets_raices.get(k, 0) + 1
+    reparto = repartos[0] if repartos else []
+
+    im2 = {_cc_phi(_cc_phi(u)) for u in unit_set}
+    im2p = {_cc_phi(_cc_phi(u)) for u in phi_set}
+
+    clases_pp = {
+        "raices_en_PP": len(en_pp),
+        "raices_fuera_PP": len(raices) - len(en_pp),
+        "celdas_en_PP": celdas_pp,
+        "orden_P_2P": 16,
+        "raices_P": len(T2),
+        "clases_P_2P": len({_agc_cls8(u, base)[0] for u in T2}),
+        "cero_en_P_2P": any(_agc_cls8(u, base)[0] == (0, 0, 0, 0)
+                            for u in T2),
+        "pares_antipodales": len(T2) // 2,
+        "cosets": sorted(cosets_raices.values()),
+    }
+    orbitas = {
+        "elementos": sum(tam * c for tam, c in tamanos.items()),
+        "total": sum(tamanos.values()),
+        "fijas": tamanos.get(1, 0),
+        "de_tres": tamanos.get(3, 0),
+        "clases_2T": len(clases_T2),
+        "orbitas_2T": len(orbitas_T2),
+        "tamanos_orbitas_2T": sorted({len(o) for o in orbitas_T2}),
+        "cero_en_orbitas_2T": _agc_orbita(((0, 0, 0, 0),
+                                           (0, 0, 0, 0))) in orbitas_T2,
+        "clases_phi2T": len(clases_P2T),
+        "clases_frame0": len(clases_frame0),
+        "orbitas_frame0": len(orbitas_frame0),
+        "tamanos_orbitas_frame0": sorted({len(o) for o in orbitas_frame0}),
+        "clases_phi2_2T": len({_agc_cls8(u, base) for u in phi2_T2}),
+        "vectores_phi2_2T": len(phi2_T2),
+        "normas_phi2_2T": sorted({_agc_nrm(u) for u in phi2_T2}),
+        "tercer_vertice_ok": bool(
+            {_agc_cls8(u, base) for u in phi2_T2} == terceros),
+    }
+    cosets = {
+        "tamanos": clases_pp["cosets"],
+        "marco0_es_trivial": bool(marco0_trivial),
+        "reparto_celdas_no_triviales": reparto,
+        "todos_repartos_8_8_8": bool(
+            repartos and all(r == [8, 8, 8] for r in repartos)),
+        "celdas_no_triviales": len(repartos),
+    }
+    norma8 = {
+        "phi2_2I": len(im2),
+        "phi2_phi2I": len(im2p),
+        "phi2_phi2I_norma": sorted({_agc_nrm(u) for u in im2p}),
+        "norma8_total_phi2_E8": sum(
+            1 for u in (im2 | im2p) if _agc_nrm(u) == 8),
+    }
+    refut_174 = {
+        "240_raices_con_clase_mod_2PP": False,
+        "raices_con_clase_mod_2PP": len(en_pp),
+        "L_plus_menos_16_clases": False,
+        "clases_mod_2_P_2P": 256,
+        "phi2_240_vectores_norma8": False,
+        "norma8": norma8["norma8_total_phi2_E8"],
+    }
+
+    ok173 = bool(
+        sigma_celdas["total"] == 10
+        and sigma_celdas["estables_setwise"] == [0]
+        and sigma_celdas["fuera_de_L"] == [1, 2, 3, 4, 5, 6, 7, 8]
+        and sigma_celdas["norma8_en_L"] == [9]
+        and sigma_celdas["claves_en_PP"] == [0, 9]
+        and [m["sig_en_L"] for m in sigma_celdas["por_marco"]]
+        == [48, 0, 0, 0, 0]
+        and raices_comunes["total"] == 48
+        and raices_comunes["clases"] == {"0,4,0": 24, "4,0,0": 24}
+        and raices_comunes["sigma_2I_en_L"] == 24
+        and raices_comunes["sigma_phi2I_en_L"] == 24
+        and raices_comunes["interseccion_2I_sigma2I"] == 24
+        and raices_comunes["raices_en_sigmaL"] == 48
+        and conjugacion["I_menos_phi_2I"] == 120
+        and conjugacion["I_menos_phi_normas"] == [8]
+        and conjugacion["I_menos_phi_en_L"] == 120
+        and conjugacion["I_menos_phi_clases"] == {"4,4,-4": 24, "6,2,-3": 96}
+        and conjugacion["sigma_phi_2I_clases"]
+        == conjugacion["I_menos_phi_clases"]
+        and conjugacion["sigma_phi_2I_en_L"] == 24
+        and conjugacion["interseccion"] == 24
+        and conjugacion["igualdad"] is False
+        and conjugacion["identidad_operador"] is True)
+    ok174 = bool(
+        clases_pp["raices_en_PP"] == 48
+        and clases_pp["raices_fuera_PP"] == 192
+        and clases_pp["celdas_en_PP"] == [0, 9]
+        and clases_pp["orden_P_2P"] == 16
+        and clases_pp["raices_P"] == 24
+        and clases_pp["clases_P_2P"] == 12
+        and clases_pp["cero_en_P_2P"] is False
+        and clases_pp["pares_antipodales"] == 12
+        and orbitas["elementos"] == 256 and orbitas["total"] == 86
+        and orbitas["fijas"] == 1 and orbitas["de_tres"] == 85
+        and orbitas["clases_2T"] == 12 and orbitas["orbitas_2T"] == 12
+        and orbitas["tamanos_orbitas_2T"] == [3]
+        and orbitas["cero_en_orbitas_2T"] is False
+        and orbitas["clases_phi2T"] == 12
+        and orbitas["clases_frame0"] == 24
+        and orbitas["orbitas_frame0"] == 12
+        and orbitas["tamanos_orbitas_frame0"] == [3]
+        and orbitas["clases_phi2_2T"] == 12
+        and orbitas["vectores_phi2_2T"] == 24
+        and orbitas["normas_phi2_2T"] == [8]
+        and orbitas["tercer_vertice_ok"] is True
+        and cosets["tamanos"] == [48, 64, 64, 64]
+        and cosets["marco0_es_trivial"] is True
+        and cosets["reparto_celdas_no_triviales"] == [8, 8, 8]
+        and cosets["todos_repartos_8_8_8"] is True
+        and cosets["celdas_no_triviales"] == 8
+        and norma8["phi2_2I"] == 120 and norma8["phi2_phi2I"] == 120
+        and norma8["phi2_phi2I_norma"] == [20]
+        and norma8["norma8_total_phi2_E8"] == 120)
+
+    leyes = {
+        "H_UNI_173": {
+            "nombre": "H_UNI_173",
+            "identificacion": (
+                "sigma fija 2T, manda 2I\\2T fuera de L, lleva phi2I&sL a "
+                "norma 8; 48 raíces comunes (no 2I); (I-phi)(2I) != "
+                "sigma(phi2I)"),
+            "detalle": {
+                "sigma_celdas": dict(sigma_celdas),
+                "raices_comunes": dict(raices_comunes),
+                "conjugacion": dict(conjugacion),
+                "refutaciones": dict(refut_173),
+            },
+            "se_cumple": ok173,
+        },
+        "H_UNI_174": {
+            "nombre": "H_UNI_174",
+            "identificacion": (
+                "solo 48 de 240 raíces están en P+P (marco 0); 12 clases de "
+                "P/2P; 12 órbitas (c,0)->(0,c)->(c,c); phi^2(2T) = (c,c) "
+                "norma 8"),
+            "detalle": {
+                "clases_pp": dict(clases_pp),
+                "orbitas": dict(orbitas),
+                "cosets": dict(cosets),
+                "norma8": dict(norma8),
+                "refutaciones": dict(refut_174),
+            },
+            "se_cumple": ok174,
+        },
+    }
+
+    bloque = {
+        "sigma_celdas": sigma_celdas,
+        "raices_comunes": raices_comunes,
+        "conjugacion": conjugacion,
+        "clases_pp": clases_pp,
+        "orbitas": orbitas,
+        "cosets": cosets,
+        "norma8": norma8,
+        "refutaciones": {**refut_173, **refut_174},
+        "leyes": leyes,
+        "todas": bool(ok173 and ok174),
+        "limites": {"dimension": 8, "cota": 20, "celdas": 10,
+                    "marcos": 5, "leyes": 2},
+    }
+    _AGC_MEMO["datos"] = bloque
+    return bloque
+
+
 def _indice_comprobaciones(recibo, indice):
     """Comprueba el indice progresivo ``ESTADO_PROGRESIVO_PUENTE.json``."""
     comprobaciones = []
@@ -13742,8 +14143,8 @@ def _indice_comprobaciones(recibo, indice):
     def check(nombre, ok, detalle=None):
         comprobaciones.append((nombre, bool(ok), detalle))
 
-    versiones = ["v0.%d.0" % i for i in range(1, 42)]
-    leyes = ["H_UNI_%d" % i for i in range(1, 173)]
+    versiones = ["v0.%d.0" % i for i in range(1, 43)]
+    leyes = ["H_UNI_%d" % i for i in range(1, 175)]
     check("indice_esquema",
           indice.get("esquema") == "ESTADO_PROGRESIVO_PUENTE")
     check("indice_version", indice.get("version") == VERSION)
@@ -13751,11 +14152,11 @@ def _indice_comprobaciones(recibo, indice):
     check("indice_leyes", indice.get("leyes") == leyes)
     conteos = indice.get("conteos", {})
     check("indice_conteos",
-          conteos.get("versiones") == 41
-          and conteos.get("leyes") == 172
+          conteos.get("versiones") == 42
+          and conteos.get("leyes") == 174
           and conteos.get("fundacionales") == 4
-          and conteos.get("teoremas") == 168
-          and conteos.get("leyes_verificadas") == 172
+          and conteos.get("teoremas") == 170
+          and conteos.get("leyes_verificadas") == 174
           and conteos.get("sin_duplicados") is True
           and conteos.get("sin_huecos") is True)
     bloques = indice.get("bloques", {})
@@ -13765,7 +14166,7 @@ def _indice_comprobaciones(recibo, indice):
     planas = [ley for version in versiones
               for ley in por_version.get(version, [])]
     check("indice_reparto_completo",
-          len(planas) == 172 and len(set(planas)) == 172
+          len(planas) == 174 and len(set(planas)) == 174
           and set(planas) == set(leyes))
     coincide = True
     for version, claves in bloques.items():
@@ -13994,7 +14395,23 @@ def _indice_comprobaciones(recibo, indice):
         "md_indice_suma_interseccion": 16,
         "md_orden_mod2_phi": 3,
         "md_orbitas_F2_8": 86,
-        "bloque_ultimo": "marcos_d4"})
+        "agc_raices_comunes": 48,
+        "agc_sigma_2I_en_L": 24,
+        "agc_sigma_phi2I_en_L": 24,
+        "agc_interseccion_2I_sigma2I": 24,
+        "agc_celdas_fuera_L": 8,
+        "agc_celdas_setwise": 1,
+        "agc_I_menos_phi": 120,
+        "agc_I_menos_phi_interseccion": 24,
+        "agc_raices_en_PP": 48,
+        "agc_clases_P_2P": 12,
+        "agc_orbitas_2T": 12,
+        "agc_clases_frame0": 24,
+        "agc_vectores_phi2_2T": 24,
+        "agc_norma8_phi2": 120,
+        "agc_clases_mod_2_P_2P": 256,
+        "agc_cosets": [48, 64, 64, 64],
+        "bloque_ultimo": "accion_galois_celdas"})
     check("indice_sin_float", not _tiene_float(indice))
     check("indice_sin_rutas", not _tiene_ruta(indice))
     return comprobaciones
@@ -17476,6 +17893,65 @@ def verificar(recibo, indice=None):
         "marcos": 5, "leyes": 2})
     check("md_todas", md.get("todas") is True
           and md_auto.get("todas") is True)
+
+    agc = recibo.get("accion_galois_celdas", {})
+    check("agc_presente", isinstance(agc, dict) and bool(agc))
+    check("agc_claves",
+          set(agc) == {"sigma_celdas", "raices_comunes", "conjugacion",
+                       "clases_pp", "orbitas", "cosets", "norma8",
+                       "refutaciones", "leyes", "todas", "limites"},
+          sorted(agc))
+    agc_auto = _gac_jsonable(_agc_datos())
+    for clave in ("sigma_celdas", "raices_comunes", "conjugacion",
+                  "clases_pp", "orbitas", "cosets", "norma8",
+                  "refutaciones"):
+        check("agc_%s" % clave,
+              _gac_jsonable(_datos_ley(agc.get(clave, {})))
+              == agc_auto[clave])
+    agc_leyes = agc.get("leyes", {})
+    agc_nombres = ("H_UNI_173", "H_UNI_174")
+    check("agc_leyes_claves", set(agc_leyes) == set(agc_nombres),
+          sorted(agc_leyes))
+    for nombre in agc_nombres:
+        ley = agc_leyes.get(nombre, {})
+        check("%s: agc_se_cumple" % nombre,
+              ley.get("se_cumple") is True and ley.get("nombre") == nombre
+              and ley.get("sin_float") is True
+              and ley.get("sin_rutas_absolutas") is True)
+        check("%s: agc_datos" % nombre,
+              _gac_jsonable(_datos_ley(ley))
+              == _gac_jsonable(_datos_ley(agc_auto["leyes"][nombre])))
+    check("agc_173_testigo",
+          agc_auto["sigma_celdas"]["estables_setwise"] == [0]
+          and agc_auto["sigma_celdas"]["fuera_de_L"]
+          == [1, 2, 3, 4, 5, 6, 7, 8]
+          and agc_auto["sigma_celdas"]["norma8_en_L"] == [9]
+          and agc_auto["sigma_celdas"]["claves_en_PP"] == [0, 9]
+          and agc_auto["raices_comunes"]["total"] == 48
+          and agc_auto["raices_comunes"]["clases"]
+          == {"0,4,0": 24, "4,0,0": 24}
+          and agc_auto["conjugacion"]["I_menos_phi_2I"] == 120
+          and agc_auto["conjugacion"]["I_menos_phi_en_L"] == 120
+          and agc_auto["conjugacion"]["interseccion"] == 24
+          and agc_auto["conjugacion"]["igualdad"] is False)
+    check("agc_174_testigo",
+          agc_auto["clases_pp"]["raices_en_PP"] == 48
+          and agc_auto["clases_pp"]["raices_fuera_PP"] == 192
+          and agc_auto["clases_pp"]["clases_P_2P"] == 12
+          and agc_auto["clases_pp"]["celdas_en_PP"] == [0, 9]
+          and agc_auto["orbitas"]["total"] == 86
+          and agc_auto["orbitas"]["clases_2T"] == 12
+          and agc_auto["orbitas"]["orbitas_2T"] == 12
+          and agc_auto["orbitas"]["vectores_phi2_2T"] == 24
+          and agc_auto["orbitas"]["normas_phi2_2T"] == [8]
+          and agc_auto["norma8"]["norma8_total_phi2_E8"] == 120
+          and agc_auto["cosets"]["reparto_celdas_no_triviales"]
+          == [8, 8, 8])
+    check("agc_limites_testigo", agc.get("limites") == {
+        "dimension": 8, "cota": 20, "celdas": 10,
+        "marcos": 5, "leyes": 2})
+    check("agc_todas", agc.get("todas") is True
+          and agc_auto.get("todas") is True)
 
     consistencia = recibo.get("consistencia", {})
     afirmaciones = consistencia.get("afirmaciones", [])

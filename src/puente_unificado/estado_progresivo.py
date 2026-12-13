@@ -1,8 +1,8 @@
-"""Indice progresivo del corpus (``v0.41.0``, ``H_UNI_171``-``H_UNI_172``).
+"""Indice progresivo del corpus (``v0.42.0``, ``H_UNI_173``-``H_UNI_174``).
 
 El indice ``ESTADO_PROGRESIVO_PUENTE.json`` publica, de forma determinista,
-la lista de versiones ``v0.1.0``-``v0.41.0``, la lista completa de leyes
-``H_UNI_1``-``H_UNI_172``, el reparto de leyes por version y los conteos e
+la lista de versiones ``v0.1.0``-``v0.42.0``, la lista completa de leyes
+``H_UNI_1``-``H_UNI_174``, el reparto de leyes por version y los conteos e
 invariantes clave del corpus.  Se construye desde el recibo (solo nombres y
 estructura, nunca valores de sello) y no contiene ``float``, red, reloj ni
 rutas absolutas.
@@ -11,8 +11,8 @@ rutas absolutas.
 from . import __version__
 
 ESQUEMA = "ESTADO_PROGRESIVO_PUENTE"
-VERSIONES = tuple("v0.%d.0" % i for i in range(1, 42))
-LEYES = tuple("H_UNI_%d" % i for i in range(1, 173))
+VERSIONES = tuple("v0.%d.0" % i for i in range(1, 43))
+LEYES = tuple("H_UNI_%d" % i for i in range(1, 175))
 FUNDACIONALES = tuple("H_UNI_%d" % i for i in range(1, 5))
 
 #: Reparto aditivo: version -> claves de primer nivel del recibo.
@@ -59,6 +59,7 @@ BLOQUES = {
     "v0.39.0": ("conexion_galois",),
     "v0.40.0": ("conexion_coordenada",),
     "v0.41.0": ("marcos_d4",),
+    "v0.42.0": ("accion_galois_celdas",),
 }
 
 #: Invariantes exactos del bloque ``v0.28.0`` (constantes del corpus).
@@ -275,7 +276,23 @@ INVARIANTES = {
     "md_indice_suma_interseccion": 16,
     "md_orden_mod2_phi": 3,
     "md_orbitas_F2_8": 86,
-    "bloque_ultimo": "marcos_d4",
+    "agc_raices_comunes": 48,
+    "agc_sigma_2I_en_L": 24,
+    "agc_sigma_phi2I_en_L": 24,
+    "agc_interseccion_2I_sigma2I": 24,
+    "agc_celdas_fuera_L": 8,
+    "agc_celdas_setwise": 1,
+    "agc_I_menos_phi": 120,
+    "agc_I_menos_phi_interseccion": 24,
+    "agc_raices_en_PP": 48,
+    "agc_clases_P_2P": 12,
+    "agc_orbitas_2T": 12,
+    "agc_clases_frame0": 24,
+    "agc_vectores_phi2_2T": 24,
+    "agc_norma8_phi2": 120,
+    "agc_clases_mod_2_P_2P": 256,
+    "agc_cosets": [48, 64, 64, 64],
+    "bloque_ultimo": "accion_galois_celdas",
 }
 
 

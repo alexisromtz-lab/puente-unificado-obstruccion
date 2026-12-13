@@ -173,11 +173,12 @@ class MarcosD4Test(unittest.TestCase):
         base = epg.estructura()
         for version in ("v0.39.0", "v0.40.0", "v0.41.0"):
             self.assertIn(version, base["versiones"])
-        self.assertEqual(base["conteos"]["versiones"], 41)
-        self.assertEqual(base["conteos"]["leyes"], 172)
-        self.assertEqual(base["conteos"]["teoremas"], 168)
+        self.assertEqual(base["conteos"]["versiones"], 42)
+        self.assertEqual(base["conteos"]["leyes"], 174)
+        self.assertEqual(base["conteos"]["teoremas"], 170)
         self.assertEqual(epg.BLOQUES["v0.41.0"], ("marcos_d4",))
-        self.assertEqual(epg.INVARIANTES["bloque_ultimo"], "marcos_d4")
+        self.assertEqual(epg.INVARIANTES["bloque_ultimo"],
+                         "accion_galois_celdas")
 
     def test_version_coherente(self):
         from puente_unificado import __version__
@@ -185,7 +186,7 @@ class MarcosD4Test(unittest.TestCase):
 
         self.assertEqual(autonomo.VERSION, __version__)
         self.assertEqual(epg.VERSIONES[-1], "v" + __version__)
-        self.assertEqual(epg.LEYES[-1], "H_UNI_172")
+        self.assertEqual(epg.LEYES[-1], "H_UNI_174")
 
 
 if __name__ == "__main__":

@@ -5086,6 +5086,129 @@ def _estructura_md(bloque):
     return comprobaciones
 
 
+def _estructura_agc(bloque):
+    """Comprueba ``accion_galois_celdas`` (v0.42.0).
+
+    Recalcula ``H_UNI_173`` (``sigma`` fija ``2T``, manda ``2I \\\\ 2T`` fuera
+    de ``L``, ``48`` raíces comunes y ``(I-phi)(2I) != sigma(phi 2I)``) y
+    ``H_UNI_174`` (solo ``48`` raíces en ``P+P``, ``12`` clases de ``P/2P``,
+    ``12`` órbitas ``(c,0)->(0,c)->(c,c)`` y ``120`` vectores de norma ``8``).
+    """
+    if not isinstance(bloque, dict):
+        return [_comprobacion("agc_presente", False, None)]
+    comprobaciones = [_comprobacion("agc_presente", True)]
+    comprobaciones.append(_comprobacion(
+        "agc_claves",
+        set(bloque) == {"sigma_celdas", "raices_comunes", "conjugacion",
+                        "clases_pp", "orbitas", "cosets", "norma8",
+                        "refutaciones", "leyes", "todas", "limites"},
+        sorted(bloque)))
+
+    from . import accion_galois_celdas as agc
+    from .exacto import a_jsonable
+
+    bloque = a_jsonable(bloque)
+    try:
+        actual = a_jsonable(agc.construir_accion_galois_celdas())
+    except (KeyError, TypeError, ValueError, IndexError,
+            ZeroDivisionError, ArithmeticError):
+        actual = None
+    if actual is None:
+        return comprobaciones + [_comprobacion("agc_recomputo", False, None)]
+
+    for clave in ("sigma_celdas", "raices_comunes", "conjugacion",
+                  "clases_pp", "orbitas", "cosets", "norma8",
+                  "refutaciones"):
+        comprobaciones.append(_comprobacion(
+            "agc_%s" % clave, bloque.get(clave) == actual[clave]))
+
+    s = actual["sigma_celdas"]
+    r = actual["raices_comunes"]
+    co = actual["conjugacion"]
+    comprobaciones.append(_comprobacion(
+        "agc_173_celdas",
+        s["total"] == 10
+        and s["estables_setwise"] == [0]
+        and s["fuera_de_L"] == [1, 2, 3, 4, 5, 6, 7, 8]
+        and s["norma8_en_L"] == [9]
+        and s["claves_en_PP"] == [0, 9]
+        and [m["sig_en_L"] for m in s["por_marco"]] == [48, 0, 0, 0, 0]))
+    comprobaciones.append(_comprobacion(
+        "agc_173_raices",
+        r["total"] == 48
+        and r["clases"] == {"0,4,0": 24, "4,0,0": 24}
+        and r["sigma_2I_en_L"] == 24
+        and r["sigma_phi2I_en_L"] == 24
+        and r["interseccion_2I_sigma2I"] == 24
+        and r["raices_en_sigmaL"] == 48))
+    comprobaciones.append(_comprobacion(
+        "agc_173_conjugacion",
+        co["I_menos_phi_2I"] == 120
+        and co["I_menos_phi_normas"] == [8]
+        and co["I_menos_phi_en_L"] == 120
+        and co["I_menos_phi_clases"] == {"4,4,-4": 24, "6,2,-3": 96}
+        and co["sigma_phi_2I_clases"] == co["I_menos_phi_clases"]
+        and co["sigma_phi_2I_en_L"] == 24
+        and co["interseccion"] == 24
+        and co["igualdad"] is False
+        and co["identidad_operador"] is True))
+
+    c = actual["clases_pp"]
+    o = actual["orbitas"]
+    cs = actual["cosets"]
+    n = actual["norma8"]
+    comprobaciones.append(_comprobacion(
+        "agc_174_clases",
+        c["raices_en_PP"] == 48 and c["raices_fuera_PP"] == 192
+        and c["celdas_en_PP"] == [0, 9]
+        and c["orden_P_2P"] == 16 and c["raices_P"] == 24
+        and c["clases_P_2P"] == 12 and c["cero_en_P_2P"] is False
+        and c["pares_antipodales"] == 12
+        and c["cosets"] == [48, 64, 64, 64]))
+    comprobaciones.append(_comprobacion(
+        "agc_174_orbitas",
+        o["elementos"] == 256 and o["total"] == 86
+        and o["fijas"] == 1 and o["de_tres"] == 85
+        and o["clases_2T"] == 12 and o["orbitas_2T"] == 12
+        and o["tamanos_orbitas_2T"] == [3]
+        and o["cero_en_orbitas_2T"] is False
+        and o["clases_phi2T"] == 12
+        and o["clases_frame0"] == 24 and o["orbitas_frame0"] == 12
+        and o["tamanos_orbitas_frame0"] == [3]
+        and o["clases_phi2_2T"] == 12 and o["vectores_phi2_2T"] == 24
+        and o["normas_phi2_2T"] == [8]
+        and o["tercer_vertice_ok"] is True))
+    comprobaciones.append(_comprobacion(
+        "agc_174_cosets_norma8",
+        cs["tamanos"] == [48, 64, 64, 64]
+        and cs["marco0_es_trivial"] is True
+        and cs["reparto_celdas_no_triviales"] == [8, 8, 8]
+        and cs["todos_repartos_8_8_8"] is True
+        and cs["celdas_no_triviales"] == 8
+        and n["phi2_2I"] == 120 and n["phi2_phi2I"] == 120
+        and n["phi2_phi2I_norma"] == [20]
+        and n["norma8_total_phi2_E8"] == 120))
+
+    for nombre in ("H_UNI_173", "H_UNI_174"):
+        ley = actual["leyes"][nombre]
+        comprobaciones.append(_comprobacion(
+            nombre,
+            bloque.get("leyes", {}).get(nombre) == ley
+            and ley["se_cumple"] is True
+            and ley["sin_float"] is True
+            and ley["sin_rutas_absolutas"] is True))
+    comprobaciones.append(_comprobacion(
+        "agc_limites",
+        bloque.get("limites") == actual["limites"]
+        and actual["limites"] == {
+            "dimension": 8, "cota": 20, "celdas": 10,
+            "marcos": 5, "leyes": 2}))
+    comprobaciones.append(_comprobacion(
+        "agc_todas",
+        actual["todas"] is True and bloque.get("todas") is True))
+    return comprobaciones
+
+
 def _estructura_gv(bloque):
     """Comprueba ``gale_veronese`` (v0.26.0).
 
@@ -5482,6 +5605,8 @@ def verificar_estructura(recibo):
         recibo.get("conexion_coordenada")))
     comprobaciones.extend(_estructura_md(
         recibo.get("marcos_d4")))
+    comprobaciones.extend(_estructura_agc(
+        recibo.get("accion_galois_celdas")))
 
     return {
         "ok": all(c["se_cumple"] for c in comprobaciones),
@@ -7913,7 +8038,88 @@ def self_test():
               "marcos": 5, "leyes": 2})
     check("md_todas", bloque_md["todas"])
 
-    # --- Indice progresivo (v0.41.0, H_UNI_171-172) --------------------
+    # --- Accion de Galois en celdas (v0.42.0) ---------------------------
+    from . import accion_galois_celdas as agc
+
+    bloque_agc = agc.construir_accion_galois_celdas()
+    check("agc_claves",
+          set(bloque_agc) == {"sigma_celdas", "raices_comunes", "conjugacion",
+                              "clases_pp", "orbitas", "cosets", "norma8",
+                              "refutaciones", "leyes", "todas", "limites"})
+    sc_agc = bloque_agc["sigma_celdas"]
+    check("agc_173_celdas",
+          sc_agc["total"] == 10
+          and sc_agc["estables_setwise"] == [0]
+          and sc_agc["fuera_de_L"] == [1, 2, 3, 4, 5, 6, 7, 8]
+          and sc_agc["norma8_en_L"] == [9]
+          and sc_agc["claves_en_PP"] == [0, 9]
+          and [m["sig_en_L"] for m in sc_agc["por_marco"]]
+          == [48, 0, 0, 0, 0])
+    rc_agc = bloque_agc["raices_comunes"]
+    co_agc = bloque_agc["conjugacion"]
+    check("agc_173_conjugacion",
+          rc_agc["total"] == 48
+          and rc_agc["clases"] == {"0,4,0": 24, "4,0,0": 24}
+          and rc_agc["sigma_2I_en_L"] == 24
+          and rc_agc["sigma_phi2I_en_L"] == 24
+          and rc_agc["interseccion_2I_sigma2I"] == 24
+          and rc_agc["raices_en_sigmaL"] == 48
+          and co_agc["I_menos_phi_2I"] == 120
+          and co_agc["I_menos_phi_normas"] == [8]
+          and co_agc["I_menos_phi_en_L"] == 120
+          and co_agc["I_menos_phi_clases"] == {"4,4,-4": 24, "6,2,-3": 96}
+          and co_agc["sigma_phi_2I_clases"] == co_agc["I_menos_phi_clases"]
+          and co_agc["sigma_phi_2I_en_L"] == 24
+          and co_agc["interseccion"] == 24
+          and co_agc["igualdad"] is False
+          and co_agc["identidad_operador"] is True)
+    cp_agc = bloque_agc["clases_pp"]
+    ob_agc = bloque_agc["orbitas"]
+    cs_agc = bloque_agc["cosets"]
+    n8_agc = bloque_agc["norma8"]
+    check("agc_174_clases",
+          cp_agc["raices_en_PP"] == 48
+          and cp_agc["raices_fuera_PP"] == 192
+          and cp_agc["celdas_en_PP"] == [0, 9]
+          and cp_agc["orden_P_2P"] == 16 and cp_agc["raices_P"] == 24
+          and cp_agc["clases_P_2P"] == 12
+          and cp_agc["cero_en_P_2P"] is False
+          and cp_agc["pares_antipodales"] == 12
+          and cp_agc["cosets"] == [48, 64, 64, 64])
+    check("agc_174_orbitas",
+          ob_agc["elementos"] == 256 and ob_agc["total"] == 86
+          and ob_agc["fijas"] == 1 and ob_agc["de_tres"] == 85
+          and ob_agc["clases_2T"] == 12 and ob_agc["orbitas_2T"] == 12
+          and ob_agc["tamanos_orbitas_2T"] == [3]
+          and ob_agc["cero_en_orbitas_2T"] is False
+          and ob_agc["clases_phi2T"] == 12
+          and ob_agc["clases_frame0"] == 24
+          and ob_agc["orbitas_frame0"] == 12
+          and ob_agc["tamanos_orbitas_frame0"] == [3]
+          and ob_agc["clases_phi2_2T"] == 12
+          and ob_agc["vectores_phi2_2T"] == 24
+          and ob_agc["normas_phi2_2T"] == [8]
+          and ob_agc["tercer_vertice_ok"] is True)
+    check("agc_174_cosets_norma8",
+          cs_agc["tamanos"] == [48, 64, 64, 64]
+          and cs_agc["marco0_es_trivial"] is True
+          and cs_agc["reparto_celdas_no_triviales"] == [8, 8, 8]
+          and cs_agc["todos_repartos_8_8_8"] is True
+          and cs_agc["celdas_no_triviales"] == 8
+          and n8_agc["phi2_2I"] == 120 and n8_agc["phi2_phi2I"] == 120
+          and n8_agc["phi2_phi2I_norma"] == [20]
+          and n8_agc["norma8_total_phi2_E8"] == 120)
+    for nombre in ("H_UNI_173", "H_UNI_174"):
+        ley = bloque_agc["leyes"][nombre]
+        check(nombre, ley["se_cumple"] and ley["sin_float"]
+              and ley["sin_rutas_absolutas"])
+    check("agc_limites",
+          bloque_agc["limites"] == {
+              "dimension": 8, "cota": 20, "celdas": 10,
+              "marcos": 5, "leyes": 2})
+    check("agc_todas", bloque_agc["todas"])
+
+    # --- Indice progresivo (v0.42.0, H_UNI_173-174) --------------------
     import json
     import os
 
@@ -7921,12 +8127,12 @@ def self_test():
 
     base = epg.estructura()
     check("indice_estructura",
-          base["versiones"] == ["v0.%d.0" % i for i in range(1, 42)]
-          and base["leyes"] == ["H_UNI_%d" % i for i in range(1, 173)]
-          and base["conteos"]["versiones"] == 41
-          and base["conteos"]["leyes"] == 172
+          base["versiones"] == ["v0.%d.0" % i for i in range(1, 43)]
+          and base["leyes"] == ["H_UNI_%d" % i for i in range(1, 175)]
+          and base["conteos"]["versiones"] == 42
+          and base["conteos"]["leyes"] == 174
           and base["conteos"]["fundacionales"] == 4
-          and base["conteos"]["teoremas"] == 168)
+          and base["conteos"]["teoremas"] == 170)
     raiz = os.path.dirname(os.path.dirname(os.path.dirname(
         os.path.abspath(__file__))))
     ruta_indice = os.path.join(raiz, "ESTADO_PROGRESIVO_PUENTE.json")
@@ -7953,7 +8159,7 @@ def self_test():
                             "fundacionales"))
           and all(conteos_disco.get(clave) == valor
                   for clave, valor in base["conteos"].items())
-          and conteos_disco.get("leyes_verificadas") == 172
+          and conteos_disco.get("leyes_verificadas") == 174
           and disco.get("conteos", {}).get("sin_duplicados") is True
           and disco.get("conteos", {}).get("sin_huecos") is True)
     check("indice_sin_float", not contiene_float(disco))
