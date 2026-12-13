@@ -5324,6 +5324,92 @@ def _estructura_tc(bloque):
     return comprobaciones
 
 
+def _estructura_tl(bloque):
+    """Comprueba ``turyn_leech`` (v0.44.0).
+
+    Recalcula ``H_UNI_177`` (``L & sigma L = P+P``, índice ``4``, ``48``
+    raíces y espectro ``{4:32, 8:32}`` por coset) y ``H_UNI_178`` (retículo de
+    pegado sin norma ``2`` ni ``4``, mínimo ``8`` con ``144`` vectores, det
+    ``2^22``, no Leech).
+    """
+    if not isinstance(bloque, dict):
+        return [_comprobacion("tl_presente", False, None)]
+    comprobaciones = [_comprobacion("tl_presente", True)]
+    comprobaciones.append(_comprobacion(
+        "tl_claves",
+        set(bloque) == {"interseccion", "sigma_normas", "turyn",
+                        "refutaciones", "leyes", "todas", "limites"},
+        sorted(bloque)))
+
+    from . import turyn_leech as tl
+    from .exacto import a_jsonable
+
+    bloque = a_jsonable(bloque)
+    try:
+        actual = a_jsonable(tl.construir_turyn_leech())
+    except (KeyError, TypeError, ValueError, IndexError,
+            ZeroDivisionError, ArithmeticError):
+        actual = None
+    if actual is None:
+        return comprobaciones + [_comprobacion("tl_recomputo", False, None)]
+
+    for clave in ("interseccion", "sigma_normas", "turyn",
+                  "refutaciones", "limites"):
+        comprobaciones.append(_comprobacion(
+            "tl_%s" % clave, bloque.get(clave) == actual[clave]))
+
+    i = actual["interseccion"]
+    s = actual["sigma_normas"]
+    comprobaciones.append(_comprobacion(
+        "tl_177_interseccion",
+        i["det_l"] == 16 and i["det_sigma_l"] == 16
+        and i["det_suma"] == 4 and i["det_interseccion"] == 64
+        and i["indice_en_l"] == 4 and i["generadores"] == 8
+        and i["m_en_l"] is True and i["m_en_sigma_l"] is True
+        and i["es_p_mas_p"] is True
+        and i["raices"] == 48 and i["raices_extra"] == 0))
+    comprobaciones.append(_comprobacion(
+        "tl_177_sigma",
+        s["cosets"] == 4 and s["tamanos"] == [48, 64, 64, 64]
+        and len(s["no_triviales"]) == 3
+        and all(x["raices"] == 64 and x["norma4"] == 32
+                and x["norma8"] == 32 for x in s["no_triviales"])
+        and s["total"] == 192
+        and s["norma4"] == 96 and s["norma8"] == 96))
+    t = actual["turyn"]
+    r = actual["refutaciones"]
+    comprobaciones.append(_comprobacion(
+        "tl_178_turyn",
+        t["cosets"] == 4 and t["tamanos"] == [48, 64, 64, 64]
+        and t["norma2"] == 0 and t["norma4"] == 0
+        and t["norma8"] == 144 and t["norma12"] == 13056
+        and t["minimo"] == 8 and t["familias"] == [48, 48, 48]
+        and t["det"] == 2 ** 22 and t["dim_h"] == 6
+        and t["es_leech"] is False and t["capa_norma4"] == 0
+        and r["raices_extra_interseccion"] == 0
+        and r["capa_norma4"] == 0 and r["norma2"] == 0
+        and r["minos_es_leech"] is False
+        and r["minimo_8"] == 8))
+
+    for nombre in ("H_UNI_177", "H_UNI_178"):
+        ley = actual["leyes"][nombre]
+        comprobaciones.append(_comprobacion(
+            nombre,
+            bloque.get("leyes", {}).get(nombre) == ley
+            and ley["se_cumple"] is True
+            and ley["sin_float"] is True
+            and ley["sin_rutas_absolutas"] is True))
+    comprobaciones.append(_comprobacion(
+        "tl_limites",
+        bloque.get("limites") == actual["limites"]
+        and actual["limites"] == {
+            "dimension": 8, "cota": 20, "cosets": 4, "leyes": 2}))
+    comprobaciones.append(_comprobacion(
+        "tl_todas",
+        actual["todas"] is True and bloque.get("todas") is True))
+    return comprobaciones
+
+
 def _estructura_gv(bloque):
     """Comprueba ``gale_veronese`` (v0.26.0).
 
@@ -5724,6 +5810,8 @@ def verificar_estructura(recibo):
         recibo.get("accion_galois_celdas")))
     comprobaciones.extend(_estructura_tc(
         recibo.get("trialidad_cosets")))
+    comprobaciones.extend(_estructura_tl(
+        recibo.get("turyn_leech")))
 
     return {
         "ok": all(c["se_cumple"] for c in comprobaciones),
@@ -8311,7 +8399,52 @@ def self_test():
               "marcos": 5, "leyes": 2})
     check("tc_todas", bloque_tc["todas"])
 
-    # --- Indice progresivo (v0.43.0, H_UNI_175-176) --------------------
+    # --- Turyn / Leech (v0.44.0) ---------------------------------------
+    from . import turyn_leech as tl
+
+    bloque_tl = tl.construir_turyn_leech()
+    check("tl_claves",
+          set(bloque_tl) == {"interseccion", "sigma_normas", "turyn",
+                             "refutaciones", "leyes", "todas", "limites"})
+    in_tl = bloque_tl["interseccion"]
+    sg_tl = bloque_tl["sigma_normas"]
+    check("tl_177",
+          in_tl["det_l"] == 16 and in_tl["det_sigma_l"] == 16
+          and in_tl["det_suma"] == 4
+          and in_tl["det_interseccion"] == 64
+          and in_tl["indice_en_l"] == 4 and in_tl["generadores"] == 8
+          and in_tl["m_en_l"] is True and in_tl["m_en_sigma_l"] is True
+          and in_tl["es_p_mas_p"] is True
+          and in_tl["raices"] == 48 and in_tl["raices_extra"] == 0
+          and sg_tl["tamanos"] == [48, 64, 64, 64]
+          and sg_tl["norma4"] == 96 and sg_tl["norma8"] == 96
+          and all(x["norma4"] == 32 and x["norma8"] == 32
+                  for x in sg_tl["no_triviales"]))
+    tu_tl = bloque_tl["turyn"]
+    rf_tl = bloque_tl["refutaciones"]
+    check("tl_178",
+          tu_tl["cosets"] == 4
+          and tu_tl["tamanos"] == [48, 64, 64, 64]
+          and tu_tl["norma2"] == 0 and tu_tl["norma4"] == 0
+          and tu_tl["norma8"] == 144 and tu_tl["norma12"] == 13056
+          and tu_tl["minimo"] == 8
+          and tu_tl["familias"] == [48, 48, 48]
+          and tu_tl["det"] == 2 ** 22 and tu_tl["dim_h"] == 6
+          and tu_tl["es_leech"] is False and tu_tl["capa_norma4"] == 0
+          and rf_tl["raices_extra_interseccion"] == 0
+          and rf_tl["capa_norma4"] == 0 and rf_tl["norma2"] == 0
+          and rf_tl["minos_es_leech"] is False
+          and rf_tl["minimo_8"] == 8)
+    for nombre in ("H_UNI_177", "H_UNI_178"):
+        ley = bloque_tl["leyes"][nombre]
+        check(nombre, ley["se_cumple"] and ley["sin_float"]
+              and ley["sin_rutas_absolutas"])
+    check("tl_limites",
+          bloque_tl["limites"] == {
+              "dimension": 8, "cota": 20, "cosets": 4, "leyes": 2})
+    check("tl_todas", bloque_tl["todas"])
+
+    # --- Indice progresivo (v0.44.0, H_UNI_177-178) --------------------
     import json
     import os
 
@@ -8319,12 +8452,12 @@ def self_test():
 
     base = epg.estructura()
     check("indice_estructura",
-          base["versiones"] == ["v0.%d.0" % i for i in range(1, 44)]
-          and base["leyes"] == ["H_UNI_%d" % i for i in range(1, 177)]
-          and base["conteos"]["versiones"] == 43
-          and base["conteos"]["leyes"] == 176
+          base["versiones"] == ["v0.%d.0" % i for i in range(1, 45)]
+          and base["leyes"] == ["H_UNI_%d" % i for i in range(1, 179)]
+          and base["conteos"]["versiones"] == 44
+          and base["conteos"]["leyes"] == 178
           and base["conteos"]["fundacionales"] == 4
-          and base["conteos"]["teoremas"] == 172)
+          and base["conteos"]["teoremas"] == 174)
     raiz = os.path.dirname(os.path.dirname(os.path.dirname(
         os.path.abspath(__file__))))
     ruta_indice = os.path.join(raiz, "ESTADO_PROGRESIVO_PUENTE.json")
@@ -8351,7 +8484,7 @@ def self_test():
                             "fundacionales"))
           and all(conteos_disco.get(clave) == valor
                   for clave, valor in base["conteos"].items())
-          and conteos_disco.get("leyes_verificadas") == 176
+          and conteos_disco.get("leyes_verificadas") == 178
           and disco.get("conteos", {}).get("sin_duplicados") is True
           and disco.get("conteos", {}).get("sin_huecos") is True)
     check("indice_sin_float", not contiene_float(disco))

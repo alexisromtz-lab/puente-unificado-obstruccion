@@ -1,8 +1,8 @@
-"""Indice progresivo del corpus (``v0.43.0``, ``H_UNI_175``-``H_UNI_176``).
+"""Indice progresivo del corpus (``v0.44.0``, ``H_UNI_177``-``H_UNI_178``).
 
 El indice ``ESTADO_PROGRESIVO_PUENTE.json`` publica, de forma determinista,
-la lista de versiones ``v0.1.0``-``v0.43.0``, la lista completa de leyes
-``H_UNI_1``-``H_UNI_176``, el reparto de leyes por version y los conteos e
+la lista de versiones ``v0.1.0``-``v0.44.0``, la lista completa de leyes
+``H_UNI_1``-``H_UNI_178``, el reparto de leyes por version y los conteos e
 invariantes clave del corpus.  Se construye desde el recibo (solo nombres y
 estructura, nunca valores de sello) y no contiene ``float``, red, reloj ni
 rutas absolutas.
@@ -11,8 +11,8 @@ rutas absolutas.
 from . import __version__
 
 ESQUEMA = "ESTADO_PROGRESIVO_PUENTE"
-VERSIONES = tuple("v0.%d.0" % i for i in range(1, 44))
-LEYES = tuple("H_UNI_%d" % i for i in range(1, 177))
+VERSIONES = tuple("v0.%d.0" % i for i in range(1, 45))
+LEYES = tuple("H_UNI_%d" % i for i in range(1, 179))
 FUNDACIONALES = tuple("H_UNI_%d" % i for i in range(1, 5))
 
 #: Reparto aditivo: version -> claves de primer nivel del recibo.
@@ -61,6 +61,7 @@ BLOQUES = {
     "v0.41.0": ("marcos_d4",),
     "v0.42.0": ("accion_galois_celdas",),
     "v0.43.0": ("trialidad_cosets",),
+    "v0.44.0": ("turyn_leech",),
 }
 
 #: Invariantes exactos del bloque ``v0.28.0`` (constantes del corpus).
@@ -309,7 +310,22 @@ INVARIANTES = {
     "tc_sigma_trivial_en_L": 48,
     "tc_sigma_no_triviales_en_L": 0,
     "tc_sigma_cosets_fuera": 3,
-    "bloque_ultimo": "trialidad_cosets",
+    "tl_det_l": 16,
+    "tl_det_interseccion": 64,
+    "tl_indice_en_l": 4,
+    "tl_generadores": 8,
+    "tl_raices_comunes": 48,
+    "tl_raices_extra": 0,
+    "tl_sigma_norma4": 96,
+    "tl_sigma_norma8": 96,
+    "tl_turyn_cosets": 4,
+    "tl_turyn_norma4": 0,
+    "tl_turyn_norma8": 144,
+    "tl_turyn_norma12": 13056,
+    "tl_turyn_minimo": 8,
+    "tl_turyn_det": 4194304,
+    "tl_turyn_dim_h": 6,
+    "bloque_ultimo": "turyn_leech",
 }
 
 

@@ -128,14 +128,14 @@ class DescensoGaloisTest(unittest.TestCase):
         base = epg.estructura()
         for version in ("v0.36.0", "v0.37.0", "v0.38.0", "v0.39.0", "v0.40.0"):
             self.assertIn(version, base["versiones"])
-        self.assertEqual(base["conteos"]["versiones"], 43)
-        self.assertEqual(base["conteos"]["leyes"], 176)
-        self.assertEqual(base["conteos"]["teoremas"], 172)
+        self.assertEqual(base["conteos"]["versiones"], 44)
+        self.assertEqual(base["conteos"]["leyes"], 178)
+        self.assertEqual(base["conteos"]["teoremas"], 174)
         self.assertEqual(epg.BLOQUES["v0.38.0"], ("descenso_galois",))
         self.assertEqual(epg.BLOQUES["v0.39.0"], ("conexion_galois",))
         self.assertEqual(epg.BLOQUES["v0.40.0"], ("conexion_coordenada",))
         self.assertEqual(epg.INVARIANTES["bloque_ultimo"],
-                         "trialidad_cosets")
+                         "turyn_leech")
 
 
 if __name__ == "__main__":

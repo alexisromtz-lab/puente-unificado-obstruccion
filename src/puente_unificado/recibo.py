@@ -254,6 +254,7 @@ from . import frontera_entera
 from . import (
     accion_galois_celdas,
     trialidad_cosets,
+    turyn_leech,
     alexander,
     atlas_prestress_estructural,
     auslander_terai,
@@ -657,6 +658,8 @@ def _cuerpo_recibo():
             accion_galois_celdas.construir_accion_galois_celdas(),
         "trialidad_cosets":
             trialidad_cosets.construir_trialidad_cosets(),
+        "turyn_leech":
+            turyn_leech.construir_turyn_leech(),
     }
     cuerpo["consistencia"] = _consistencia(instancias)
     return sellar(cuerpo)

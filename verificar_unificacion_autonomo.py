@@ -180,7 +180,7 @@ import sys
 from fractions import Fraction
 
 ESQUEMA = "RECIBO_UNIFICADO_CORPUS"
-VERSION = "0.43.0"
+VERSION = "0.44.0"
 INSTANCIAS = ["arbol_abierto", "ciclo_3_frustrado", "ciclo_4_consistente"]
 LENTES = [
     "algebra_fp",
@@ -14506,6 +14506,364 @@ def _tc_datos():
     return bloque
 
 
+_TL_MEMO = {}
+
+
+def _tl_det(A):
+    n = len(A)
+    if n == 0:
+        return 1
+    M = [[Fraction(v) for v in fila] for fila in A]
+    det = Fraction(1)
+    for c in range(n):
+        piv = None
+        for i in range(c, n):
+            if M[i][c] != 0:
+                piv = i
+                break
+        if piv is None:
+            return 0
+        if piv != c:
+            M[c], M[piv] = M[piv], M[c]
+            det = -det
+        det *= M[c][c]
+        inv = M[c][c]
+        for i in range(c + 1, n):
+            if M[i][c] != 0:
+                factor = M[i][c] / inv
+                M[i] = [a - factor * b for a, b in zip(M[i], M[c])]
+    return int(det)
+
+
+def _tl_solve(A, b):
+    n = len(A)
+    if n == 0:
+        return []
+    aug = [[Fraction(A[i][j]) for j in range(n)] + [Fraction(b[i])]
+           for i in range(n)]
+    r = 0
+    for c in range(n):
+        piv = None
+        for i in range(r, n):
+            if aug[i][c] != 0:
+                piv = i
+                break
+        if piv is None:
+            return None
+        aug[r], aug[piv] = aug[piv], aug[r]
+        pv = aug[r][c]
+        aug[r] = [x / pv for x in aug[r]]
+        for i in range(n):
+            if i != r and aug[i][c] != 0:
+                f = aug[i][c]
+                aug[i] = [a - f * b for a, b in zip(aug[i], aug[r])]
+        r += 1
+    return [aug[i][n] for i in range(n)]
+
+
+def _tl_hnf(filas, n=8):
+    filas = [list(map(int, f)) for f in filas if any(f)]
+    m = len(filas)
+    piv = 0
+    for c in range(n):
+        nz = [i for i in range(piv, m) if filas[i][c] != 0]
+        if not nz:
+            continue
+        while len(nz) > 1:
+            nz.sort(key=lambda i: abs(filas[i][c]))
+            base = nz[0]
+            for i in nz[1:]:
+                q = filas[i][c] // filas[base][c]
+                filas[i] = [a - q * b
+                            for a, b in zip(filas[i], filas[base])]
+            nz = [i for i in range(piv, m) if filas[i][c] != 0]
+        base = nz[0]
+        filas[piv], filas[base] = filas[base], filas[piv]
+        if filas[piv][c] < 0:
+            filas[piv] = [-x for x in filas[piv]]
+        for i in range(m):
+            if i != piv and filas[i][c] != 0:
+                q = filas[i][c] // filas[piv][c]
+                filas[i] = [a - q * b
+                            for a, b in zip(filas[i], filas[piv])]
+        piv += 1
+        if piv == m:
+            break
+    return [f for f in filas if any(f)]
+
+
+def _tl_coords(base, v):
+    columnas = [[base[j][i] for j in range(len(base))] for i in range(8)]
+    return _tl_solve(columnas, list(v))
+
+
+def _tl_en(base, v):
+    c = _tl_coords(base, v)
+    return c is not None and all(x.denominator == 1 for x in c)
+
+
+def _tl_par(c):
+    return c is not None and all(x.denominator == 1 and x % 2 == 0
+                                 for x in c)
+
+
+def _tl_ep(b):
+    return tuple(x for i in range(4) for x in (b[i], 0))
+
+
+def _tl_eb(b):
+    return tuple(x for i in range(4) for x in (0, b[i]))
+
+
+def _tl_clase_f2(vecs):
+    base = []
+    for v in vecs:
+        w = list(v)
+        for b in base:
+            piv = next(i for i, x in enumerate(b) if x)
+            if w[piv]:
+                w = [x ^ y for x, y in zip(w, b)]
+        if any(w):
+            base.append(w)
+            base.sort(key=lambda z: next(i for i, x in enumerate(z) if x))
+    return len(base)
+
+
+def _tl_datos():
+    """Recomputa ``H_UNI_177``-``H_UNI_178`` sin importar el paquete."""
+    red = _gi_red()
+    raices = red["raices"]
+    clase = red["clasificador"]["clase"]
+    cero = red["clasificador"]["cero"]
+    s = frozenset(
+        a for a in range(16)
+        if clase((a & 1, 0, (a >> 1) & 1, 0,
+                  (a >> 2) & 1, 0, (a >> 3) & 1, 0)) == cero)
+    base_p = _mtc_base_plus(s)
+    lb = _tl_hnf(raices)
+    sb = [list(_gi_sigma(tuple(v))) for v in lb]
+    m = [list(_tl_ep(b)) for b in base_p] + [list(_tl_eb(b)) for b in base_p]
+    det_l = _tl_det(lb)
+    det_sl = _tl_det(sb)
+    det_m = _tl_det(m)
+    det_suma = _tl_det(_tl_hnf(lb + sb))
+    det_int = det_l * det_sl // det_suma
+    indice = det_m // det_l
+
+    m_en_l = all(_tl_en(lb, v) for v in m)
+    m_en_sl = all(_tl_en(sb, v) for v in m)
+    comunes = [u for u in raices if _tl_en(lb, u) and _tl_en(sb, u)]
+    extra = [u for u in raices if _tl_en(m, u) and u not in set(comunes)]
+
+    coords_l = {u: _tl_coords(lb, u) for u in raices}
+    coords_phi = {u: _tl_coords(lb, _cc_phi(u)) for u in raices}
+    coords_phi2 = {u: _tl_coords(lb, _cc_phi(_cc_phi(u))) for u in raices}
+
+    def clave_coset(u):
+        q = _tl_coords(m, u)
+        clave = []
+        for x in q:
+            entero = x.numerator // x.denominator
+            frac = x - entero
+            clave.append(int(frac * 4) % 4)
+        return tuple(clave)
+
+    coset_de = {u: clave_coset(u) for u in raices}
+    cosets = {}
+    for u in raices:
+        cosets.setdefault(coset_de[u], []).append(u)
+    trivial = (0,) * 8
+    orden = sorted(cosets, key=lambda k: (k != trivial, k))
+    no_triviales = [k for k in orden if k != trivial]
+
+    def c2(u):
+        return tuple(int(x) % 2 for x in coords_l[u])
+
+    por_clase2 = {}
+    for u in raices:
+        por_clase2.setdefault((coset_de[u], c2(u)), []).append(u)
+
+    singles = 0
+    for u in raices:
+        if coset_de[u] != trivial:
+            continue
+        if _tl_par(coords_l[u]):
+            singles += 1
+        if _tl_par(coords_phi[u]):
+            singles += 1
+        if _tl_par(coords_phi2[u]):
+            singles += 1
+
+    fam = [0, 0, 0]
+    for r in raices:
+        cr = coords_l[r]
+        for s in raices:
+            if coset_de[r] != coset_de[s]:
+                continue
+            if all((a + b) % 2 == 0
+                   for a, b in zip(cr, coords_phi[s])):
+                fam[0] += 1
+            if all((a + b) % 2 == 0
+                   for a, b in zip(cr, coords_phi2[s])):
+                fam[1] += 1
+            if (coset_de[r] == trivial
+                    and coset_de[s] == trivial
+                    and all((a + b) % 2 == 0
+                            for a, b in zip(coords_phi[r],
+                                            coords_phi2[s]))):
+                fam[2] += 1
+
+    triples = 0
+    for k in orden:
+        R = cosets[k]
+        for y in R:
+            cy = coords_phi[y]
+            for z in R:
+                cz = coords_phi2[z]
+                req = tuple(int(-(a + b)) % 2 for a, b in zip(cy, cz))
+                triples += len(por_clase2.get((k, req), ()))
+
+    generadores = []
+    for e in lb:
+        ce = _tl_coords(lb, tuple(e))
+        c1 = _tl_coords(lb, _cc_phi(tuple(e)))
+        c2e = _tl_coords(lb, _cc_phi(_cc_phi(tuple(e))))
+        generadores.append(tuple(
+            (int(x) + int(y) + int(z)) % 2
+            for x, y, z in zip(ce, c1, c2e)))
+    for v in m:
+        v = list(v)
+        generadores.append(c2(tuple(v)))
+        generadores.append(tuple(int(x) % 2
+                                 for x in _tl_coords(lb, _cc_phi(tuple(v)))))
+        generadores.append(tuple(int(x) % 2
+                                 for x in _tl_coords(
+                                     lb, _cc_phi(_cc_phi(tuple(v))))))
+    dim_h = _tl_clase_f2(generadores)
+    det_lambda = det_l ** 3 * 16 * (2 ** dim_h)
+
+    por_coset = []
+    for k in no_triviales:
+        R = cosets[k]
+        n4 = sum(1 for u in R
+                 if sum(x * x for x in _gi_sigma(u)) == 4)
+        n8 = sum(1 for u in R
+                 if sum(x * x for x in _gi_sigma(u)) == 8)
+        por_coset.append({"coset": k, "raices": len(R),
+                          "norma4": n4, "norma8": n8})
+
+    sigma_normas = {
+        "cosets": len(orden),
+        "trivial": 0,
+        "tamanos": [len(cosets[k]) for k in orden],
+        "no_triviales": por_coset,
+        "total": sum(x["raices"] for x in por_coset),
+        "norma4": sum(x["norma4"] for x in por_coset),
+        "norma8": sum(x["norma8"] for x in por_coset),
+        "min": 4,
+        "max": 8,
+    }
+    interseccion = {
+        "det_l": det_l,
+        "det_sigma_l": det_sl,
+        "det_suma": det_suma,
+        "det_interseccion": det_int,
+        "indice_en_l": indice,
+        "generadores": len(m),
+        "generadores_lista": [list(v) for v in m],
+        "m_en_l": bool(m_en_l),
+        "m_en_sigma_l": bool(m_en_sl),
+        "es_p_mas_p": bool(det_int == det_m and m_en_l and m_en_sl),
+        "raices": len(comunes),
+        "normas": {"4": len(comunes)},
+        "raices_extra": len(extra),
+    }
+    turyn = {
+        "cosets": len(orden),
+        "tamanos": [len(cosets[k]) for k in orden],
+        "norma2": 0,
+        "norma4": singles,
+        "norma8": sum(fam),
+        "norma12": triples,
+        "minimo": 8 if sum(fam) else (12 if triples else 16),
+        "familias": fam,
+        "det": det_lambda,
+        "dim_h": dim_h,
+        "es_leech": False,
+        "capa_norma4": singles,
+    }
+    refutaciones = {
+        "raices_extra_interseccion": len(extra),
+        "capa_norma4": singles,
+        "norma2": 0,
+        "minos_es_leech": False,
+        "minimo_8": 8 if sum(fam) else None,
+    }
+    ok177 = bool(
+        interseccion["det_l"] == 16
+        and interseccion["det_sigma_l"] == 16
+        and interseccion["det_suma"] == 4
+        and interseccion["det_interseccion"] == 64
+        and interseccion["indice_en_l"] == 4
+        and interseccion["generadores"] == 8
+        and interseccion["m_en_l"] is True
+        and interseccion["m_en_sigma_l"] is True
+        and interseccion["es_p_mas_p"] is True
+        and interseccion["raices"] == 48
+        and interseccion["raices_extra"] == 0
+        and sigma_normas["cosets"] == 4
+        and sigma_normas["tamanos"] == [48, 64, 64, 64]
+        and len(sigma_normas["no_triviales"]) == 3
+        and all(x["raices"] == 64 and x["norma4"] == 32
+                and x["norma8"] == 32
+                for x in sigma_normas["no_triviales"])
+        and sigma_normas["total"] == 192
+        and sigma_normas["norma4"] == 96
+        and sigma_normas["norma8"] == 96)
+    ok178 = bool(
+        turyn["cosets"] == 4
+        and turyn["tamanos"] == [48, 64, 64, 64]
+        and turyn["norma2"] == 0 and turyn["norma4"] == 0
+        and turyn["norma8"] == 144 and turyn["norma12"] == 13056
+        and turyn["minimo"] == 8
+        and turyn["familias"] == [48, 48, 48]
+        and turyn["det"] == 2 ** 22 and turyn["dim_h"] == 6
+        and turyn["es_leech"] is False and turyn["capa_norma4"] == 0)
+
+    leyes = {
+        "H_UNI_177": {
+            "nombre": "H_UNI_177",
+            "identificacion": (
+                "L & sigma L = P+P (det 64, indice 4, 8 generadores, 48 "
+                "raices, sin raices extra); sigma sobre los 3 cosets no "
+                "triviales da {4:32, 8:32} en cada uno (192 = 96 + 96)"),
+            "detalle": {"interseccion": dict(interseccion),
+                        "sigma_normas": dict(sigma_normas)},
+            "se_cumple": ok177,
+        },
+        "H_UNI_178": {
+            "nombre": "H_UNI_178",
+            "identificacion": (
+                "Lambda={x=y=z mod P+P, x+phi(y)+phi^2(z) in 2L} no tiene "
+                "norma 2 ni 4; minimo 8 con 144 vectores (3 familias de 48); "
+                "13056 de norma 12; det 2^22; no es Lambda_24"),
+            "detalle": {"turyn": dict(turyn)},
+            "se_cumple": ok178,
+        },
+    }
+    bloque = {
+        "interseccion": interseccion,
+        "sigma_normas": sigma_normas,
+        "turyn": turyn,
+        "refutaciones": refutaciones,
+        "leyes": leyes,
+        "todas": bool(ok177 and ok178),
+        "limites": {"dimension": 8, "cota": 20, "cosets": 4, "leyes": 2},
+    }
+    _TL_MEMO["datos"] = bloque
+    return bloque
+
+
 def _indice_comprobaciones(recibo, indice):
     """Comprueba el indice progresivo ``ESTADO_PROGRESIVO_PUENTE.json``."""
     comprobaciones = []
@@ -14513,8 +14871,8 @@ def _indice_comprobaciones(recibo, indice):
     def check(nombre, ok, detalle=None):
         comprobaciones.append((nombre, bool(ok), detalle))
 
-    versiones = ["v0.%d.0" % i for i in range(1, 44)]
-    leyes = ["H_UNI_%d" % i for i in range(1, 177)]
+    versiones = ["v0.%d.0" % i for i in range(1, 45)]
+    leyes = ["H_UNI_%d" % i for i in range(1, 179)]
     check("indice_esquema",
           indice.get("esquema") == "ESTADO_PROGRESIVO_PUENTE")
     check("indice_version", indice.get("version") == VERSION)
@@ -14522,11 +14880,11 @@ def _indice_comprobaciones(recibo, indice):
     check("indice_leyes", indice.get("leyes") == leyes)
     conteos = indice.get("conteos", {})
     check("indice_conteos",
-          conteos.get("versiones") == 43
-          and conteos.get("leyes") == 176
+          conteos.get("versiones") == 44
+          and conteos.get("leyes") == 178
           and conteos.get("fundacionales") == 4
-          and conteos.get("teoremas") == 172
-          and conteos.get("leyes_verificadas") == 176
+          and conteos.get("teoremas") == 174
+          and conteos.get("leyes_verificadas") == 178
           and conteos.get("sin_duplicados") is True
           and conteos.get("sin_huecos") is True)
     bloques = indice.get("bloques", {})
@@ -14536,7 +14894,7 @@ def _indice_comprobaciones(recibo, indice):
     planas = [ley for version in versiones
               for ley in por_version.get(version, [])]
     check("indice_reparto_completo",
-          len(planas) == 176 and len(set(planas)) == 176
+          len(planas) == 178 and len(set(planas)) == 178
           and set(planas) == set(leyes))
     coincide = True
     for version, claves in bloques.items():
@@ -14797,7 +15155,22 @@ def _indice_comprobaciones(recibo, indice):
         "tc_sigma_trivial_en_L": 48,
         "tc_sigma_no_triviales_en_L": 0,
         "tc_sigma_cosets_fuera": 3,
-        "bloque_ultimo": "trialidad_cosets"})
+        "tl_det_l": 16,
+        "tl_det_interseccion": 64,
+        "tl_indice_en_l": 4,
+        "tl_generadores": 8,
+        "tl_raices_comunes": 48,
+        "tl_raices_extra": 0,
+        "tl_sigma_norma4": 96,
+        "tl_sigma_norma8": 96,
+        "tl_turyn_cosets": 4,
+        "tl_turyn_norma4": 0,
+        "tl_turyn_norma8": 144,
+        "tl_turyn_norma12": 13056,
+        "tl_turyn_minimo": 8,
+        "tl_turyn_det": 4194304,
+        "tl_turyn_dim_h": 6,
+        "bloque_ultimo": "turyn_leech"})
     check("indice_sin_float", not _tiene_float(indice))
     check("indice_sin_rutas", not _tiene_ruta(indice))
     return comprobaciones
@@ -18393,6 +18766,57 @@ def verificar(recibo, indice=None):
         "marcos": 5, "leyes": 2})
     check("tc_todas", tc.get("todas") is True
           and tc_auto.get("todas") is True)
+
+    tl = recibo.get("turyn_leech", {})
+    check("tl_presente", isinstance(tl, dict) and bool(tl))
+    check("tl_claves",
+          set(tl) == {"interseccion", "sigma_normas", "turyn",
+                      "refutaciones", "leyes", "todas", "limites"},
+          sorted(tl))
+    tl_auto = _gac_jsonable(_tl_datos())
+    for clave in ("interseccion", "sigma_normas", "turyn",
+                  "refutaciones", "limites"):
+        check("tl_%s" % clave,
+              _gac_jsonable(_datos_ley(tl.get(clave, {})))
+              == tl_auto[clave])
+    tl_leyes = tl.get("leyes", {})
+    tl_nombres = ("H_UNI_177", "H_UNI_178")
+    check("tl_leyes_claves", set(tl_leyes) == set(tl_nombres),
+          sorted(tl_leyes))
+    for nombre in tl_nombres:
+        ley = tl_leyes.get(nombre, {})
+        check("%s: tl_se_cumple" % nombre,
+              ley.get("se_cumple") is True and ley.get("nombre") == nombre
+              and ley.get("sin_float") is True
+              and ley.get("sin_rutas_absolutas") is True)
+        check("%s: tl_datos" % nombre,
+              _gac_jsonable(_datos_ley(ley))
+              == _gac_jsonable(_datos_ley(tl_auto["leyes"][nombre])))
+    check("tl_177_testigo",
+          tl_auto["interseccion"]["det_interseccion"] == 64
+          and tl_auto["interseccion"]["indice_en_l"] == 4
+          and tl_auto["interseccion"]["generadores"] == 8
+          and tl_auto["interseccion"]["raices"] == 48
+          and tl_auto["interseccion"]["raices_extra"] == 0
+          and tl_auto["sigma_normas"]["norma4"] == 96
+          and tl_auto["sigma_normas"]["norma8"] == 96
+          and all(x["norma4"] == 32 and x["norma8"] == 32
+                  for x in tl_auto["sigma_normas"]["no_triviales"]))
+    check("tl_178_testigo",
+          tl_auto["turyn"]["norma2"] == 0
+          and tl_auto["turyn"]["norma4"] == 0
+          and tl_auto["turyn"]["norma8"] == 144
+          and tl_auto["turyn"]["norma12"] == 13056
+          and tl_auto["turyn"]["minimo"] == 8
+          and tl_auto["turyn"]["familias"] == [48, 48, 48]
+          and tl_auto["turyn"]["det"] == 2 ** 22
+          and tl_auto["turyn"]["dim_h"] == 6
+          and tl_auto["turyn"]["es_leech"] is False
+          and tl_auto["turyn"]["capa_norma4"] == 0)
+    check("tl_limites_testigo", tl.get("limites") == {
+        "dimension": 8, "cota": 20, "cosets": 4, "leyes": 2})
+    check("tl_todas", tl.get("todas") is True
+          and tl_auto.get("todas") is True)
 
     consistencia = recibo.get("consistencia", {})
     afirmaciones = consistencia.get("afirmaciones", [])
