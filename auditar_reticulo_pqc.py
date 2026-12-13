@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Auditor estático determinista de retículos para criptografía post-cuántica.
 
-Prototipo comercial ``v1.0.0`` sobre el corpus ``puente-unificado-obstruccion``.
+Prototipo comercial ``v1.1.0`` sobre el corpus ``puente-unificado-obstruccion``.
 Cero dependencias externas: solo biblioteca estándar y los ayudantes exactos del
 paquete local (``json_canonico``/``sellar``), que tampoco usan ``float``.
 
@@ -12,6 +12,10 @@ Uso::
     python3 auditar_reticulo_pqc.py --salida r.json     # ruta del recibo
     python3 auditar_reticulo_pqc.py --strict            # fallo => INDETERMINADO
     python3 auditar_reticulo_pqc.py --verificar r.json  # re-sella y recomputa
+    python3 auditar_reticulo_pqc.py --informe-md        # Markdown del recibo ya
+                                                        # emitido (solo lectura)
+    python3 auditar_reticulo_pqc.py --paquete-b2b DIR   # paquete determinista
+    python3 auditar_reticulo_pqc.py --verificar-paquete DIR
 
 Códigos de salida::
 
@@ -55,6 +59,14 @@ Las comprobaciones son exactas y reproducibles:
   construcción vale ``0`` en potencias de dos: el coste es multiplicativo y
   no se amplifica con ``log2(k)``.  No es una comprobación que falle (una
   implementación conforme reduce entre términos); se publica como presupuesto.
+* ``entrada.margenes[*].presupuesto`` (diagnóstico ``H_UNI_180``): el mismo
+  presupuesto desglosado en los cuatro cuadrantes ``dominio x residuo``.  La
+  cota es ``C = m*b^2`` con ``m = n`` (dominio de coeficientes) o ``m = 3``
+  (basecase de grado 2: ``a0*b0 + a1*b1*zeta``) y ``b = (q-1)//2`` (residuo
+  centrado) o ``b = q`` (residuo perezoso, sin resta condicional).  Se
+  distingue el cuadrante que usan las implementaciones de referencia y se
+  publica ``m_max = floor((2^(w-1)-1)/q^2)``: el número máximo de términos
+  acumulables en el dominio de coeficientes con residuo perezoso.
 
 El contrato es *fail-closed*: un parámetro ausente o de tipo inválido produce
 ``INDETERMINADO`` y RC 2; bajo ``--strict`` cualquier comprobación fallida
@@ -75,13 +87,45 @@ sys.path.insert(0, os.path.join(RAIZ, "src"))
 from puente_unificado.exacto import (  # noqa: E402
     json_canonico,
     sellar,
+    sha256_texto,
     verificar_sello,
 )
 
 ESQUEMA = "AUDITORIA_RETICULO_PQC"
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 SALIDA_POR_DEFECTO = "AUDITORIA_PQC.json"
+INFORME_POR_DEFECTO = "INFORME_AUDITORIA_PQC.md"
+MANIFIESTO_POR_DEFECTO = "MANIFIESTO_B2B.json"
+ESQUEMA_MANIFIESTO = "MANIFIESTO_B2B"
 ANCHOS = ("int16", "int32", "int64")
+
+#: Dominios de acumulación y número de productos que se suman antes de reducir.
+#: ``coeficientes`` multiplica dos polinomios de grado ``n`` (``m = n``);
+#: ``ntt_basecase`` es el basecase de grado 2 de ML-KEM
+#: (``a0*b0 + a1*b1*zeta``: dos productos y una multiplicación por ``zeta``,
+#: luego ``m = 3`` es la cota exacta de la suma).
+DOMINIOS = (("coeficientes", "n"), ("ntt_basecase", 3))
+
+#: Regiones de residuo: ``centrado`` (``b = (q-1)//2``, tras resta
+#: condicional) frente a ``perezoso`` (``b = q``, sin resta condicional: así
+#: entra un coeficiente ``int16`` acotado por ``q`` en la NTT de referencia).
+RESIDUOS = ("centrado", "perezoso")
+
+#: Cuadrante que usan las implementaciones de referencia NIST: basecase sobre
+#: coeficientes ``int16`` acotados por ``q`` y reducción Montgomery/Barrett solo
+#: al final.  El resto de cuadrantes se publican como presupuesto contrario
+#: (*qué pasaría si*), no como acusación a ningún proveedor concreto.
+CUADRANTE_REFERENCIA = ("ntt_basecase", "perezoso")
+
+#: Aviso obligatorio en todo paquete emitido.  El sello detecta corrupción y
+#: edición accidental, no falsificación deliberada: quien pueda reescribir el
+#: recibo puede re-sellarlo.  La garantía fuerte es publicar el ``sha256`` del
+#: recibo fuera de banda (commit, tag anotado, CI).
+LIMITE_DEL_SELLO = (
+    "el sello sha256 detecta corrupcion y edicion accidental, no "
+    "falsificacion deliberada: quien pueda reescribir el recibo puede "
+    "re-sellarlo. La garantia fuerte es publicar fuera de banda el "
+    "sha256_recibo del manifiesto (commit, tag anotado o CI) y comparar.")
 
 #: Profundidades de encadenamiento sin reducción intermedia que se auditan.
 #: Son potencias de dos porque así el coste en bits es exactamente ``log2(k)``
@@ -309,6 +353,28 @@ def _auditar_parametros(p, nombre, familia, hallazgos):
             nombre, familia, "norma", "beta2_positivo",
             "beta2 > n", [p["beta2"], n], p["beta2"] > n,
             "la firma tiene 2n coeficientes; la cota debe exceder n"))
+        # Cota L2 exacta: la verificación de Falcon compara el cuadrado de la
+        # norma con el entero floor(beta^2); nunca extrae la raíz, de modo que
+        # el umbral es exacto y el presupuesto que importa es el del acumulador
+        # de esa comparación.
+        b_falcon = (q - 1) // 2
+        cuadrados = b_falcon * b_falcon
+        caja = n * cuadrados
+        hallazgos.append(_hallazgo(
+            nombre, familia, "norma", "beta2_bajo_caja_centrada",
+            "beta2 < n*b^2 con b=(q-1)/2", caja, p["beta2"] < caja,
+            "la cota L2 declarada queda por debajo del peor caso de la caja "
+            "de coeficientes (n*b^2 = %d)" % caja))
+        hallazgos.append(_hallazgo(
+            nombre, familia, "norma", "cuadrado_cabe_en_int32",
+            "b^2 < 2^31", cuadrados, cuadrados < (1 << 31),
+            "la verificación acumula cuadrados de coeficientes acotados por "
+            "b=(q-1)/2; b^2 = %d debe caber en el acumulador" % cuadrados))
+        hallazgos.append(_hallazgo(
+            nombre, familia, "norma", "suma_cabe_en_int64",
+            "n*b^2 < 2^63", caja, caja < (1 << 63),
+            "||s||^2 es una suma entera de n*b^2 en el peor caso: con 64 bits "
+            "la comparación con floor(beta^2) es exacta y sin raíz ni float"))
 
 
 def _kmax(cota, ancho, con_signo=True):
@@ -381,6 +447,125 @@ def _cadena(p, familia, cota_base):
     }
 
 
+def _b_residuo(q, residuo):
+    """Magnitud máxima del coeficiente en cada región de residuo."""
+    return (q - 1) // 2 if residuo == "centrado" else q
+
+
+def _terminos(p, dominio):
+    """Número de productos que se acumulan antes de reducir en cada dominio."""
+    return p["n"] if dominio == "coeficientes" else 3
+
+
+def _reducciones(k, kmax):
+    """Reducciones necesarias para acumular ``k`` productos con ``k_max``."""
+    if kmax <= 0:
+        return None
+    return -(-k // kmax)
+
+
+def _envolver(valor, ancho):
+    """Envuelve ``valor`` en complemento a dos de ``ancho`` (desbordamiento)."""
+    bits = _ancho_bits(ancho)
+    modulo = 1 << bits
+    medio = 1 << (bits - 1)
+    return ((valor + medio) % modulo) - medio
+
+
+def _cuadrante(p, dominio, residuo):
+    """Presupuesto exacto de un cuadrante ``dominio x residuo``.
+
+    ``C = m*b^2`` es la cota de magnitud del acumulador tras ``m`` productos,
+    de modo que ``k_max = floor((2^(w-1)-1)/C)`` es el número de multiplicaciones
+    encadenables sin reducción intermedia.  ``k_max = 0`` significa que **ni un
+    solo producto** cabe en ese ancho: el cuadrante es inviable, no lento.
+
+    ``ahorro_una_multiplicacion`` es el par exacto
+    ``[m - ceil(m/k_max), m]``: fracción de llamadas a reducción que se evita
+    al acumular los ``m`` productos de una multiplicación de una sola vez.
+    """
+    q = p["q"]
+    m = _terminos(p, dominio)
+    b = _b_residuo(q, residuo)
+    cota = m * b * b
+    bits = cota.bit_length()
+    con_signo = {a: _kmax(cota, a, True) for a in ANCHOS}
+    sin_signo = {a: _kmax(cota, a, False) for a in ANCHOS}
+    kmax = con_signo.get(p["ancho"], 0)
+    reducciones = _reducciones(m, kmax)
+    frontera = {}
+    for ancho in ANCHOS:
+        k = con_signo[ancho]
+        tope = (1 << (_ancho_bits(ancho) - 1)) - 1
+        frontera[ancho] = {
+            "k_max": k,
+            "cabe_en_k_max": k >= 1 and k * cota <= tope,
+            "envolvente_en_k_max_mas_1": _envolver((k + 1) * cota, ancho),
+            "exacta": (k * cota <= tope)
+                       and _envolver((k + 1) * cota, ancho) == (k + 1) * cota
+                       - (1 << _ancho_bits(ancho)),
+        }
+    return {
+        "dominio": dominio,
+        "residuo": residuo,
+        "terminos": m,
+        "b": b,
+        "cota": cota,
+        "bits": bits,
+        "k_max_con_signo": con_signo,
+        "k_max_sin_signo": sin_signo,
+        "k_max_en_ancho_declarado": kmax,
+        "acumulable": kmax >= 1,
+        "reducciones_una_multiplicacion": reducciones,
+        "ahorro_una_multiplicacion": (
+            [m - reducciones, m] if reducciones is not None else None),
+        "ahorro_maximo": ([kmax - 1, kmax] if kmax >= 1 else None),
+        "frontera": frontera,
+        "es_cuadrante_de_referencia": (dominio, residuo) == CUADRANTE_REFERENCIA,
+    }
+
+
+def _presupuesto(p, familia):
+    """Matriz completa ``dominio x residuo`` (diagnóstico ``H_UNI_180``).
+
+    Hallazgo estructural que motiva la matriz: como ``q = 2b+1``, se cumple
+    ``q^2 < 4.01*b^2``, de modo que el residuo perezoso cuesta exactamente
+    ``2`` bits de presupuesto en los tres ``q`` auditados y divide ``k_max``
+    por ``~4``.  En ``int32`` y dominio de coeficientes eso basta para pasar
+    de ``k_max = 3`` (centrado, ``q = 3329``) a ``k_max = 0`` (perezoso):
+    ``q^2*n`` supera ``2^31-1`` y el cuadrante no admite **ni un** producto.
+    Por eso el basecase de grado 2 no es una comodidad sino una condición de
+    representabilidad: con residuo perezoso hacen falta ``m <= m_max``
+    términos y ``m_max = floor((2^31-1)/q^2) = 193 < n = 256`` para ML-KEM.
+    """
+    if familia == "Falcon":
+        return {"aplica": False,
+                "motivo": "Falcon no multiplica en Z_q[X]/(X^n+1) con "
+                          "acumulador entero: usa FFT compleja y su cota es "
+                          "L2 global (beta2), auditada en 'norma'"}
+    q = p["q"]
+    cuadrantes = {}
+    for dominio, _ in DOMINIOS:
+        for residuo in RESIDUOS:
+            cuadrantes["%s/%s" % (dominio, residuo)] = _cuadrante(
+                p, dominio, residuo)
+    centrado = cuadrantes["coeficientes/centrado"]
+    perezoso = cuadrantes["coeficientes/perezoso"]
+    return {
+        "aplica": True,
+        "dominios": {d: _terminos(p, d) for d, _ in DOMINIOS},
+        "residuos": {r: _b_residuo(q, r) for r in RESIDUOS},
+        "cuadrantes": cuadrantes,
+        "cuadrante_de_referencia": "%s/%s" % CUADRANTE_REFERENCIA,
+        "coste_perezoso_bits": (perezoso["bits"] - centrado["bits"]),
+        "m_maximo_int32_perezoso": _kmax(q * q, "int32", True),
+        "m_maximo_int64_perezoso": _kmax(q * q, "int64", True),
+        "nota": "el residuo perezoso no lo usa ninguna implementacion "
+                "conforme en el dominio de coeficientes; se publica como "
+                "presupuesto contrario, no como defecto de un proveedor",
+    }
+
+
 def _auditar_desbordamiento(p, nombre, familia, hallazgos):
     q, n = p["q"], p["n"]
     b = (q - 1) // 2
@@ -400,6 +585,7 @@ def _auditar_desbordamiento(p, nombre, familia, hallazgos):
         "acumulacion": acumulacion,
         "por_ancho": {a: _margenes(producto, a) for a in ANCHOS},
         "cadena": _cadena(p, familia, acumulacion),
+        "presupuesto": _presupuesto(p, familia),
     }
 
 
@@ -484,6 +670,230 @@ def verificar_recibo(recibo):
 
 
 # --------------------------------------------------------------------------
+# informe Markdown y paquete B2B deterministas
+# --------------------------------------------------------------------------
+
+def informe_markdown(recibo):
+    """Render determinista del recibo: función pura, sin reloj ni rutas."""
+    r = recibo["resumen"]
+    entrada = recibo.get("entrada", {})
+    lineas = []
+    a = lineas.append
+    a("# Auditoría de parámetros PQC sobre retículos ciclotómicos")
+    a("")
+    a("Recibo determinista `%s` emitido por `auditar_reticulo_pqc.py`."
+      % recibo["version"])
+    a("Aritmética: %s." % recibo["aritmetica"])
+    a("Fuente de los parámetros: `%s`." % entrada.get("fuente", "?"))
+    a("")
+    a("| campo | valor |")
+    a("| --- | --- |")
+    a("| estado | **%s** |" % r["estado"])
+    a("| esquemas | %d |" % r["esquemas"])
+    a("| comprobaciones | %d |" % r["comprobaciones"])
+    a("| fallidas | %d |" % r["fallidas"])
+    a("| indeterminadas | %d |" % r["indeterminadas"])
+    a("| sha256 del recibo | `%s` |" % recibo["sha256"])
+    a("")
+    a("## 1. Parámetros auditados")
+    a("")
+    a("| esquema | familia | q | n | ancho |")
+    a("| --- | --- | --- | --- | --- |")
+    for esquema in entrada.get("esquemas", []):
+        a("| %s | %s | %s | %s | %s |"
+          % (esquema.get("nombre", "?"), esquema.get("familia", "?"),
+             esquema.get("q", "-"), esquema.get("n", "-"),
+             esquema.get("ancho", "-")))
+    a("")
+    a("## 2. Comprobaciones")
+    a("")
+    fallidas = [h for h in recibo.get("hallazgos", []) if not h["se_cumple"]]
+    if not fallidas:
+        a("Las %d comprobaciones se cumplen; ninguna falla."
+          % r["comprobaciones"])
+    else:
+        a("| id | comprobación | esperado | medido |")
+        a("| --- | --- | --- | --- |")
+        for h in fallidas:
+            a("| `%s` | %s | `%r` | `%r` |"
+              % (h["id"], h["comprobacion"], h["esperado"], h["medido"]))
+    a("")
+    a("## 3. Presupuesto de acarreos (H_UNI_179)")
+    a("")
+    a("Acumulación de `k` productos sin reducción intermedia. El desfase")
+    a("`bits(k*C) - bits(C) - floor(log2 k)` está siempre en `{0, 1}` y vale 0")
+    a("en potencias de dos: el coste es multiplicativo y exacto.")
+    a("")
+    a("| esquema | ancho | k_max int16 | k_max int32 | k_max int64 | requerido |")
+    a("| --- | --- | --- | --- | --- | --- |")
+    for nombre, margen in sorted(entrada.get("margenes", {}).items()):
+        cadena = margen.get("cadena", {})
+        if not cadena.get("aplica"):
+            continue
+        a("| %s | %s | %d | %d | %d | %d |"
+          % (nombre, cadena.get("ancho", "-"),
+             cadena["k_max_con_signo"]["int16"],
+             cadena["k_max_con_signo"]["int32"],
+             cadena["k_max_con_signo"]["int64"],
+             cadena["profundidad_requerida"]))
+    a("")
+    a("## 4. Dominio y residuo (H_UNI_180)")
+    a("")
+    a("Cota `C = m*b^2` con `m` términos acumulados y `b` la magnitud máxima")
+    a("del coeficiente. `k_max = 0` significa que ni un solo producto cabe en")
+    a("ese ancho: el cuadrante es inviable, no lento. `*` marca el cuadrante")
+    a("que usan las implementaciones de referencia (basecase con coeficientes")
+    a("acotados por `q` y reducción Montgomery/Barrett al final).")
+    a("")
+    a("| esquema | dominio | residuo | m | b | bits | k_max int16 | k_max int32 | k_max int64 | ref |")
+    a("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |")
+    for nombre, margen in sorted(entrada.get("margenes", {}).items()):
+        presupuesto = margen.get("presupuesto", {})
+        if not presupuesto.get("aplica"):
+            continue
+        for clave in sorted(presupuesto["cuadrantes"]):
+            c = presupuesto["cuadrantes"][clave]
+            a("| %s | %s | %s | %d | %d | %d | %d | %d | %d | %s |"
+              % (nombre, c["dominio"], c["residuo"], c["terminos"],
+                 c["b"], c["bits"], c["k_max_con_signo"]["int16"],
+                 c["k_max_con_signo"]["int32"],
+                 c["k_max_con_signo"]["int64"],
+                 "*" if c["es_cuadrante_de_referencia"] else ""))
+    a("")
+    for nombre, margen in sorted(entrada.get("margenes", {}).items()):
+        presupuesto = margen.get("presupuesto", {})
+        if not presupuesto.get("aplica"):
+            continue
+        a("- `%s`: el residuo perezoso cuesta %d bits y deja"
+          " `m_max(int32, perezoso) = %d` términos (frente a `n = %d`)"
+          % (nombre, presupuesto["coste_perezoso_bits"],
+             presupuesto["m_maximo_int32_perezoso"],
+             presupuesto["dominios"]["coeficientes"]))
+    a("")
+    a("## 5. Cota L_2 de Falcon")
+    a("")
+    falcon = [h for h in recibo.get("hallazgos", [])
+              if h["familia"] == "Falcon" and h["categoria"] == "norma"]
+    if falcon:
+        a("La verificación compara `||s||^2` con el entero `floor(beta^2)`:")
+        a("no se extrae ninguna raíz y no interviene ningún `float`.")
+        a("")
+        a("| esquema | comprobación | esperado | medido | se cumple |")
+        a("| --- | --- | --- | --- | --- |")
+        for h in falcon:
+            a("| %s | `%s` | `%r` | `%r` | %s |"
+              % (h["esquema"], h["comprobacion"], h["esperado"],
+                 h["medido"], "sí" if h["se_cumple"] else "no"))
+        a("")
+    a("## 6. Reproducción")
+    a("")
+    a("```")
+    a("python3 -B auditar_reticulo_pqc.py --verificar AUDITORIA_PQC.json")
+    a("python3 -B auditar_reticulo_pqc.py --verificar-paquete .")
+    a("```")
+    a("")
+    a("## 7. Límite del sello")
+    a("")
+    a(LIMITE_DEL_SELLO)
+    a("")
+    return "\n".join(lineas)
+
+
+def textos_paquete(recibo):
+    """Contenido exacto de los ficheros del paquete (sin reloj ni rutas)."""
+    return {
+        SALIDA_POR_DEFECTO: json_canonico(recibo) + "\n",
+        INFORME_POR_DEFECTO: informe_markdown(recibo),
+    }
+
+
+def construir_manifiesto(recibo, textos):
+    """Manifiesto sellado con el sha256 y el tamaño de cada fichero."""
+    archivos = [{"ruta": ruta,
+                 "bytes": len(textos[ruta].encode("utf-8")),
+                 "sha256": sha256_texto(textos[ruta])}
+                for ruta in sorted(textos)]
+    return sellar({
+        "esquema": ESQUEMA_MANIFIESTO,
+        "version": VERSION,
+        "sha256_recibo": recibo["sha256"],
+        "estado": recibo["resumen"]["estado"],
+        "comprobaciones": recibo["resumen"]["comprobaciones"],
+        "archivos": archivos,
+        "limite_del_sello": LIMITE_DEL_SELLO,
+    })
+
+
+def _escribir(ruta, texto):
+    with open(ruta, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(texto)
+
+
+def emitir_paquete(directorio, recibo):
+    """Escribe el paquete B2B determinista; devuelve el manifiesto."""
+    textos = textos_paquete(recibo)
+    manifiesto = construir_manifiesto(recibo, textos)
+    os.makedirs(directorio, exist_ok=True)
+    for ruta in sorted(textos):
+        _escribir(os.path.join(directorio, ruta), textos[ruta])
+    _escribir(os.path.join(directorio, MANIFIESTO_POR_DEFECTO),
+              json_canonico(manifiesto) + "\n")
+    return manifiesto
+
+
+def verificar_paquete(directorio):
+    """Comprueba el paquete byte a byte; devuelve ``(ok, motivos)``."""
+    motivos = []
+    try:
+        manifiesto = _leer(os.path.join(directorio, MANIFIESTO_POR_DEFECTO))
+    except (OSError, ValueError) as exc:
+        return False, ["no se pudo leer %s (%s)"
+                       % (MANIFIESTO_POR_DEFECTO, exc)]
+    if not isinstance(manifiesto, dict):
+        return False, ["manifiesto invalido"]
+    if manifiesto.get("esquema") != ESQUEMA_MANIFIESTO:
+        motivos.append("esquema distinto de %s" % ESQUEMA_MANIFIESTO)
+    if not verificar_sello(manifiesto):
+        motivos.append("sello del manifiesto invalido")
+    archivos = manifiesto.get("archivos")
+    if not isinstance(archivos, list) or not archivos:
+        return False, motivos + ["manifiesto sin archivos"]
+    textos = {}
+    for entrada in archivos:
+        ruta = entrada.get("ruta") if isinstance(entrada, dict) else None
+        if not isinstance(ruta, str) or os.path.basename(ruta) != ruta:
+            motivos.append("ruta no relativa en el manifiesto: %r" % (ruta,))
+            continue
+        try:
+            with open(os.path.join(directorio, ruta), "r", encoding="utf-8",
+                      newline="") as fh:
+                texto = fh.read()
+        except OSError as exc:
+            motivos.append("no se pudo leer %s (%s)" % (ruta, exc))
+            continue
+        textos[ruta] = texto
+        if sha256_texto(texto) != entrada.get("sha256"):
+            motivos.append("sha256 distinto en %s" % ruta)
+        if len(texto.encode("utf-8")) != entrada.get("bytes"):
+            motivos.append("tamano distinto en %s" % ruta)
+    texto_recibo = textos.get(SALIDA_POR_DEFECTO)
+    if texto_recibo is None:
+        return False, motivos + ["falta %s" % SALIDA_POR_DEFECTO]
+    try:
+        recibo = json.loads(texto_recibo)
+    except ValueError as exc:
+        return False, motivos + ["recibo ilegible (%s)" % exc]
+    ok, motivos_recibo = verificar_recibo(recibo)
+    motivos.extend(motivos_recibo)
+    if recibo.get("sha256") != manifiesto.get("sha256_recibo"):
+        motivos.append("sha256_recibo del manifiesto no coincide")
+    texto_informe = textos.get(INFORME_POR_DEFECTO)
+    if texto_informe is not None and texto_informe != informe_markdown(recibo):
+        motivos.append("el informe no reproduce desde el recibo")
+    return not motivos, motivos
+
+
+# --------------------------------------------------------------------------
 # CLI
 # --------------------------------------------------------------------------
 
@@ -512,6 +922,7 @@ def _imprimir(recibo):
                   % (h["id"], h["comprobacion"], h["esperado"],
                      h["medido"]))
     _imprimir_cadena(recibo)
+    _imprimir_presupuesto(recibo)
     print("sha256: %s" % recibo["sha256"])
 
 
@@ -535,6 +946,31 @@ def _imprimir_cadena(recibo):
                  c["k_max_con_signo"]["int64"], desfases))
 
 
+def _imprimir_presupuesto(recibo):
+    margenes = recibo.get("entrada", {}).get("margenes", {})
+    filas = [(n, m["presupuesto"]) for n, m in margenes.items()
+             if m.get("presupuesto", {}).get("aplica")]
+    if not filas:
+        return
+    print("presupuesto (H_UNI_180): C = m*b^2 y k_max con signo")
+    print("  %-13s %-13s %-9s %4s %6s %5s %7s %7s %7s %s"
+          % ("esquema", "dominio", "residuo", "m", "b", "bits",
+             "int16", "int32", "int64", "ref"))
+    for nombre, pr in filas:
+        for clave, c in pr["cuadrantes"].items():
+            print("  %-13s %-13s %-9s %4d %6d %5d %7d %7d %7d %s"
+                  % (nombre, c["dominio"], c["residuo"], c["terminos"],
+                     c["b"], c["bits"], c["k_max_con_signo"]["int16"],
+                     c["k_max_con_signo"]["int32"],
+                     c["k_max_con_signo"]["int64"],
+                     "*" if c["es_cuadrante_de_referencia"] else ""))
+    for nombre, pr in filas:
+        print("  %s: perezoso cuesta %d bits; m_max(int32, perezoso) = %d "
+              "(n = %d)"
+              % (nombre, pr["coste_perezoso_bits"],
+                 pr["m_maximo_int32_perezoso"], pr["dominios"]["coeficientes"]))
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(
         description="Auditor determinista de parámetros PQC sobre retículos.")
@@ -547,7 +983,43 @@ def main(argv=None):
                         help="cualquier violacion => INDETERMINADO y RC 2")
     parser.add_argument("--verificar", metavar="JSON",
                         help="verifica y recomputa un recibo existente")
+    parser.add_argument("--informe-md", metavar="MD", nargs="?",
+                        const=INFORME_POR_DEFECTO,
+                        help="renderiza el informe Markdown del recibo ya "
+                             "emitido en --salida, sin regenerarlo (por "
+                             "defecto %s); aborta con RC 1 si el recibo "
+                             "fue alterado" % INFORME_POR_DEFECTO)
+    parser.add_argument("--paquete-b2b", metavar="DIR",
+                        help="emite el paquete B2B determinista en DIR")
+    parser.add_argument("--verificar-paquete", metavar="DIR",
+                        help="verifica un paquete B2B byte a byte")
     args = parser.parse_args(argv)
+
+    if args.verificar_paquete:
+        ok, motivos = verificar_paquete(args.verificar_paquete)
+        print("verificacion del paquete: %s" % ("OK" if ok else "FALLO"))
+        for motivo in motivos:
+            print("  FALLA: %s" % motivo)
+        return 0 if ok else 1
+
+    if args.informe_md:
+        # Modo de solo lectura: el informe se renderiza desde el recibo que ya
+        # esta en disco y solo si su sello se reproduce.  No se regenera nada.
+        try:
+            recibo_md = _leer(args.salida)
+        except (OSError, ValueError) as exc:
+            print("INDETERMINADO: no se pudo leer %s (%s)"
+                  % (args.salida, exc))
+            return 2
+        ok, motivos = verificar_recibo(recibo_md)
+        if not ok:
+            print("RECHAZADO: recibo alterado o no reproducible")
+            for motivo in motivos:
+                print("  FALLA: %s" % motivo)
+            return 1
+        _escribir(args.informe_md, informe_markdown(recibo_md))
+        print("informe Markdown: %s" % args.informe_md)
+        return 0
 
     if args.verificar:
         try:
@@ -580,10 +1052,22 @@ def main(argv=None):
         fuente = "presets-nist"
 
     recibo = construir_recibo(esquemas, fuente)
-    with open(args.salida, "w", encoding="utf-8", newline="\n") as fh:
-        fh.write(json_canonico(recibo) + "\n")
+    _escribir(args.salida, json_canonico(recibo) + "\n")
     _imprimir(recibo)
-    return _codigo(recibo["resumen"], args.strict)
+    codigo = _codigo(recibo["resumen"], args.strict)
+
+    if codigo == 2 and args.paquete_b2b:
+        print("INDETERMINADO: no se emite el paquete B2B "
+              "(faltan parametros o se violo --strict)")
+        return 2
+
+    if args.paquete_b2b:
+        manifiesto = emitir_paquete(args.paquete_b2b, recibo)
+        print("paquete B2B: %s (estado %s, sha256_recibo %s)"
+              % (args.paquete_b2b, manifiesto["estado"],
+                 manifiesto["sha256_recibo"]))
+
+    return codigo
 
 
 if __name__ == "__main__":

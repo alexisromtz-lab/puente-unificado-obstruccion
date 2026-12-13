@@ -1,0 +1,32 @@
+{
+  "title": "Puente Unificado de Obstrucciones de Frontera: certificados enteros exactos y verificador autonomo",
+  "description": "<p>Corpus de matematicas discretas y algebra exacta con verificador autonomo sin dependencias externas: obstrucciones de frontera, homologia con torsion, trialidad de cosets, subreticulo E8 &cap; sigmaE8 con la construccion de Turyn para Lambda_24 (refutada como retículo de Leech), y el motor de cotas enteras exactas aplicado a la auditoria de parametros de criptografia post-cuantica (ML-KEM, ML-DSA, Falcon). Toda la aritmetica es entera (<code>int</code>/<code>Fraction</code>), sin coma flotante; cada recibo es JSON canonico sellado con SHA-256 y reproducible sin red ni reloj.</p>",
+  "creators": [
+    {
+      "name": "Roman Martinez, Jose Alexis",
+      "orcid": "0009-0001-9116-075X"
+    }
+  ],
+  "upload_type": "publication",
+  "publication_type": "preprint",
+  "access_right": "open",
+  "license": {
+    "id": "MIT"
+  },
+  "language": "spa",
+  "version": "v0.44.0",
+  "keywords": [
+    "topologia discreta",
+    "complejo de consistencia",
+    "homologia con torsion",
+    "forma normal de Smith",
+    "retículos",
+    "E8",
+    "Leech",
+    "criptografia post-cuantica",
+    "ML-KEM",
+    "ML-DSA",
+    "aritmetica exacta",
+    "verificador autonomo"
+  ]
+}
