@@ -4,8 +4,8 @@
 > externa está congelada hasta después del lanzamiento en HN. No se ha hecho
 > `git push` ni se ha enviado nada a Zenodo.
 
-Estado: `v0.44.0` (`1a674c4`) + auditor PQC `1.2.0`
-(`H_UNI_179`/`H_UNI_180`/`H_UNI_181`). Herramienta:
+Estado: `v0.44.0` (`1a674c4`) + auditor PQC `1.2.1`
+(`H_PQC_1`/`H_PQC_2`/`H_PQC_3`). Herramienta:
 `auditar_reticulo_pqc.py`. Verificación: `--verificar` y
 `--verificar-paquete` en RC 0; `pytest tests/test_auditor_reticulo_pqc.py`
 (41 pruebas).
@@ -45,7 +45,7 @@ construcción no produce el retículo de Leech (el mínimo `8` y `det = 2^22` lo
 refutan con dos enteros, no con una opinión). Un verificador independiente
 puede recomputar ambos números sin instalar nada.
 
-## 2. `H_UNI_179` — el desfase es un lema, no un dato empírico
+## 2. `H_PQC_1` — el desfase es un lema, no un dato empírico
 
 Al encadenar `k` productos sin reducción intermedia, el crecimiento en bits no
 se amplifica: como `bit_length(y) = floor(log2 y) + 1`,
@@ -59,7 +59,7 @@ el coste es multiplicativo y exacto. Por eso `k_max = floor((2^(w-1)-1)/C)` es
 una frontera **exacta**, no una estimación: en `k_max` cabe y en `k_max + 1`
 desborda (comprobado por envolvente en complemento a dos, no por muestreo).
 
-## 3. `H_UNI_180` — dominio `×` residuo: la tabla que importa
+## 3. `H_PQC_2` — dominio `×` residuo: la tabla que importa
 
 Cota `C = m·b²`, con `m` términos acumulados y `b` la magnitud máxima del
 coeficiente. `k_max` es con signo.
@@ -133,7 +133,7 @@ rutas relativas ordenadas y comparación byte a byte.
 - `docs/` y `.zenodo.json` son preparación local; no se publican hasta después
   del lunes.
 
-## 7. `H_UNI_181` — del anillo negacíclico a la NTT incompleta
+## 7. `H_PQC_3` — del anillo negacíclico a la NTT incompleta
 
 `H_UNI_177`/`H_UNI_178` viven en el retículo; el auditor vive en el anillo
 `F_q[X]/(X^n+1)`. El puente exacto entre ambos es la factorización de
@@ -180,4 +180,41 @@ Lectura exacta:
    representación. Presentarlo como un ataque sería el error fácil.
 
 El diagnóstico queda dentro del sello `sha256` del recibo y del paquete B2B
-(`entrada.margenes[*].anillo`), junto a `H_UNI_179`/`H_UNI_180`.
+(`entrada.margenes[*].anillo`), junto a `H_PQC_1`/`H_PQC_2`.
+
+## 8. Densidad y dirección del pegado (preparación de `H_UNI_179`)
+
+La densidad no se mide con el `det` del corpus: ese `det` es el **covolumen**
+`V` (determinante de una base), y `det(Gram) = V²`. Con norma mínima al
+cuadrado `m` y `n` par, la densidad de centro es
+
+```
+delta_c = (sqrt(m)/2)^n / V = m^(n/2) / (2^n * V).
+```
+
+| objeto | n | m | V | `delta_c` | cota citada |
+| --- | --- | --- | --- | --- | --- |
+| `L` (`v0.44.0`) | 8 | 4 | 16 | 1/16 | 1/16 (E8, Viazovska) |
+| `L³` | 24 | 4 | 2¹² | 1/4096 | 1 (Leech, Cohn–Kumar) |
+| `Λ` (`H_UNI_178`) | 24 | 8 | 2²² | **1/1024** | 1 |
+| Leech | 24 | 4 | 1 | 1 | 1 |
+
+Dos consecuencias exactas:
+
+1. **`Λ` es válido y disperso, no un imposible.** La expresión
+   `m^n/(4^n V)` da `4` para `Λ`, pero no es una densidad: usa el covolumen en
+   el hueco de `det(Gram)` y omite `2^n` (y `V_n`). Con la métrica correcta,
+   `delta_c = 2⁻¹⁰ ≤ 1`. Un falsificador de densidad en `n=24` sólo puede
+   rechazar retículos **demasiado densos** (por ejemplo `m=6, V=1`), nunca a
+   `Λ`.
+2. **`H_UNI_178` falla por dirección, no por densidad.** `Λ` es un
+   **subretículo** de `L³`: `[L³ : Λ] = 2²²/2¹² = 2¹⁰`. Para que Leech
+   contenga `L³` hace falta un **superretículo** de índice
+   `2¹²/1 = 2¹²`. El pegado correcto debe **añadir** `2¹²` clases (el tamaño
+   del código de Golay extendido `G24`), no restringirlas; por eso el mínimo
+   de `Λ` sube a `8` en lugar de bajar a `4`.
+
+El módulo aditivo `src/puente_unificado/densidad_reticulo.py` fija estas
+cuentas con `Fraction` y pruebas propias. No entra todavía en el recibo: eso
+exigirá un corte `v0.45.0` con la construcción positiva, no un parche sobre
+un bloque sellado.

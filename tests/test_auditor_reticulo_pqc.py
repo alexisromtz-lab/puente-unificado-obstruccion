@@ -1,4 +1,4 @@
-"""Pruebas del auditor PQC y de las hipótesis ``H_UNI_179``/``H_UNI_180``.
+"""Pruebas del auditor PQC y de las hipótesis ``H_PQC_1``/``H_PQC_2``/``H_PQC_3``.
 
 Cubre el presupuesto de acarreos encadenados: ``k_max`` exacto por ancho y la
 cota del desfase de encadenamiento, ``desfase(k) = bits(k*C) - bits(C) -
@@ -118,7 +118,7 @@ class PresetsTest(unittest.TestCase):
 
 
 class PresupuestoTest(unittest.TestCase):
-    """``H_UNI_180``: dominio x residuo con cotas exactas ``m*b^2``."""
+    """``H_PQC_2``: dominio x residuo con cotas exactas ``m*b^2``."""
 
     @staticmethod
     def _presupuestos():
@@ -234,7 +234,7 @@ class InformePaqueteTest(unittest.TestCase):
         dos = aud.informe_markdown(copy.deepcopy(recibo))
         self.assertEqual(uno, dos)
         self.assertIn(recibo["sha256"], uno)
-        self.assertIn("H_UNI_180", uno)
+        self.assertIn("H_PQC_2", uno)
         self.assertIn("Límite del sello", uno)
         self.assertNotIn("NaN", uno)
 
@@ -332,7 +332,7 @@ class ReciboTest(unittest.TestCase):
         self.assertTrue(motivos)
 
     def test_presupuesto_entra_en_el_sello(self):
-        """La matriz ``H_UNI_180`` queda cubierta por el sha256 del recibo."""
+        """La matriz ``H_PQC_2`` queda cubierta por el sha256 del recibo."""
         recibo = aud.construir_recibo([dict(p) for p in aud.PRESETS],
                                       "presets-nist")
         manipulado = copy.deepcopy(recibo)
@@ -352,7 +352,7 @@ class ReciboTest(unittest.TestCase):
 
 
 class AnilloTest(unittest.TestCase):
-    """``H_UNI_181``: factorización de ``X^n+1`` sobre ``F_q`` y NTT."""
+    """``H_PQC_3``: factorización de ``X^n+1`` sobre ``F_q`` y NTT."""
 
     @staticmethod
     def _anillos():

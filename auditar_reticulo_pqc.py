@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Auditor estático determinista de retículos para criptografía post-cuántica.
 
-Prototipo comercial ``v1.2.0`` sobre el corpus ``puente-unificado-obstruccion``.
+Prototipo comercial ``v1.2.1`` sobre el corpus ``puente-unificado-obstruccion``.
 Cero dependencias externas: solo biblioteca estándar y los ayudantes exactos del
 paquete local (``json_canonico``/``sellar``), que tampoco usan ``float``.
 
@@ -60,13 +60,13 @@ Las comprobaciones son exactas y reproducibles:
   ``deg mcd(X^n+1, X^(q^2)-X)``, calculados por aritmética polinomial exacta
   mod ``q``.  ML-KEM (``ord = 2``) usa ``128`` basecases cuadráticos; ML-DSA y
   Falcon (``ord = 1``) admiten NTT completa de ``n`` raíces.
-* ``entrada.margenes[*].cadena`` (diagnóstico ``H_UNI_179``): acumulación de
+* ``entrada.margenes[*].cadena`` (diagnóstico ``H_PQC_1``): acumulación de
   ``k`` productos NTT sin reducción intermedia.  Se mide ``k_max`` exacto por
   ancho y el ``desfase(k) = bits(k*C) - bits(C) - floor(log2 k)``, que por
   construcción vale ``0`` en potencias de dos: el coste es multiplicativo y
   no se amplifica con ``log2(k)``.  No es una comprobación que falle (una
   implementación conforme reduce entre términos); se publica como presupuesto.
-* ``entrada.margenes[*].presupuesto`` (diagnóstico ``H_UNI_180``): el mismo
+* ``entrada.margenes[*].presupuesto`` (diagnóstico ``H_PQC_2``): el mismo
   presupuesto desglosado en los cuatro cuadrantes ``dominio x residuo``.  La
   cota es ``C = m*b^2`` con ``m = n`` (dominio de coeficientes) o ``m = 3``
   (basecase de grado 2: ``a0*b0 + a1*b1*zeta``) y ``b = (q-1)//2`` (residuo
@@ -99,7 +99,7 @@ from puente_unificado.exacto import (  # noqa: E402
 )
 
 ESQUEMA = "AUDITORIA_RETICULO_PQC"
-VERSION = "1.2.0"
+VERSION = "1.2.1"
 SALIDA_POR_DEFECTO = "AUDITORIA_PQC.json"
 INFORME_POR_DEFECTO = "INFORME_AUDITORIA_PQC.md"
 MANIFIESTO_POR_DEFECTO = "MANIFIESTO_B2B.json"
@@ -401,7 +401,7 @@ def _kmax(cota, ancho, con_signo=True):
 def _cadena(p, familia, cota_base):
     """Diagnóstico de acumulación encadenada sin reducción intermedia.
 
-    Hipótesis ``H_UNI_179``.  Para un entero positivo ``C`` y una profundidad
+    Hipótesis ``H_PQC_1``.  Para un entero positivo ``C`` y una profundidad
     ``k``, como ``bit_length(y) = floor(log2 y) + 1``:
 
         bit_length(k*C) - bit_length(C) = floor(log2(k*C)) - floor(log2 C)
@@ -533,7 +533,7 @@ def _cuadrante(p, dominio, residuo):
 
 
 def _presupuesto(p, familia):
-    """Matriz completa ``dominio x residuo`` (diagnóstico ``H_UNI_180``).
+    """Matriz completa ``dominio x residuo`` (diagnóstico ``H_PQC_2``).
 
     Hallazgo estructural que motiva la matriz: como ``q = 2b+1``, se cumple
     ``q^2 < 4.01*b^2``, de modo que el residuo perezoso cuesta exactamente
@@ -597,7 +597,7 @@ def _auditar_desbordamiento(p, nombre, familia, hallazgos):
 
 
 # --------------------------------------------------------------------------
-# anillo negacíclico: X^n+1 sobre F_q (diagnóstico H_UNI_181)
+# anillo negacíclico: X^n+1 sobre F_q (diagnóstico H_PQC_3)
 # --------------------------------------------------------------------------
 
 def _es_primo(n):
@@ -699,7 +699,7 @@ def _grado_gcd_ciclotomico(q, n, d):
 def _auditar_anillo(p, nombre, familia, hallazgos):
     """Factorización de ``X^n+1`` sobre ``F_q`` y completitud de la NTT.
 
-    Hipótesis ``H_UNI_181``: con ``n = 2^k`` y ``q`` primo, ``X^n+1 = Phi_{2n}``
+    Hipótesis ``H_PQC_3``: con ``n = 2^k`` y ``q`` primo, ``X^n+1 = Phi_{2n}``
     se parte en ``phi(2n)/ord`` irreducibles de grado ``ord = ord_{2n}(q)``.  El
     caso ``ord = 2`` (ML-KEM) da ``n/2`` factores cuadráticos y ninguna raíz
     ``2n``-ésima primitiva: es la NTT incompleta que documentan FIPS 203.  El
@@ -915,7 +915,7 @@ def informe_markdown(recibo):
             a("| `%s` | %s | `%r` | `%r` |"
               % (h["id"], h["comprobacion"], h["esperado"], h["medido"]))
     a("")
-    a("## 3. Presupuesto de acarreos (H_UNI_179)")
+    a("## 3. Presupuesto de acarreos (H_PQC_1)")
     a("")
     a("Acumulación de `k` productos sin reducción intermedia. El desfase")
     a("`bits(k*C) - bits(C) - floor(log2 k)` está siempre en `{0, 1}` y vale 0")
@@ -934,7 +934,7 @@ def informe_markdown(recibo):
              cadena["k_max_con_signo"]["int64"],
              cadena["profundidad_requerida"]))
     a("")
-    a("## 4. Dominio y residuo (H_UNI_180)")
+    a("## 4. Dominio y residuo (H_PQC_2)")
     a("")
     a("Cota `C = m*b^2` con `m` términos acumulados y `b` la magnitud máxima")
     a("del coeficiente. `k_max = 0` significa que ni un solo producto cabe en")
@@ -967,7 +967,7 @@ def informe_markdown(recibo):
              presupuesto["m_maximo_int32_perezoso"],
              presupuesto["dominios"]["coeficientes"]))
     a("")
-    a("## 5. Anillo negacíclico (H_UNI_181)")
+    a("## 5. Anillo negacíclico (H_PQC_3)")
     a("")
     a("`X^n+1 = Phi_{2n}` sobre `F_q`. El orden `ord_{2n}(q)` fija el número")
     a("`phi(2n)/ord` y el grado `ord` de los irreducibles. Se certifica con")
@@ -1148,7 +1148,7 @@ def _imprimir_cadena(recibo):
              if m.get("cadena", {}).get("aplica")]
     if not filas:
         return
-    print("cadena (H_UNI_179): k_max con signo y desfase(k)")
+    print("cadena (H_PQC_1): k_max con signo y desfase(k)")
     print("  %-13s %-7s %6s %6s %6s  %s"
           % ("esquema", "ancho", "int16", "int32", "int64",
              "desfase k=1,2,4,8,16"))
@@ -1168,7 +1168,7 @@ def _imprimir_presupuesto(recibo):
              if m.get("presupuesto", {}).get("aplica")]
     if not filas:
         return
-    print("presupuesto (H_UNI_180): C = m*b^2 y k_max con signo")
+    print("presupuesto (H_PQC_2): C = m*b^2 y k_max con signo")
     print("  %-13s %-13s %-9s %4s %6s %5s %7s %7s %7s %s"
           % ("esquema", "dominio", "residuo", "m", "b", "bits",
              "int16", "int32", "int64", "ref"))
@@ -1193,7 +1193,7 @@ def _imprimir_anillo(recibo):
              if m.get("anillo", {}).get("aplica")]
     if not filas:
         return
-    print("anillo (H_UNI_181): X^n+1 sobre F_q, orden y factorizacion")
+    print("anillo (H_PQC_3): X^n+1 sobre F_q, orden y factorizacion")
     print("  %-13s %6s %6s %7s %7s %6s %6s %7s %s"
           % ("esquema", "q", "n", "ord_2n", "phi_2n", "fact", "grado",
              "gcd_xq", "ntt"))
