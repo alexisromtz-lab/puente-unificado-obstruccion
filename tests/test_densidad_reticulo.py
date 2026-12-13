@@ -134,6 +134,83 @@ class MetricaIngenuaTest(unittest.TestCase):
         self.assertLessEqual(cuadrado, 1)
 
 
+class DensidadCuadradaTest(unittest.TestCase):
+    """``delta_c**2 = m**n / (4**n * V**2)`` y falsificador fail-closed."""
+
+    def test_turyn(self):
+        self.assertEqual(dr.delta_cuadrado(24, 8, 2 ** 22),
+                         Fraction(1, 2 ** 20))
+        self.assertEqual(dr.delta_cuadrado(24, 8, 2 ** 11), 4)
+
+    def test_e8_y_d4(self):
+        self.assertEqual(dr.delta_cuadrado(8, 2, 1), Fraction(1, 256))
+        self.assertEqual(dr.delta_cuadrado(8, 4, 16), Fraction(1, 256))
+        self.assertEqual(dr.delta_cuadrado(4, 2, 2), Fraction(1, 64))
+
+    def test_leech_y_l3(self):
+        self.assertEqual(dr.delta_cuadrado(24, 4, 1), Fraction(1, 1))
+        self.assertEqual(dr.delta_cuadrado(24, 4, 2 ** 12),
+                         Fraction(1, 2 ** 24))
+
+    def test_a2_por_gram(self):
+        self.assertEqual(dr.delta_cuadrado_gram(2, 2, 3),
+                         Fraction(1, 12))
+
+    def test_cotas_exactas(self):
+        esperado = {
+            1: Fraction(1, 4),
+            2: Fraction(1, 12),
+            3: Fraction(1, 32),
+            4: Fraction(1, 64),
+            8: Fraction(1, 256),
+            24: Fraction(1, 1),
+        }
+        for n, cota in esperado.items():
+            self.assertEqual(dr.cota_optima_cuadrado(n), cota)
+            self.assertEqual(dr.cota_densidad_cuadrado(n), (cota, "exacta"))
+
+    def test_blichfeldt_en_dimension_sin_cota(self):
+        self.assertIsNone(dr.cota_optima_cuadrado(12))
+        cota, tipo = dr.cota_densidad_cuadrado(12)
+        self.assertEqual(tipo, "blichfeldt")
+        self.assertIsInstance(cota, Fraction)
+        self.assertGreater(cota, 0)
+        self.assertLess(cota, 1)
+
+    def test_blichfeldt_acepta_y_rechaza(self):
+        self.assertEqual(dr.evaluar_densidad(12, 2, 2 ** 6)["rc"], 0)
+        self.assertEqual(dr.evaluar_densidad(12, 4, 1)["rc"], 2)
+
+    def test_tabla(self):
+        tabla = dr.tabla_densidades()
+        self.assertEqual(len(tabla), 10)
+        nombres = [f["nombre"] for f in tabla]
+        for nombre in ("D4", "E8", "Leech", "Lambda_Turyn"):
+            self.assertIn(nombre, nombres)
+        validos = [f for f in tabla
+                   if f["nombre"] != "imposible_24_8_2_11"]
+        self.assertTrue(all(f["rc"] == 0 and f["cumple"] for f in validos))
+        imposible = next(f for f in tabla
+                         if f["nombre"] == "imposible_24_8_2_11")
+        self.assertEqual(imposible["rc"], 2)
+        self.assertFalse(imposible["cumple"])
+        self.assertEqual(imposible["delta2"], 4)
+
+    def test_entrada_invalida_rc2(self):
+        for args in ((0, 1, 1), (24, 0, 1), (24, 8, 0),
+                     (24, True, 1), (24, 8, 1.5)):
+            ficha = dr.evaluar_densidad(*args)
+            self.assertEqual(ficha["rc"], 2)
+            self.assertFalse(ficha["cumple"])
+            self.assertIsNone(ficha["delta2"])
+
+    def test_sin_float_tabla(self):
+        tabla = dr.tabla_densidades()
+        self.assertFalse(contiene_float(tabla))
+        self.assertFalse(contiene_ruta_absoluta(tabla))
+        self.assertEqual(a_jsonable(tabla), a_jsonable(dr.tabla_densidades()))
+
+
 class LimpiezaTest(unittest.TestCase):
     def test_sin_float_ni_rutas(self):
         ficha = dr.diagnostico_turyn()

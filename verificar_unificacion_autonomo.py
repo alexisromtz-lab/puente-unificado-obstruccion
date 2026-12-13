@@ -175,6 +175,7 @@ script prueba integridad, forma y coherencia interna con un unico archivo.
 import hashlib
 import itertools
 import json
+import math
 import os
 import sys
 from fractions import Fraction
@@ -15176,6 +15177,94 @@ def _indice_comprobaciones(recibo, indice):
     return comprobaciones
 
 
+# ---------------------------------------------------------------------------
+# Densidad exacta (preparacion H_UNI_179, independiente del paquete)
+# ---------------------------------------------------------------------------
+
+COTAS_DENSIDAD_CUADRADO = {
+    1: Fraction(1, 4),
+    2: Fraction(1, 12),
+    3: Fraction(1, 32),
+    4: Fraction(1, 64),
+    8: Fraction(1, 256),
+    24: Fraction(1, 1),
+}
+
+
+def _densidad_delta2(n, min_sq, covol):
+    """``delta_c**2 = min_sq**n / (4**n * covol**2)`` exacta."""
+    return Fraction(min_sq ** n, (4 ** n) * covol ** 2)
+
+
+def _densidad_volumen_bola2(n):
+    """``(C_n, potencia)`` con ``V_n**2 = C_n * pi**potencia``."""
+    k = n // 2
+    if n % 2 == 0:
+        return Fraction(1, math.factorial(k) ** 2), 2 * k
+    numerador = (2 ** (2 * k + 2)) * math.factorial(k + 1)
+    denominador = math.factorial(2 * k + 2)
+    return Fraction(numerador ** 2, denominador ** 2), 2 * k
+
+
+def _densidad_cota_blichfeldt(n):
+    """Blichfeldt: ``Delta <= (n+2)/2 * 2**(-n/2)``, convertida con pi>157/50."""
+    c_n, potencia = _densidad_volumen_bola2(n)
+    inv_volumen2 = Fraction(1, 1) / (
+        c_n * Fraction(157, 50) ** potencia)
+    b2 = Fraction((n + 2) ** 2, 4) * Fraction(1, 2 ** n)
+    return b2 * inv_volumen2
+
+
+def _densidad_cota(n):
+    exacta = COTAS_DENSIDAD_CUADRADO.get(n)
+    if exacta is not None:
+        return exacta, "exacta"
+    return _densidad_cota_blichfeldt(n), "blichfeldt"
+
+
+def _densidad_comprobaciones():
+    """Falsificador de densidad fail-closed (``RC 0``/``RC 2``)."""
+    comprobaciones = []
+
+    def check(nombre, ok, detalle=None):
+        comprobaciones.append((nombre, bool(ok), detalle))
+
+    casos = (
+        ("A1", 1, 1, 1),
+        ("A2", 2, 2, 3),  # se pasa det(Gram), no covolumen
+        ("FCC_D3", 3, 2, 2),
+        ("D4", 4, 2, 2),
+        ("E8", 8, 2, 1),
+        ("L_sqrt2_E8", 8, 4, 16),
+        ("L3", 24, 4, 2 ** 12),
+        ("Lambda_Turyn", 24, 8, 2 ** 22),
+        ("Leech", 24, 4, 1),
+    )
+    for nombre, n, min_sq, valor in casos:
+        if nombre == "A2":
+            delta2 = Fraction(min_sq ** n, (4 ** n) * valor)
+        else:
+            delta2 = _densidad_delta2(n, min_sq, valor)
+        cota, tipo = _densidad_cota(n)
+        check("densidad_%s" % nombre, delta2 <= cota,
+              (str(delta2), str(cota), tipo))
+
+    delta_turyn = _densidad_delta2(24, 8, 2 ** 22)
+    check("densidad_turyn_delta2",
+          delta_turyn == Fraction(1, 2 ** 20), str(delta_turyn))
+    imposible = _densidad_delta2(24, 8, 2 ** 11)
+    cota24, _ = _densidad_cota(24)
+    check("densidad_imposible_rc2", imposible > cota24, str(imposible))
+
+    cota12, tipo12 = _densidad_cota(12)
+    check("densidad_blichfeldt_tipo", tipo12 == "blichfeldt", tipo12)
+    check("densidad_blichfeldt_rechaza",
+          _densidad_delta2(12, 4, 1) > cota12)
+    check("densidad_blichfeldt_acepta",
+          _densidad_delta2(12, 2, 2 ** 6) <= cota12)
+    return comprobaciones
+
+
 def verificar(recibo, indice=None):
     comprobaciones = []
 
@@ -18817,6 +18906,11 @@ def verificar(recibo, indice=None):
         "dimension": 8, "cota": 20, "cosets": 4, "leyes": 2})
     check("tl_todas", tl.get("todas") is True
           and tl_auto.get("todas") is True)
+
+    try:
+        comprobaciones.extend(_densidad_comprobaciones())
+    except (ArithmeticError, ValueError, TypeError, ZeroDivisionError) as exc:
+        check("densidad_excepcion", False, repr(exc))
 
     consistencia = recibo.get("consistencia", {})
     afirmaciones = consistencia.get("afirmaciones", [])

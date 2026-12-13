@@ -12,6 +12,7 @@ import copy
 import os
 import sys
 import unittest
+from fractions import Fraction
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(RAIZ, "src"))
@@ -148,6 +149,55 @@ class TurynLeechTest(unittest.TestCase):
         bloque = self._mutar(("turyn", "minimo"), 4)
         self.assertFalse(all(c["se_cumple"]
                              for c in _estructura_tl(bloque)))
+
+    # -- HNF 24x24 y densidad ---------------------------------------------
+    def test_hnf_24x24(self):
+        datos = tl.diagnostico_hnf()
+        self.assertEqual(datos["det_l"], 16)
+        self.assertEqual(datos["filas_coords"], 24)
+        self.assertEqual(datos["det_coords"], 2 ** 10)
+        self.assertEqual(datos["filas_hnf"], 24)
+        self.assertEqual(datos["det_hnf"], 2 ** 22)
+        self.assertEqual(datos["covol"], 2 ** 22)
+        self.assertEqual(datos["covol"], self.datos["turyn"]["det"])
+        self.assertEqual(datos["rango_congruencias"], 10)
+        self.assertEqual(datos["nucleo_congruencias"], 14)
+        self.assertFalse(contiene_float(datos))
+        self.assertFalse(contiene_ruta_absoluta(datos))
+
+    def test_norma12_desglose(self):
+        datos = tl.diagnostico_norma12()
+        self.assertEqual(datos["norma8_vectores"], 2160)
+        self.assertEqual(datos["norma8_en_M"], 624)
+        self.assertEqual(datos["raices_en_M"], 48)
+        self.assertEqual(datos["tipo_444"], 13056)
+        self.assertEqual(datos["tipo_840"], 2304)
+        self.assertEqual(set(datos["ordenados"].values()), {384})
+        self.assertEqual(datos["por_par"],
+                         {"xy": 768, "xz": 768, "yz": 768})
+        self.assertEqual(datos["total"], 15360)
+        self.assertEqual(datos["total"],
+                         self.datos["turyn"]["norma12"] + datos["tipo_840"])
+        self.assertEqual(datos["det"], 2 ** 22)
+        self.assertFalse(contiene_float(datos))
+
+    def test_densidad_turyn(self):
+        self.assertEqual(tl.densidad_covolumen(24, 8, 2 ** 22),
+                         Fraction(1, 2 ** 20))
+        ficha = tl.verificar_densidad_reticulo(24, 8, 2 ** 22)
+        self.assertEqual(ficha["rc"], 0)
+        self.assertTrue(ficha["cumple"])
+        imposible = tl.verificar_densidad_reticulo(24, 8, 2 ** 11)
+        self.assertEqual(imposible["rc"], 2)
+        self.assertEqual(imposible["delta2"], 4)
+
+    def test_tabla_densidades(self):
+        tabla = tl.tabla_densidades_reticulo()
+        self.assertEqual(len(tabla), 10)
+        validos = [f for f in tabla
+                   if f["nombre"] != "imposible_24_8_2_11"]
+        self.assertTrue(all(f["rc"] == 0 for f in validos))
+        self.assertTrue(any(f["nombre"] == "Lambda_Turyn" for f in tabla))
 
     # -- indice y version --------------------------------------------------
     def test_indice_aditivo(self):

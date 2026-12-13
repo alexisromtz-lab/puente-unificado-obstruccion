@@ -5,7 +5,8 @@
 > `git push` ni se ha enviado nada a Zenodo.
 
 Estado: `v0.44.0` (`1a674c4`) + auditor PQC `1.2.1`
-(`H_PQC_1`/`H_PQC_2`/`H_PQC_3`). Herramienta:
+(`H_PQC_1`/`H_PQC_2`/`H_PQC_3`) + preparación local `H_UNI_179`
+(densidad, no sellada). Herramienta:
 `auditar_reticulo_pqc.py`. Verificación: `--verificar` y
 `--verificar-paquete` en RC 0; `pytest tests/test_auditor_reticulo_pqc.py`
 (41 pruebas).
@@ -184,37 +185,90 @@ El diagnóstico queda dentro del sello `sha256` del recibo y del paquete B2B
 
 ## 8. Densidad y dirección del pegado (preparación de `H_UNI_179`)
 
+> Esta sección es preparación local. No entra en el recibo sellado de
+> `v0.44.0`; el corte `v0.45.0` exigirá la construcción positiva de Leech.
+
 La densidad no se mide con el `det` del corpus: ese `det` es el **covolumen**
 `V` (determinante de una base), y `det(Gram) = V²`. Con norma mínima al
-cuadrado `m` y `n` par, la densidad de centro es
+cuadrado `m` (convención: `turyn.minimo = 8`) y `n` entero positivo,
 
 ```
-delta_c = (sqrt(m)/2)^n / V = m^(n/2) / (2^n * V).
+delta_c    = (sqrt(m)/2)^n / V = m^(n/2) / (2^n * V)      (n par)
+delta_c²   = m^n / (4^n * V²)                            (cualquier n)
 ```
 
-| objeto | n | m | V | `delta_c` | cota citada |
-| --- | --- | --- | --- | --- | --- |
-| `L` (`v0.44.0`) | 8 | 4 | 16 | 1/16 | 1/16 (E8, Viazovska) |
-| `L³` | 24 | 4 | 2¹² | 1/4096 | 1 (Leech, Cohn–Kumar) |
-| `Λ` (`H_UNI_178`) | 24 | 8 | 2²² | **1/1024** | 1 |
-| Leech | 24 | 4 | 1 | 1 | 1 |
+La segunda forma es la que se compara con las cotas; no requiere extraer
+raíces y es exacta en `int`/`Fraction`. El error que produce `4` para `Λ` es
+usar `V` en el hueco de `V²`: `m^n/(4^n V)` no es una densidad.
 
-Dos consecuencias exactas:
+### 8.1 Tabla de densidades verificadas
 
-1. **`Λ` es válido y disperso, no un imposible.** La expresión
-   `m^n/(4^n V)` da `4` para `Λ`, pero no es una densidad: usa el covolumen en
-   el hueco de `det(Gram)` y omite `2^n` (y `V_n`). Con la métrica correcta,
-   `delta_c = 2⁻¹⁰ ≤ 1`. Un falsificador de densidad en `n=24` sólo puede
-   rechazar retículos **demasiado densos** (por ejemplo `m=6, V=1`), nunca a
-   `Λ`.
-2. **`H_UNI_178` falla por dirección, no por densidad.** `Λ` es un
-   **subretículo** de `L³`: `[L³ : Λ] = 2²²/2¹² = 2¹⁰`. Para que Leech
-   contenga `L³` hace falta un **superretículo** de índice
-   `2¹²/1 = 2¹²`. El pegado correcto debe **añadir** `2¹²` clases (el tamaño
-   del código de Golay extendido `G24`), no restringirlas; por eso el mínimo
-   de `Λ` sube a `8` en lugar de bajar a `4`.
+| objeto | n | m | V | `det(Gram)` | `delta_c²` | cota `delta_c²` |
+| --- | --- | --- | --- | --- | --- | --- |
+| `A1` | 1 | 1 | 1 | 1 | 1/4 | 1/4 exacta |
+| `A2` | 2 | 2 | √3 | 3 | 1/12 | 1/12 exacta |
+| `FCC`/`D3` | 3 | 2 | 2 | 4 | 1/32 | 1/32 exacta |
+| `D4` | 4 | 2 | 2 | 4 | 1/64 | 1/64 exacta |
+| `E8` | 8 | 2 | 1 | 1 | 1/256 | 1/256 exacta |
+| `L = √2 E8` | 8 | 4 | 16 | 256 | 1/256 | 1/256 exacta |
+| `L³` | 24 | 4 | 2¹² | 2²⁴ | 2⁻²⁴ | 1 exacta |
+| `Λ` (`H_UNI_178`) | 24 | 8 | 2²² | 2⁴⁴ | **2⁻²⁰** | 1 exacta |
+| Leech | 24 | 4 | 1 | 1 | 1 | 1 exacta |
+| imposible | 24 | 8 | 2¹¹ | 2²² | **4** | 1 exacta → RC 2 |
 
-El módulo aditivo `src/puente_unificado/densidad_reticulo.py` fija estas
-cuentas con `Fraction` y pruebas propias. No entra todavía en el recibo: eso
-exigirá un corte `v0.45.0` con la construcción positiva, no un parche sobre
-un bloque sellado.
+`Λ` es válido y disperso (`2⁻²⁰ ≤ 1`); el par `(24, 8, 2¹¹)` viola la cota y
+el falsificador lo rechaza con `RC 2`. Las cotas son óptimas entre retículos
+en `n = 1, 2, 4` y entre todos los empaquetados en `n = 3, 8, 24` (Gauss/Hales,
+Viazovska, Cohn–Kumar–Viazovska). Para `n ∉ {1,2,3,4,8,24}` se usa la cota de
+Blichfeldt sobre la densidad de empaquetamiento,
+
+```
+Delta <= (n+2)/2 * 2^(-n/2),
+```
+
+convertida a `delta_c²` con `π > 157/50`; es válida pero no óptima, por eso las
+dimensiones conocidas usan siempre su cota exacta.
+
+### 8.2 HNF 24×24 sin `dim_h`
+
+En coordenadas de `L³`, `Λ = {c ∈ Z²⁴ : A c ≡ 0 (mod 2)}`, con `A` de rango
+`10` sobre `F2`. El núcleo tiene `14` generadores; junto con `2e_i`
+(`i = 1..24`) genera `Λ`. La HNF de esos `38` generadores en `Z²⁴` tiene
+`det = 2¹⁰`; al multiplicar por `det(L)³ = 2¹²`, `covol(Λ) = 2²²`. La HNF
+física 24×24 (vectores en `R²⁴`) confirma directamente `det = 2²²`. Esta ruta
+no usa `dim_h = 6` y coincide con el recibo sellado.
+
+### 8.3 Norma 12: `13 056 + 2 304 = 15 360`
+
+El campo `turyn.norma12 = 13 056` del recibo sellado cuenta **solo** los
+vectores de tipo `(4,4,4)` (tres raíces). La capa completa de norma `12` en
+`Λ` tiene además `2 304` vectores de tipo `(8,4,0)`:
+
+* `768` por cada par de bloques `(x,y)`, `(x,z)`, `(y,z)`;
+* `768 = 384 + 384`, los dos órdenes de `(8,4)` en el par;
+* total: `13 056 + 2 304 = 15 360`.
+
+No hay vectores de tipo `(12,0,0)`: si `x ∈ 2L` y `norma(x) = 12`, entonces
+`x/2 ∈ L` tendría norma `3`, y la serie theta de `L = √2 E8` no tiene norma
+`3`. El campo sellado `turyn.norma12 = 13 056` **no se modifica**; el desglose
+se publica como diagnóstico aditivo (`diagnostico_norma12`).
+
+### 8.4 Reproducción de esta sección
+
+```
+python3 -B -m pytest tests/test_densidad_reticulo.py tests/test_turyn_leech.py -q
+python3 -B - <<'PY'
+import sys
+sys.path.insert(0, "src")
+from puente_unificado import turyn_leech as tl
+print(tl.diagnostico_hnf())
+print(tl.diagnostico_norma12())
+print(tl.tabla_densidades_reticulo())
+PY
+```
+
+El módulo `src/puente_unificado/densidad_reticulo.py` contiene el falsificador
+puro; `turyn_leech.py` lo expone y conecta `diagnostico_hnf` y
+`diagnostico_norma12`. Ninguno de estos diagnósticos entra todavía en el
+recibo: eso exigirá un corte `v0.45.0` con la construcción positiva de Leech,
+no un parche sobre un bloque sellado.

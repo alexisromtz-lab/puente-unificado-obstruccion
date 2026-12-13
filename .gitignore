@@ -1,4 +1,5 @@
 __pycache__/
 *.pyc
 RECIBO_UNIFICADO_CORPUS.json
+AUDITORIA_PQC.json
 .puente_cache/

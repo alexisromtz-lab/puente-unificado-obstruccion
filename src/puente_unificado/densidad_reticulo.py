@@ -16,22 +16,28 @@ no invariante de escala) es
 
     delta_c = rho**n / V = m**(n/2) / (2**n * V)        (n par, m entero).
 
-La densidad de empaquetamiento es ``delta = V_n * delta_c``, donde ``V_n`` es
-el volumen de la bola unitaria; ``delta`` sí es invariante de escala.  Por eso
-no se puede comparar ``delta_c`` con ``delta_max`` sin el factor ``V_n``.
+Su cuadrado es la forma que se compara con las cotas de este módulo:
 
-Cotas óptimas exactas que se citan aquí (no universales):
+    delta_c**2 = m**n / (4**n * V**2).
 
-* ``n = 8``: ``E8`` es el empaquetamiento de retículos más denso (Viazovska,
-  2016), luego ``delta_c <= 1/16``.
-* ``n = 24``: el retículo de Leech es el más denso (Cohn & Kumar, 2009), luego
-  ``delta_c <= 1``.
+La densidad de empaquetamiento es ``Delta = V_n * delta_c``, donde ``V_n`` es
+el volumen de la bola unitaria; ``Delta`` sí es invariante de escala.  Por eso
+no se puede comparar ``delta_c**2`` con una cota de ``Delta`` sin el factor
+``V_n**2`` que usa :func:`cota_blichfeldt_cuadrado`.
 
-Para otras dimensiones no se aplica ninguna cota exacta en este módulo y
-``dentro_de_cota`` devuelve ``None`` (no se inventa un ``delta_max``).
+Cotas óptimas exactas de ``delta_c**2`` que se citan aquí (no universales):
+``A1 = 1/4``, ``A2 = 1/12``, ``FCC = 1/32``, ``D4 = 1/64``, ``E8 = 1/256`` y
+Leech ``= 1``.  En dimensiones sin cota exacta se usa la cota de Blichfeldt
+sobre la densidad de empaquetamiento,
+
+    Delta <= (n+2)/2 * 2**(-n/2),
+
+convertida a ``delta_c**2`` con ``pi > 157/50`` (racional exacto).  La cota de
+Blichfeldt es válida en toda dimensión pero no es óptima; por eso las
+dimensiones conocidas usan siempre su cota exacta.
 
 Consecuencia exacta para ``v0.44.0``: ``Lambda`` tiene
-``delta_c = 8**12 / (2**24 * 2**22) = 2**-10 = 1/1024 <= 1``: es un retículo
+``delta_c**2 = 8**24 / (4**24 * (2**22)**2) = 2**-20 <= 1``: es un retículo
 válido y **disperso**, no un imposible.  La razón por la que no es Leech es
 direccional: ``Lambda`` es un **subretículo** de ``L**3`` de índice ``2**10``
 (``V`` pasa de ``2**12`` a ``2**22``), mientras que Leech tendría que ser un
@@ -40,6 +46,7 @@ direccional: ``Lambda`` es un **subretículo** de ``L**3`` de índice ``2**10``
 """
 
 from fractions import Fraction
+from math import factorial as _factorial
 
 #: Covolúmenes exactos del bloque ``turyn_leech`` (determinante de la base).
 COVOL_L = 16
@@ -58,6 +65,182 @@ MIN_LEECH = 4
 
 #: Cotas óptimas de densidad de centro (teoremas citados en el docstring).
 COTAS_OPTIMAS = {8: Fraction(1, 16), 24: Fraction(1, 1)}
+
+#: Cotas óptimas exactas de ``delta**2`` para retículos en dimensiones
+#: conocidas.  ``delta**2`` es el cuadrado de la densidad de centro.
+COTAS_OPTIMAS_CUADRADO = {
+    1: Fraction(1, 4),      # A1
+    2: Fraction(1, 12),     # A2 hexagonal
+    3: Fraction(1, 32),     # FCC/D3 (Gauss; Hales entre todos los empaquetados)
+    4: Fraction(1, 64),     # D4 (Korkine-Zolotareff, retículos)
+    8: Fraction(1, 256),    # E8 (Viazovska)
+    24: Fraction(1, 1),     # Leech (Cohn-Kumar)
+}
+
+
+def delta_cuadrado(n, min_sq, covol):
+    """``delta^2 = min^n / (4^n * covol^2)`` en aritmética exacta.
+
+    ``min_sq`` es la **norma mínima al cuadrado** (convención del corpus:
+    ``turyn.minimo = 8``).  ``covol`` es el determinante de una base, no el
+    determinante de la matriz de Gram: ``det(Gram) = covol**2``.  La fórmula
+    vale para cualquier ``n`` entero positivo; para ``n`` impar no se extrae
+    ninguna raíz.
+    """
+    if not isinstance(n, int) or isinstance(n, bool) or n <= 0:
+        raise ValueError("n debe ser un entero positivo")
+    if not isinstance(min_sq, int) or isinstance(min_sq, bool) or min_sq <= 0:
+        raise ValueError("min_sq debe ser un entero positivo")
+    if not isinstance(covol, int) or isinstance(covol, bool) or covol <= 0:
+        raise ValueError("covol debe ser un entero positivo")
+    return Fraction(min_sq ** n, (4 ** n) * covol ** 2)
+
+
+def delta_cuadrado_gram(n, min_sq, det_gram):
+    """``delta^2`` desde ``det(Gram) = covol**2``.
+
+    Útil cuando el covolumen no es entero (por ejemplo ``A2``, con
+    ``det(Gram) = 3`` y ``min_sq = 2``): no se aproxima ninguna raíz.
+    """
+    if not isinstance(n, int) or isinstance(n, bool) or n <= 0:
+        raise ValueError("n debe ser un entero positivo")
+    if not isinstance(min_sq, int) or isinstance(min_sq, bool) or min_sq <= 0:
+        raise ValueError("min_sq debe ser un entero positivo")
+    if (not isinstance(det_gram, int) or isinstance(det_gram, bool)
+            or det_gram <= 0):
+        raise ValueError("det_gram debe ser un entero positivo")
+    return Fraction(min_sq ** n, (4 ** n) * det_gram)
+
+
+def cota_optima_cuadrado(n):
+    """Cota exacta de ``delta**2`` si se conoce la dimensión; si no, ``None``."""
+    if not isinstance(n, int) or isinstance(n, bool) or n <= 0:
+        raise ValueError("n debe ser un entero positivo")
+    return COTAS_OPTIMAS_CUADRADO.get(n)
+
+
+def _volumen_bola_cuadrado(n):
+    """``V_n**2 = C_n * pi**(2*floor(n/2))`` con ``C_n`` racional.
+
+    Para ``n = 2k``: ``V_n = pi^k / k!``.
+    Para ``n = 2k+1``: ``V_n = pi^k * 2^(2k+2) (k+1)! / (2k+2)!``.
+    """
+    k = n // 2
+    if n % 2 == 0:
+        return Fraction(1, _factorial(k) ** 2), 2 * k
+    numerador = (2 ** (2 * k + 2)) * _factorial(k + 1)
+    denominador = _factorial(2 * k + 2)
+    return Fraction(numerador ** 2, denominador ** 2), 2 * k
+
+
+def cota_blichfeldt_cuadrado(n):
+    """Cota superior racional de ``delta**2`` por Blichfeldt (1929).
+
+    Blichfeldt prueba, para la densidad de empaquetamiento ``Delta``,
+
+        ``Delta <= (n+2)/2 * 2**(-n/2)``.
+
+    Como ``Delta = delta * V_n`` y ``delta**2`` es lo que se compara aquí,
+
+        ``delta**2 <= ((n+2)**2/4) * 2**(-n) / V_n**2``.
+
+    ``V_n**2`` es un múltiplo racional de una potencia par de ``pi``; se usa
+    ``pi > 157/50`` para convertirlo en una cota racional exacta.  La cota es
+    válida en toda dimensión, pero no es óptima: en ``n = 1, 2, 3, 4, 8, 24``
+    se prefiere la cota exacta de :data:`COTAS_OPTIMAS_CUADRADO`.
+    """
+    if not isinstance(n, int) or isinstance(n, bool) or n <= 0:
+        raise ValueError("n debe ser un entero positivo")
+    c_n, potencia = _volumen_bola_cuadrado(n)
+    inv_volumen2 = Fraction(1, 1) / (
+        c_n * Fraction(157, 50) ** potencia)
+    b2 = Fraction((n + 2) ** 2, 4) * Fraction(1, 2 ** n)
+    return b2 * inv_volumen2
+
+
+def cota_densidad_cuadrado(n):
+    """Devuelve ``(cota, tipo)``: exacta si se conoce; si no, Blichfeldt."""
+    exacta = cota_optima_cuadrado(n)
+    if exacta is not None:
+        return exacta, "exacta"
+    return cota_blichfeldt_cuadrado(n), "blichfeldt"
+
+
+def _ficha_densidad(nombre, n, min_sq, delta2, covol=None, det_gram=None,
+                    motivo=None):
+    cota, tipo = cota_densidad_cuadrado(n)
+    cumple = delta2 <= cota
+    return {
+        "nombre": nombre,
+        "n": n,
+        "min_sq": min_sq,
+        "covol": covol,
+        "det_gram": det_gram,
+        "delta2": delta2,
+        "cota": cota,
+        "tipo": tipo,
+        "rc": 0 if cumple else 2,
+        "cumple": cumple,
+        "motivo": motivo,
+    }
+
+
+def evaluar_densidad(n, min_sq, covol):
+    """Falsificador fail-closed desde ``(n, min_sq, covol)``.
+
+    ``rc = 0`` si ``delta**2 <= cota``; ``rc = 2`` si la viola o si la entrada
+    no es válida.  No hay un estado intermedio: la comprobación es cerrada.
+    """
+    try:
+        delta2 = delta_cuadrado(n, min_sq, covol)
+    except (TypeError, ValueError) as exc:
+        return {"nombre": None, "n": n, "min_sq": min_sq, "covol": covol,
+                "det_gram": None, "delta2": None, "cota": None,
+                "tipo": None, "rc": 2, "cumple": False,
+                "motivo": str(exc)}
+    return _ficha_densidad(None, n, min_sq, delta2, covol=covol)
+
+
+def evaluar_densidad_gram(n, min_sq, det_gram):
+    """Falsificador fail-closed desde ``(n, min_sq, det(Gram))``."""
+    try:
+        delta2 = delta_cuadrado_gram(n, min_sq, det_gram)
+    except (TypeError, ValueError) as exc:
+        return {"nombre": None, "n": n, "min_sq": min_sq, "covol": None,
+                "det_gram": det_gram, "delta2": None, "cota": None,
+                "tipo": None, "rc": 2, "cumple": False,
+                "motivo": str(exc)}
+    return _ficha_densidad(None, n, min_sq, delta2, det_gram=det_gram)
+
+
+def tabla_densidades():
+    """Tabla determinista de densidades verificadas y un imposible.
+
+    Los casos válidos deben dar ``rc = 0``; ``(24, 8, 2**11)`` da
+    ``delta**2 = 4 > 1`` y debe dar ``rc = 2``.
+    """
+    casos = (
+        ("A1", 1, 1, 1, None),
+        ("A2", 2, 2, None, 3),
+        ("FCC_D3", 3, 2, 2, None),
+        ("D4", 4, 2, 2, None),
+        ("E8", 8, 2, 1, None),
+        ("L_sqrt2_E8", 8, 4, 16, None),
+        ("L3", 24, 4, COVOL_L3, None),
+        ("Lambda_Turyn", 24, MIN_LAMBDA, COVOL_LAMBDA, None),
+        ("Leech", 24, MIN_LEECH, COVOL_LEECH, None),
+        ("imposible_24_8_2_11", 24, 8, 2 ** 11, None),
+    )
+    tabla = []
+    for nombre, n, min_sq, covol, det_gram in casos:
+        if covol is not None:
+            ficha = evaluar_densidad(n, min_sq, covol)
+        else:
+            ficha = evaluar_densidad_gram(n, min_sq, det_gram)
+        ficha["nombre"] = nombre
+        tabla.append(ficha)
+    return tabla
+
 
 
 def centro_densidad(n, min_sq, covol):
@@ -161,9 +344,18 @@ __all__ = [
     "COVOL_LEECH",
     "DET_GRAM_L",
     "COTAS_OPTIMAS",
+    "COTAS_OPTIMAS_CUADRADO",
     "centro_densidad",
     "cota_optima",
     "dentro_de_cota",
+    "delta_cuadrado",
+    "delta_cuadrado_gram",
+    "cota_optima_cuadrado",
+    "cota_blichfeldt_cuadrado",
+    "cota_densidad_cuadrado",
+    "evaluar_densidad",
+    "evaluar_densidad_gram",
+    "tabla_densidades",
     "indice",
     "metrica_gram_ingenua",
     "diagnostico_turyn",
