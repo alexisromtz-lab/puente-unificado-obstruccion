@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Auditor estático determinista de retículos para criptografía post-cuántica.
 
-Prototipo comercial ``v1.1.0`` sobre el corpus ``puente-unificado-obstruccion``.
+Prototipo comercial ``v1.2.0`` sobre el corpus ``puente-unificado-obstruccion``.
 Cero dependencias externas: solo biblioteca estándar y los ayudantes exactos del
 paquete local (``json_canonico``/``sellar``), que tampoco usan ``float``.
 
@@ -27,12 +27,12 @@ Diseño del recibo (JSON canónico, claves ordenadas, ASCII puro)::
 
     {
       "esquema": "AUDITORIA_RETICULO_PQC",
-      "version": "1.0.0",
+      "version": "1.2.0",
       "aritmetica": "int exacta; sin float, red ni reloj",
       "entrada": {"fuente": "presets-nist", "esquemas": [ {...}, ... ]},
       "hallazgos": [
         {"id": "...", "esquema": "...", "familia": "...",
-         "categoria": "entrada|parametros|desbordamiento|norma|hint",
+         "categoria": "entrada|parametros|desbordamiento|norma|hint|anillo",
          "comprobacion": "...", "esperado": ..., "medido": ...,
          "se_cumple": true, "modelo": "..."}
       ],
@@ -53,6 +53,13 @@ Las comprobaciones son exactas y reproducibles:
 * ``norma``: cotas ``L_inf``/``L_2`` declaradas (``gamma1``, ``gamma2``,
   ``beta``, ``beta2``) y su margen entero frente al ancho del tipo.
 * ``hint``: no-solapamiento ``gamma1 - beta > gamma2`` en ML-DSA.
+* ``anillo``: factorización exacta de ``X^n+1`` sobre ``F_q`` para ``n = 2^k``
+  y ``q`` primo.  Con ``Phi_{2n} = X^n + 1``, el orden multiplicativo
+  ``ord_{2n}(q)`` fija el número ``phi(2n)/ord`` y el grado ``ord`` de los
+  irreducibles; se certifica con ``deg mcd(X^n+1, X^q-X)`` y
+  ``deg mcd(X^n+1, X^(q^2)-X)``, calculados por aritmética polinomial exacta
+  mod ``q``.  ML-KEM (``ord = 2``) usa ``128`` basecases cuadráticos; ML-DSA y
+  Falcon (``ord = 1``) admiten NTT completa de ``n`` raíces.
 * ``entrada.margenes[*].cadena`` (diagnóstico ``H_UNI_179``): acumulación de
   ``k`` productos NTT sin reducción intermedia.  Se mide ``k_max`` exacto por
   ancho y el ``desfase(k) = bits(k*C) - bits(C) - floor(log2 k)``, que por
@@ -92,7 +99,7 @@ from puente_unificado.exacto import (  # noqa: E402
 )
 
 ESQUEMA = "AUDITORIA_RETICULO_PQC"
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 SALIDA_POR_DEFECTO = "AUDITORIA_PQC.json"
 INFORME_POR_DEFECTO = "INFORME_AUDITORIA_PQC.md"
 MANIFIESTO_POR_DEFECTO = "MANIFIESTO_B2B.json"
@@ -589,6 +596,194 @@ def _auditar_desbordamiento(p, nombre, familia, hallazgos):
     }
 
 
+# --------------------------------------------------------------------------
+# anillo negacíclico: X^n+1 sobre F_q (diagnóstico H_UNI_181)
+# --------------------------------------------------------------------------
+
+def _es_primo(n):
+    """Primalidad exacta por división de prueba (``q`` acotado por preset)."""
+    if n < 2:
+        return False
+    if n % 2 == 0:
+        return n == 2
+    d = 3
+    while d * d <= n:
+        if n % d == 0:
+            return False
+        d += 2
+    return True
+
+
+def _phi(n):
+    """Totiente de Euler exacto por factorización de prueba."""
+    resultado = n
+    m = n
+    p = 2
+    while p * p <= m:
+        if m % p == 0:
+            while m % p == 0:
+                m //= p
+            resultado -= resultado // p
+        p += 1
+    if m > 1:
+        resultado -= resultado // m
+    return resultado
+
+
+def _orden_mod(a, m):
+    """Orden multiplicativo exacto de ``a`` módulo ``m`` (o ``None``)."""
+    a %= m
+    if a == 0:
+        return None
+    k = 1
+    x = a
+    while x != 1:
+        x = x * a % m
+        k += 1
+        if k > m:
+            return None
+    return k
+
+
+def _pnorm(a, q):
+    a = [c % q for c in a]
+    while a and a[-1] == 0:
+        a.pop()
+    return a
+
+
+def _pmod(a, b, q):
+    """Resto de ``a`` entre ``b`` en ``F_q[X]`` (división exacta)."""
+    a = _pnorm(a, q)
+    b = _pnorm(b, q)
+    inv = pow(b[-1], -1, q)
+    while len(a) >= len(b) and a:
+        c = a[-1] * inv % q
+        d = len(a) - len(b)
+        for i, coef in enumerate(b):
+            a[i + d] = (a[i + d] - c * coef) % q
+        a = _pnorm(a, q)
+    return a
+
+
+def _pgcd(a, b, q):
+    """``mcd`` exacto en ``F_q[X]`` por Euclides."""
+    a = _pnorm(a, q)
+    b = _pnorm(b, q)
+    while b:
+        a, b = b, _pmod(a, b, q)
+    return a
+
+
+def _grado_gcd_ciclotomico(q, n, d):
+    """``deg mcd(X^n+1, X^(q^d)-X)`` sobre ``F_q``, sin exponentes gigantes.
+
+    ``X^n ≡ -1``, luego ``X^(q^d) ≡ (-1)^(m//n) X^(m mod n)`` con
+    ``m = q^d mod 2n``.  El ``mcd`` se calcula por Euclides sobre ``F_q[X]``.
+    """
+    m = pow(q % (2 * n), d, 2 * n)
+    signo = -1 if m >= n else 1
+    r = m % n
+    f = [0] * (n + 1)
+    f[0] = 1
+    f[n] = 1
+    g = [0] * (max(r, 1) + 1)
+    g[r] = (g[r] + signo) % q
+    g[1] = (g[1] - 1) % q
+    if not any(g):
+        return n
+    gg = _pgcd(f, g, q)
+    return len(gg) - 1 if gg else 0
+
+
+def _auditar_anillo(p, nombre, familia, hallazgos):
+    """Factorización de ``X^n+1`` sobre ``F_q`` y completitud de la NTT.
+
+    Hipótesis ``H_UNI_181``: con ``n = 2^k`` y ``q`` primo, ``X^n+1 = Phi_{2n}``
+    se parte en ``phi(2n)/ord`` irreducibles de grado ``ord = ord_{2n}(q)``.  El
+    caso ``ord = 2`` (ML-KEM) da ``n/2`` factores cuadráticos y ninguna raíz
+    ``2n``-ésima primitiva: es la NTT incompleta que documentan FIPS 203.  El
+    caso ``ord = 1`` (ML-DSA, Falcon) da ``n`` factores lineales: NTT completa.
+    """
+    q, n = p["q"], p["n"]
+    if n < 2 or n & (n - 1):
+        hallazgos.append(_hallazgo(
+            nombre, familia, "entrada", "anillo_n_potencia_de_dos",
+            "n = 2^k", n, False,
+            "X^n+1 = Phi_{2n} solo para n potencia de dos; sin eso el "
+            "diagnóstico de anillo queda indeterminado"))
+        return {"aplica": False, "motivo": "n no es potencia de dos"}
+    if not _es_primo(q):
+        hallazgos.append(_hallazgo(
+            nombre, familia, "entrada", "anillo_q_primo",
+            "q primo", q, False,
+            "la factorización de Phi_{2n} sobre F_q supone q primo; sin "
+            "cuerpo finito el diagnóstico queda indeterminado"))
+        return {"aplica": False, "motivo": "q no es primo"}
+    dos_n = 2 * n
+    orden = _orden_mod(q, dos_n)
+    if orden is None:
+        hallazgos.append(_hallazgo(
+            nombre, familia, "entrada", "anillo_orden_ciclotomico",
+            "q invertible mod 2n", q % dos_n, False,
+            "sin orden multiplicativo no se puede factorizar Phi_{2n}"))
+        return {"aplica": False, "motivo": "q no invertible mod 2n"}
+
+    phi = _phi(dos_n)
+    grado = orden
+    factores = phi // grado
+    primitiva = (q - 1) % dos_n == 0
+    g1 = _grado_gcd_ciclotomico(q, n, 1)
+    g2 = _grado_gcd_ciclotomico(q, n, 2)
+    esperado_g1 = n if orden == 1 else 0
+    esperado_g2 = n if orden in (1, 2) else 0
+
+    hallazgos.append(_hallazgo(
+        nombre, familia, "anillo", "anillo_orden_ciclotomico",
+        "ord_{2n}(q) divide phi(2n)", orden, phi % orden == 0,
+        "en F_q, Phi_{2n} = X^n+1 se parte en phi(2n)/ord irreducibles de "
+        "grado ord; phi(%d) = %d" % (dos_n, phi)))
+    hallazgos.append(_hallazgo(
+        nombre, familia, "anillo", "anillo_factorizacion",
+        "[factores, grado] con factores*grado = phi(2n)",
+        [factores, grado], factores * grado == phi,
+        "número y grado de los factores irreducibles de X^n+1 sobre F_q"))
+    hallazgos.append(_hallazgo(
+        nombre, familia, "anillo", "anillo_raiz_primitiva",
+        "(2n | q-1) <=> ord=1", [(q - 1) % dos_n, orden],
+        ((q - 1) % dos_n == 0) == (orden == 1),
+        "hay raíz 2n-ésima primitiva en F_q si y solo si 2n | q-1, "
+        "equivalente a ord_{2n}(q)=1 y a NTT completa"))
+    hallazgos.append(_hallazgo(
+        nombre, familia, "anillo", "anillo_gcd_xq",
+        "n si ord=1, 0 si ord>1", g1, g1 == esperado_g1,
+        "deg mcd(X^n+1, X^q-X): recoge los factores de grado 1, medido por "
+        "aritmética polinomial exacta mod q"))
+    hallazgos.append(_hallazgo(
+        nombre, familia, "anillo", "anillo_gcd_xq2",
+        "n si ord<=2, 0 si ord>2", g2, g2 == esperado_g2,
+        "deg mcd(X^n+1, X^(q^2)-X): recoge los factores de grado 1 o 2"))
+    hallazgos.append(_hallazgo(
+        nombre, familia, "anillo", "anillo_ntt_completa",
+        "(grado=1) <=> (2n | q-1)", [grado, primitiva],
+        (grado == 1) == primitiva,
+        "NTT completa (n raíces) exactamente cuando el grado irreducible es "
+        "1; si no, basecases de grado 2 (ML-KEM)"))
+    return {
+        "aplica": True,
+        "q": q,
+        "n": n,
+        "orden_2n": orden,
+        "phi_2n": phi,
+        "factores": factores,
+        "grado": grado,
+        "raiz_primitiva_2n": primitiva,
+        "gcd_xq": g1,
+        "gcd_xq2": g2,
+        "ntt_completa": grado == 1,
+    }
+
+
 def auditar(esquemas):
     """Audita una lista de conjuntos de parámetros y devuelve sus hallazgos."""
     hallazgos = []
@@ -601,6 +796,8 @@ def auditar(esquemas):
         nombre, familia = p["nombre"], p["familia"]
         _auditar_parametros(p, nombre, familia, hallazgos)
         margenes[nombre] = _auditar_desbordamiento(
+            p, nombre, familia, hallazgos)
+        margenes[nombre]["anillo"] = _auditar_anillo(
             p, nombre, familia, hallazgos)
     return hallazgos, margenes
 
@@ -770,7 +967,25 @@ def informe_markdown(recibo):
              presupuesto["m_maximo_int32_perezoso"],
              presupuesto["dominios"]["coeficientes"]))
     a("")
-    a("## 5. Cota L_2 de Falcon")
+    a("## 5. Anillo negacíclico (H_UNI_181)")
+    a("")
+    a("`X^n+1 = Phi_{2n}` sobre `F_q`. El orden `ord_{2n}(q)` fija el número")
+    a("`phi(2n)/ord` y el grado `ord` de los irreducibles. Se certifica con")
+    a("`deg mcd(X^n+1, X^q-X)` y `deg mcd(X^n+1, X^(q^2)-X)` en `F_q[X]`.")
+    a("")
+    a("| esquema | q | n | ord_2n | phi_2n | factores | grado | raiz 2n | NTT |")
+    a("| --- | --- | --- | --- | --- | --- | --- | --- | --- |")
+    for nombre, margen in sorted(entrada.get("margenes", {}).items()):
+        anillo = margen.get("anillo", {})
+        if not anillo.get("aplica"):
+            continue
+        a("| %s | %d | %d | %d | %d | %d | %d | %s | %s |"
+          % (nombre, anillo["q"], anillo["n"], anillo["orden_2n"],
+             anillo["phi_2n"], anillo["factores"], anillo["grado"],
+             "sí" if anillo["raiz_primitiva_2n"] else "no",
+             "completa" if anillo["ntt_completa"] else "incompleta"))
+    a("")
+    a("## 6. Cota L_2 de Falcon")
     a("")
     falcon = [h for h in recibo.get("hallazgos", [])
               if h["familia"] == "Falcon" and h["categoria"] == "norma"]
@@ -785,14 +1000,14 @@ def informe_markdown(recibo):
               % (h["esquema"], h["comprobacion"], h["esperado"],
                  h["medido"], "sí" if h["se_cumple"] else "no"))
         a("")
-    a("## 6. Reproducción")
+    a("## 7. Reproducción")
     a("")
     a("```")
     a("python3 -B auditar_reticulo_pqc.py --verificar AUDITORIA_PQC.json")
     a("python3 -B auditar_reticulo_pqc.py --verificar-paquete .")
     a("```")
     a("")
-    a("## 7. Límite del sello")
+    a("## 8. Límite del sello")
     a("")
     a(LIMITE_DEL_SELLO)
     a("")
@@ -923,6 +1138,7 @@ def _imprimir(recibo):
                      h["medido"]))
     _imprimir_cadena(recibo)
     _imprimir_presupuesto(recibo)
+    _imprimir_anillo(recibo)
     print("sha256: %s" % recibo["sha256"])
 
 
@@ -969,6 +1185,23 @@ def _imprimir_presupuesto(recibo):
               "(n = %d)"
               % (nombre, pr["coste_perezoso_bits"],
                  pr["m_maximo_int32_perezoso"], pr["dominios"]["coeficientes"]))
+
+
+def _imprimir_anillo(recibo):
+    margenes = recibo.get("entrada", {}).get("margenes", {})
+    filas = [(n, m["anillo"]) for n, m in margenes.items()
+             if m.get("anillo", {}).get("aplica")]
+    if not filas:
+        return
+    print("anillo (H_UNI_181): X^n+1 sobre F_q, orden y factorizacion")
+    print("  %-13s %6s %6s %7s %7s %6s %6s %7s %s"
+          % ("esquema", "q", "n", "ord_2n", "phi_2n", "fact", "grado",
+             "gcd_xq", "ntt"))
+    for nombre, a in filas:
+        print("  %-13s %6d %6d %7d %7d %6d %6d %7d %s"
+              % (nombre, a["q"], a["n"], a["orden_2n"], a["phi_2n"],
+                 a["factores"], a["grado"], a["gcd_xq"],
+                 "completa" if a["ntt_completa"] else "incompleta"))
 
 
 def main(argv=None):

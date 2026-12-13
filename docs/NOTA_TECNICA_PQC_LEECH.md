@@ -4,10 +4,11 @@
 > externa está congelada hasta después del lanzamiento en HN. No se ha hecho
 > `git push` ni se ha enviado nada a Zenodo.
 
-Estado: `v0.44.0` (`1a674c4`) + auditor PQC `1.1.0` (`H_UNI_179`/`H_UNI_180`).
-Herramienta: `auditar_reticulo_pqc.py`. Verificación: `--verificar` y
+Estado: `v0.44.0` (`1a674c4`) + auditor PQC `1.2.0`
+(`H_UNI_179`/`H_UNI_180`/`H_UNI_181`). Herramienta:
+`auditar_reticulo_pqc.py`. Verificación: `--verificar` y
 `--verificar-paquete` en RC 0; `pytest tests/test_auditor_reticulo_pqc.py`
-(32 pruebas).
+(41 pruebas).
 
 ---
 
@@ -127,7 +128,56 @@ rutas relativas ordenadas y comparación byte a byte.
 
 ## 6. Pendiente antes de publicar
 
-- Falta `LICENSE` en la raíz: `.zenodo.json` declara MIT, pero el archivo no
-  existe todavía. Decidir y añadirlo (o cambiar la declaración).
+- `LICENSE` añadido en la raíz (MIT, 2026), en línea con lo que declara
+  `.zenodo.json`.
 - `docs/` y `.zenodo.json` son preparación local; no se publican hasta después
   del lunes.
+
+## 7. `H_UNI_181` — del anillo negacíclico a la NTT incompleta
+
+`H_UNI_177`/`H_UNI_178` viven en el retículo; el auditor vive en el anillo
+`F_q[X]/(X^n+1)`. El puente exacto entre ambos es la factorización de
+`Φ_{2n}(X) = X^n + 1`. Para `n = 2^k` y `q` primo,
+
+```
+X^n + 1 = producto de phi(2n)/ord irreducibles, todos de grado ord,
+ord := ord_{2n}(q) = min { k >= 1 : q^k = 1 mod 2n }.
+```
+
+El auditor lo certifica sin exponentes gigantes: como `X^n ≡ -1`, se tiene
+`X^(q^d) ≡ (-1)^(m//n) X^(m mod n)` con `m = q^d mod 2n`, y los dos `mcd`
+
+```
+deg mcd(X^n+1, X^q - X)      = numero de factores lineales,
+deg mcd(X^n+1, X^(q^2) - X)  = grados 1 o 2 acumulados,
+```
+
+se calculan por Euclides exacto en `F_q[X]`. Resultado para los presets:
+
+| esquema | q | n | ord_{2n}(q) | factores | grado | raíz 2n | NTT |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| ML-KEM-512/768/1024 | 3329 | 256 | 2 | 128 | 2 | no | incompleta |
+| ML-DSA-44/65/87 | 8380417 | 256 | 1 | 256 | 1 | sí | completa |
+| Falcon-512 | 12289 | 512 | 1 | 512 | 1 | sí | completa |
+| Falcon-1024 | 12289 | 1024 | 1 | 1024 | 1 | sí | completa |
+
+Lectura exacta:
+
+1. **La NTT incompleta de ML-KEM es de grado 2, no una aproximación.**
+   `q = 3329 ≡ 257 (mod 512)`, luego `ord_{512}(q) = 2`, no hay raíz
+   `512`-ésima primitiva y los `256` coeficientes se parten en exactamente
+   `128` bloques cuadráticos. Es el mismo entero que usa FIPS 203; aquí sale
+   de `q mod 2n` sin tabla externa.
+2. **ML-DSA y Falcon sí tienen NTT completa** (`q ≡ 1 mod 2n`): `256`/`512`/
+   `1024` factores lineales y raíz primitiva. La diferencia entre familias es
+   un único orden multiplicativo.
+3. **Fail-closed.** Si `q` no es primo o `n` no es potencia de dos, el bloque
+   `anillo` no opina: emite una comprobación de categoría `entrada` y el
+   recibo queda `INDETERMINADO` (RC 2). No se extrapola el teorema fuera de
+   sus hipótesis.
+4. **Lo que no se sostiene.** Este resultado no dice nada sobre seguridad ni
+   sobre la dureza de MLWE/MLWR; sólo fija la estructura algebraica de la
+   representación. Presentarlo como un ataque sería el error fácil.
+
+El diagnóstico queda dentro del sello `sha256` del recibo y del paquete B2B
+(`entrada.margenes[*].anillo`), junto a `H_UNI_179`/`H_UNI_180`.

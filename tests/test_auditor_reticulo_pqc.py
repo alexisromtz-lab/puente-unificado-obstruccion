@@ -351,5 +351,97 @@ class ReciboTest(unittest.TestCase):
         self.assertEqual(aud._codigo(recibo["resumen"], False), 2)
 
 
+class AnilloTest(unittest.TestCase):
+    """``H_UNI_181``: factorización de ``X^n+1`` sobre ``F_q`` y NTT."""
+
+    @staticmethod
+    def _anillos():
+        _, margenes = aud.auditar([dict(p) for p in aud.PRESETS])
+        return {n: m["anillo"] for n, m in margenes.items()}
+
+    def test_utilidades_exactas(self):
+        self.assertEqual(aud._phi(512), 256)
+        self.assertEqual(aud._phi(2048), 1024)
+        self.assertEqual(aud._orden_mod(3329, 512), 2)
+        self.assertEqual(aud._orden_mod(8380417, 512), 1)
+        self.assertEqual(aud._orden_mod(12289, 2048), 1)
+
+    def test_ml_kem_ntt_incompleta(self):
+        """``ord_512(3329)=2``: 128 factores cuadráticos, sin raíz 512-ésima."""
+        a = self._anillos()["ML-KEM-512"]
+        self.assertTrue(a["aplica"])
+        self.assertEqual(a["orden_2n"], 2)
+        self.assertEqual(a["phi_2n"], 256)
+        self.assertEqual(a["factores"], 128)
+        self.assertEqual(a["grado"], 2)
+        self.assertFalse(a["raiz_primitiva_2n"])
+        self.assertFalse(a["ntt_completa"])
+        self.assertEqual(a["gcd_xq"], 0)
+        self.assertEqual(a["gcd_xq2"], 256)
+
+    def test_ml_dsa_ntt_completa(self):
+        """``q = 1 (mod 512)``: 256 factores lineales y raíz primitiva."""
+        a = self._anillos()["ML-DSA-44"]
+        self.assertEqual(a["orden_2n"], 1)
+        self.assertEqual(a["factores"], 256)
+        self.assertEqual(a["grado"], 1)
+        self.assertTrue(a["raiz_primitiva_2n"])
+        self.assertTrue(a["ntt_completa"])
+        self.assertEqual(a["gcd_xq"], 256)
+        self.assertEqual(a["gcd_xq2"], 256)
+
+    def test_falcon_ntt_completa(self):
+        anillos = self._anillos()
+        for nombre, n in (("Falcon-512", 512), ("Falcon-1024", 1024)):
+            a = anillos[nombre]
+            self.assertEqual(a["n"], n)
+            self.assertEqual(a["orden_2n"], 1)
+            self.assertEqual(a["factores"], n)
+            self.assertEqual(a["grado"], 1)
+            self.assertTrue(a["ntt_completa"])
+            self.assertEqual(a["gcd_xq"], n)
+
+    def test_orden_divide_phi_y_reparte_el_grado(self):
+        for nombre, a in self._anillos().items():
+            self.assertEqual(a["phi_2n"] % a["orden_2n"], 0, nombre)
+            self.assertEqual(a["factores"] * a["grado"], a["phi_2n"], nombre)
+            self.assertEqual(a["factores"] * a["grado"], a["n"], nombre)
+
+    def test_gcd_coherente_con_el_orden(self):
+        for nombre, a in self._anillos().items():
+            esperado1 = a["n"] if a["orden_2n"] == 1 else 0
+            esperado2 = a["n"] if a["orden_2n"] in (1, 2) else 0
+            self.assertEqual(a["gcd_xq"], esperado1, nombre)
+            self.assertEqual(a["gcd_xq2"], esperado2, nombre)
+
+    def test_anillo_entra_en_el_sello(self):
+        recibo = aud.construir_recibo([dict(p) for p in aud.PRESETS],
+                                      "presets-nist")
+        manipulado = copy.deepcopy(recibo)
+        anillo = manipulado["entrada"]["margenes"]["ML-KEM-512"]["anillo"]
+        anillo["factores"] = 64
+        ok, motivos = aud.verificar_recibo(manipulado)
+        self.assertFalse(ok)
+        self.assertTrue(motivos)
+
+    def test_q_no_primo_es_indeterminado(self):
+        esquema = dict(aud.PRESETS[0])
+        esquema["q"] = 3327  # 3 * 1109
+        recibo = aud.construir_recibo([esquema], "prueba")
+        self.assertEqual(recibo["resumen"]["estado"], "INDETERMINADO")
+        self.assertEqual(aud._codigo(recibo["resumen"], False), 2)
+        ids = {h["id"] for h in recibo["hallazgos"] if not h["se_cumple"]}
+        self.assertIn("ML-KEM-512/anillo_q_primo", ids)
+
+    def test_n_no_potencia_de_dos_es_indeterminado(self):
+        esquema = dict(aud.PRESETS[0])
+        esquema["n"] = 255
+        recibo = aud.construir_recibo([esquema], "prueba")
+        self.assertEqual(recibo["resumen"]["estado"], "INDETERMINADO")
+        self.assertEqual(aud._codigo(recibo["resumen"], False), 2)
+        ids = {h["id"] for h in recibo["hallazgos"] if not h["se_cumple"]}
+        self.assertIn("ML-KEM-512/anillo_n_potencia_de_dos", ids)
+
+
 if __name__ == "__main__":  # pragma: no cover
     unittest.main()
