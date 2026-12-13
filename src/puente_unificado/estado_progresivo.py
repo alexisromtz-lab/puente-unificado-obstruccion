@@ -1,8 +1,8 @@
-"""Indice progresivo del corpus (``v0.42.0``, ``H_UNI_173``-``H_UNI_174``).
+"""Indice progresivo del corpus (``v0.43.0``, ``H_UNI_175``-``H_UNI_176``).
 
 El indice ``ESTADO_PROGRESIVO_PUENTE.json`` publica, de forma determinista,
-la lista de versiones ``v0.1.0``-``v0.42.0``, la lista completa de leyes
-``H_UNI_1``-``H_UNI_174``, el reparto de leyes por version y los conteos e
+la lista de versiones ``v0.1.0``-``v0.43.0``, la lista completa de leyes
+``H_UNI_1``-``H_UNI_176``, el reparto de leyes por version y los conteos e
 invariantes clave del corpus.  Se construye desde el recibo (solo nombres y
 estructura, nunca valores de sello) y no contiene ``float``, red, reloj ni
 rutas absolutas.
@@ -11,8 +11,8 @@ rutas absolutas.
 from . import __version__
 
 ESQUEMA = "ESTADO_PROGRESIVO_PUENTE"
-VERSIONES = tuple("v0.%d.0" % i for i in range(1, 43))
-LEYES = tuple("H_UNI_%d" % i for i in range(1, 175))
+VERSIONES = tuple("v0.%d.0" % i for i in range(1, 44))
+LEYES = tuple("H_UNI_%d" % i for i in range(1, 177))
 FUNDACIONALES = tuple("H_UNI_%d" % i for i in range(1, 5))
 
 #: Reparto aditivo: version -> claves de primer nivel del recibo.
@@ -60,6 +60,7 @@ BLOQUES = {
     "v0.40.0": ("conexion_coordenada",),
     "v0.41.0": ("marcos_d4",),
     "v0.42.0": ("accion_galois_celdas",),
+    "v0.43.0": ("trialidad_cosets",),
 }
 
 #: Invariantes exactos del bloque ``v0.28.0`` (constantes del corpus).
@@ -292,7 +293,23 @@ INVARIANTES = {
     "agc_norma8_phi2": 120,
     "agc_clases_mod_2_P_2P": 256,
     "agc_cosets": [48, 64, 64, 64],
-    "bloque_ultimo": "accion_galois_celdas",
+    "tc_cosets": 4,
+    "tc_tamanos": [48, 64, 64, 64],
+    "tc_phi_fija_trivial": 1,
+    "tc_phi_ciclo": 3,
+    "tc_capa4": 5,
+    "tc_capa8": 5,
+    "tc_capa8_raices": 0,
+    "tc_conjugacion_coinciden": 24,
+    "tc_conjugacion_discrepan": 96,
+    "tc_P_2P": 24,
+    "tc_2P_P": 24,
+    "tc_2P_2P": 0,
+    "tc_P_P": 48,
+    "tc_sigma_trivial_en_L": 48,
+    "tc_sigma_no_triviales_en_L": 0,
+    "tc_sigma_cosets_fuera": 3,
+    "bloque_ultimo": "trialidad_cosets",
 }
 
 

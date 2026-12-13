@@ -253,6 +253,7 @@ from . import algebra_fp, bellman_exacto, cache_recibo, cohomologia_stokes
 from . import frontera_entera
 from . import (
     accion_galois_celdas,
+    trialidad_cosets,
     alexander,
     atlas_prestress_estructural,
     auslander_terai,
@@ -654,6 +655,8 @@ def _cuerpo_recibo():
             marcos_d4.construir_marcos_d4(),
         "accion_galois_celdas":
             accion_galois_celdas.construir_accion_galois_celdas(),
+        "trialidad_cosets":
+            trialidad_cosets.construir_trialidad_cosets(),
     }
     cuerpo["consistencia"] = _consistencia(instancias)
     return sellar(cuerpo)

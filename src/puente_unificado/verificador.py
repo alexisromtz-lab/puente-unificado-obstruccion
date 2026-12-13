@@ -5209,6 +5209,121 @@ def _estructura_agc(bloque):
     return comprobaciones
 
 
+def _estructura_tc(bloque):
+    """Comprueba ``trialidad_cosets`` (v0.43.0).
+
+    Recalcula ``H_UNI_175`` (``phi`` fija ``P+P`` y hace un ``3``-ciclo sobre
+    los tres cosets no triviales; ``phi(C)=C^perp`` y ``8=8`` solo en capa
+    ``4``) y ``H_UNI_176`` (intersecciones exactas de la filtración y ``sigma``
+    llevando los tres cosets no triviales fuera de ``L``).
+    """
+    if not isinstance(bloque, dict):
+        return [_comprobacion("tc_presente", False, None)]
+    comprobaciones = [_comprobacion("tc_presente", True)]
+    comprobaciones.append(_comprobacion(
+        "tc_claves",
+        set(bloque) == {"cosets", "phi_celdas_capa4", "phi_celdas_capa8",
+                        "conjugacion", "filtracion", "sigma_cosets",
+                        "refutaciones", "leyes", "todas", "limites"},
+        sorted(bloque)))
+
+    from . import trialidad_cosets as tc
+    from .exacto import a_jsonable
+
+    bloque = a_jsonable(bloque)
+    try:
+        actual = a_jsonable(tc.construir_trialidad_cosets())
+    except (KeyError, TypeError, ValueError, IndexError,
+            ZeroDivisionError, ArithmeticError):
+        actual = None
+    if actual is None:
+        return comprobaciones + [_comprobacion("tc_recomputo", False, None)]
+
+    for clave in ("cosets", "phi_celdas_capa4", "phi_celdas_capa8",
+                  "conjugacion", "filtracion", "sigma_cosets",
+                  "refutaciones"):
+        comprobaciones.append(_comprobacion(
+            "tc_%s" % clave, bloque.get(clave) == actual[clave]))
+
+    c = actual["cosets"]
+    p4 = actual["phi_celdas_capa4"]
+    p8 = actual["phi_celdas_capa8"]
+    cj = actual["conjugacion"]
+    comprobaciones.append(_comprobacion(
+        "tc_175_cosets",
+        c["total"] == 4 and c["tamanos"] == [48, 64, 64, 64]
+        and c["trivial"] == 0 and c["trivial_es_marco0"] is True
+        and c["phi_fija_trivial"] is True and c["phi_3_ciclo"] is True
+        and len(c["phi_ciclo"]) == 3 and len(set(c["phi_ciclo"])) == 3))
+    comprobaciones.append(_comprobacion(
+        "tc_175_celdas",
+        p4["celdas"] == [0, 5, 6, 7, 8]
+        and p4["no_alineadas"] == [5, 6, 7, 8]
+        and p4["todas_phi_mate"] is True
+        and p4["identidad_8_ok"] is True
+        and p8["celdas"] == [1, 2, 3, 4, 9]
+        and p8["raices_en_imagen"] == 0
+        and p8["todas_norma8"] is True))
+    comprobaciones.append(_comprobacion(
+        "tc_175_conjugacion",
+        cj["coinciden"] == 24 and cj["discrepan"] == 96
+        and cj["coinciden_son_2T"] is True
+        and cj["coinciden_fijos_sigma"] is True
+        and cj["discrepan_fijos_sigma"] == 0
+        and cj["interseccion_es_imagen_2T"] is True))
+
+    f = actual["filtracion"]
+    s = actual["sigma_cosets"]
+    r = actual["refutaciones"]
+    comprobaciones.append(_comprobacion(
+        "tc_176_filtracion",
+        f["P_2P"]["raices"] == 24 and f["P_2P"]["celdas"] == [0]
+        and f["P_2P"]["es_2T"] is True
+        and f["2P_P"]["raices"] == 24 and f["2P_P"]["celdas"] == [9]
+        and f["2P_P"]["es_phi2T"] is True
+        and f["2P_2P"]["raices"] == 0 and f["2P_2P"]["celdas"] == []
+        and f["P_P"]["raices"] == 48 and f["P_P"]["celdas"] == [0, 9]))
+    comprobaciones.append(_comprobacion(
+        "tc_176_sigma",
+        s["trivial_tamano"] == 48
+        and s["trivial_imagenes_en_L"] == 48
+        and s["trivial_imagen"] == 0
+        and len(s["no_triviales"]) == 3
+        and all(x["tamano"] == 64 and x["imagenes_en_L"] == 0
+                for x in s["no_triviales"])
+        and s["imagenes_distintas"] is True
+        and s["imagenes_fuera_de_L"] is True
+        and s["induce_biyeccion"] is True
+        and s["actua_sobre_cociente_L"] is False))
+    comprobaciones.append(_comprobacion(
+        "tc_176_refutaciones",
+        r["phi_identidad_en_capa8"] is False
+        and r["phi_capa8_raices_en_imagen"] == 0
+        and r["sigma_permuta_3_cosets"] is False
+        and r["sigma_involucion_sobre_F2_2"] is False
+        and r["sigma_no_triviales_imagenes_en_L"] == 0
+        and r["sigma_cosets"] == 3))
+
+    for nombre in ("H_UNI_175", "H_UNI_176"):
+        ley = actual["leyes"][nombre]
+        comprobaciones.append(_comprobacion(
+            nombre,
+            bloque.get("leyes", {}).get(nombre) == ley
+            and ley["se_cumple"] is True
+            and ley["sin_float"] is True
+            and ley["sin_rutas_absolutas"] is True))
+    comprobaciones.append(_comprobacion(
+        "tc_limites",
+        bloque.get("limites") == actual["limites"]
+        and actual["limites"] == {
+            "dimension": 8, "cota": 20, "celdas": 10,
+            "marcos": 5, "leyes": 2}))
+    comprobaciones.append(_comprobacion(
+        "tc_todas",
+        actual["todas"] is True and bloque.get("todas") is True))
+    return comprobaciones
+
+
 def _estructura_gv(bloque):
     """Comprueba ``gale_veronese`` (v0.26.0).
 
@@ -5607,6 +5722,8 @@ def verificar_estructura(recibo):
         recibo.get("marcos_d4")))
     comprobaciones.extend(_estructura_agc(
         recibo.get("accion_galois_celdas")))
+    comprobaciones.extend(_estructura_tc(
+        recibo.get("trialidad_cosets")))
 
     return {
         "ok": all(c["se_cumple"] for c in comprobaciones),
@@ -8119,7 +8236,82 @@ def self_test():
               "marcos": 5, "leyes": 2})
     check("agc_todas", bloque_agc["todas"])
 
-    # --- Indice progresivo (v0.42.0, H_UNI_173-174) --------------------
+    # --- Trialidad de cosets (v0.43.0) ---------------------------------
+    from . import trialidad_cosets as tc
+
+    bloque_tc = tc.construir_trialidad_cosets()
+    check("tc_claves",
+          set(bloque_tc) == {"cosets", "phi_celdas_capa4",
+                             "phi_celdas_capa8", "conjugacion", "filtracion",
+                             "sigma_cosets", "refutaciones", "leyes",
+                             "todas", "limites"})
+    co_tc = bloque_tc["cosets"]
+    check("tc_175_cosets",
+          co_tc["total"] == 4
+          and co_tc["tamanos"] == [48, 64, 64, 64]
+          and co_tc["trivial"] == 0 and co_tc["trivial_es_marco0"] is True
+          and co_tc["phi_fija_trivial"] is True
+          and co_tc["phi_3_ciclo"] is True
+          and len(co_tc["phi_ciclo"]) == 3
+          and len(set(co_tc["phi_ciclo"])) == 3)
+    p4_tc = bloque_tc["phi_celdas_capa4"]
+    p8_tc = bloque_tc["phi_celdas_capa8"]
+    cj_tc = bloque_tc["conjugacion"]
+    check("tc_175_celdas",
+          p4_tc["celdas"] == [0, 5, 6, 7, 8]
+          and p4_tc["no_alineadas"] == [5, 6, 7, 8]
+          and p4_tc["todas_phi_mate"] is True
+          and p4_tc["identidad_8_ok"] is True
+          and p8_tc["celdas"] == [1, 2, 3, 4, 9]
+          and p8_tc["raices_en_imagen"] == 0
+          and p8_tc["todas_norma8"] is True)
+    check("tc_175_conjugacion",
+          cj_tc["coinciden"] == 24 and cj_tc["discrepan"] == 96
+          and cj_tc["coinciden_son_2T"] is True
+          and cj_tc["coinciden_fijos_sigma"] is True
+          and cj_tc["discrepan_fijos_sigma"] == 0
+          and cj_tc["interseccion_es_imagen_2T"] is True)
+    fi_tc = bloque_tc["filtracion"]
+    si_tc = bloque_tc["sigma_cosets"]
+    rf_tc = bloque_tc["refutaciones"]
+    check("tc_176_filtracion",
+          fi_tc["P_2P"]["raices"] == 24 and fi_tc["P_2P"]["celdas"] == [0]
+          and fi_tc["P_2P"]["es_2T"] is True
+          and fi_tc["2P_P"]["raices"] == 24
+          and fi_tc["2P_P"]["celdas"] == [9]
+          and fi_tc["2P_P"]["es_phi2T"] is True
+          and fi_tc["2P_2P"]["raices"] == 0
+          and fi_tc["2P_2P"]["celdas"] == []
+          and fi_tc["P_P"]["raices"] == 48
+          and fi_tc["P_P"]["celdas"] == [0, 9])
+    check("tc_176_sigma",
+          si_tc["trivial_tamano"] == 48
+          and si_tc["trivial_imagenes_en_L"] == 48
+          and si_tc["trivial_imagen"] == 0
+          and len(si_tc["no_triviales"]) == 3
+          and all(x["tamano"] == 64 and x["imagenes_en_L"] == 0
+                  for x in si_tc["no_triviales"])
+          and si_tc["imagenes_distintas"] is True
+          and si_tc["imagenes_fuera_de_L"] is True
+          and si_tc["induce_biyeccion"] is True
+          and si_tc["actua_sobre_cociente_L"] is False
+          and rf_tc["phi_identidad_en_capa8"] is False
+          and rf_tc["phi_capa8_raices_en_imagen"] == 0
+          and rf_tc["sigma_permuta_3_cosets"] is False
+          and rf_tc["sigma_involucion_sobre_F2_2"] is False
+          and rf_tc["sigma_no_triviales_imagenes_en_L"] == 0
+          and rf_tc["sigma_cosets"] == 3)
+    for nombre in ("H_UNI_175", "H_UNI_176"):
+        ley = bloque_tc["leyes"][nombre]
+        check(nombre, ley["se_cumple"] and ley["sin_float"]
+              and ley["sin_rutas_absolutas"])
+    check("tc_limites",
+          bloque_tc["limites"] == {
+              "dimension": 8, "cota": 20, "celdas": 10,
+              "marcos": 5, "leyes": 2})
+    check("tc_todas", bloque_tc["todas"])
+
+    # --- Indice progresivo (v0.43.0, H_UNI_175-176) --------------------
     import json
     import os
 
@@ -8127,12 +8319,12 @@ def self_test():
 
     base = epg.estructura()
     check("indice_estructura",
-          base["versiones"] == ["v0.%d.0" % i for i in range(1, 43)]
-          and base["leyes"] == ["H_UNI_%d" % i for i in range(1, 175)]
-          and base["conteos"]["versiones"] == 42
-          and base["conteos"]["leyes"] == 174
+          base["versiones"] == ["v0.%d.0" % i for i in range(1, 44)]
+          and base["leyes"] == ["H_UNI_%d" % i for i in range(1, 177)]
+          and base["conteos"]["versiones"] == 43
+          and base["conteos"]["leyes"] == 176
           and base["conteos"]["fundacionales"] == 4
-          and base["conteos"]["teoremas"] == 170)
+          and base["conteos"]["teoremas"] == 172)
     raiz = os.path.dirname(os.path.dirname(os.path.dirname(
         os.path.abspath(__file__))))
     ruta_indice = os.path.join(raiz, "ESTADO_PROGRESIVO_PUENTE.json")
@@ -8159,7 +8351,7 @@ def self_test():
                             "fundacionales"))
           and all(conteos_disco.get(clave) == valor
                   for clave, valor in base["conteos"].items())
-          and conteos_disco.get("leyes_verificadas") == 174
+          and conteos_disco.get("leyes_verificadas") == 176
           and disco.get("conteos", {}).get("sin_duplicados") is True
           and disco.get("conteos", {}).get("sin_huecos") is True)
     check("indice_sin_float", not contiene_float(disco))
