@@ -8680,8 +8680,8 @@ def self_test():
           and re_pl["solapamiento_raices_norma8"] == 0)
     check("pl_pesos",
           sum(di_pl.values()) == 2 ** 24
-          and di_pl["4"] + di_pl["8"] + di_pl["12"] == 1869165
-          and di_pl["0"] + di_pl["16"] + di_pl["20"] + di_pl["24"]
+          and di_pl[4] + di_pl[8] + di_pl[12] == 1869165
+          and di_pl[0] + di_pl[16] + di_pl[20] + di_pl[24]
           == 2 ** 24 - 1869165)
     ley_pl = bloque_pl["leyes"]["H_UNI_180"]
     check("H_UNI_180", ley_pl["se_cumple"] is True)
@@ -8708,7 +8708,7 @@ def self_test():
           co_lc["dim_d"] == 8 and co_lc["dim_e"] == 4
           and co_lc["dim_c"] == 12 and co_lc["clases"] == 4096
           and co_lc["q_cero"] is True and co_lc["min_peso"] == 16
-          and co_lc["pesos"] == {"16": 2925, "24": 1170})
+          and co_lc["pesos"] == {16: 2925, 24: 1170})
     check("leech_gram",
           gr_lc["det_gamma"] == 1 and gr_lc["det_2gamma"] == 2 ** 24
           and gr_lc["covol"] == 1 and gr_lc["diagonal_par"] is True
