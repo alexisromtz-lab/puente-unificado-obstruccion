@@ -48,6 +48,8 @@ direccional: ``Lambda`` es un **subretículo** de ``L**3`` de índice ``2**10``
 from fractions import Fraction
 from math import factorial as _factorial
 
+from .exacto import contiene_float, contiene_ruta_absoluta
+
 #: Covolúmenes exactos del bloque ``turyn_leech`` (determinante de la base).
 COVOL_L = 16
 COVOL_L3 = COVOL_L ** 3          # 4096 = 2**12
@@ -337,7 +339,61 @@ def diagnostico_turyn():
     }
 
 
+def construir_densidad_reticulo():
+    """Bloque aditivo ``v0.45.0`` con la ley ``H_UNI_179``.
+
+    Recoge la tabla exacta de ``delta**2`` por covolumen y el falsificador
+    fail-closed.  El caso imposible ``(24, 8, 2**11)`` debe devolver ``RC 2``.
+    """
+    tabla = tabla_densidades()
+    aceptados = [f for f in tabla if f["rc"] == 0]
+    rechazados = [f for f in tabla if f["rc"] == 2]
+    ley = {
+        "nombre": "H_UNI_179",
+        "identificacion": (
+            "delta**2 = m**n / (4**n V**2) con m norma mínima al cuadrado y "
+            "V covolumen; cotas exactas en n=1,2,3,4,8,24 y Blichfeldt fuera "
+            "de ellas; RC 2 si delta**2 > cota"),
+        "detalle": {
+            "tabla": tabla,
+            "casos": len(tabla),
+            "aceptados": len(aceptados),
+            "rechazados": len(rechazados),
+            "covol_L": COVOL_L,
+            "det_gram_L": DET_GRAM_L,
+            "covol_L3": COVOL_L3,
+            "covol_lambda": COVOL_LAMBDA,
+            "covol_leech": COVOL_LEECH,
+        },
+        "se_cumple": bool(
+            len(tabla) == 10
+            and len(aceptados) == 9
+            and len(rechazados) == 1
+            and all(f["rc"] == 0 and f["cumple"] is True
+                    for f in aceptados)
+            and rechazados[0]["nombre"] == "imposible_24_8_2_11"
+            and rechazados[0]["delta2"] == Fraction(4)
+            and rechazados[0]["cota"] == Fraction(1)
+        ),
+    }
+    leyes = {"H_UNI_179": ley}
+    bloque = {
+        "tabla": tabla,
+        "leyes": leyes,
+        "todas": all(x["se_cumple"] for x in leyes.values()),
+        "limites": {
+            "casos": len(tabla),
+            "dimensiones_exactas": sorted(COTAS_OPTIMAS_CUADRADO),
+            "leyes": 1,
+        },
+    }
+    bloque["sin_float"] = not contiene_float(bloque)
+    bloque["sin_rutas_absolutas"] = not contiene_ruta_absoluta(bloque)
+    return bloque
+
+
 __all__ = [
+    "construir_densidad_reticulo",
     "COVOL_L",
     "COVOL_L3",
     "COVOL_LAMBDA",

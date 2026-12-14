@@ -5410,6 +5410,192 @@ def _estructura_tl(bloque):
     return comprobaciones
 
 
+def _estructura_dr(bloque):
+    """Comprueba ``densidad_reticulo`` (v0.45.0, ``H_UNI_179``)."""
+    if not isinstance(bloque, dict):
+        return [_comprobacion("dr_presente", False, None)]
+    comprobaciones = [_comprobacion("dr_presente", True)]
+    comprobaciones.append(_comprobacion(
+        "dr_claves",
+        set(bloque) == {"tabla", "leyes", "todas", "limites",
+                        "sin_float", "sin_rutas_absolutas"},
+        sorted(bloque)))
+
+    from . import densidad_reticulo as dr
+    from .exacto import a_jsonable
+
+    bloque = a_jsonable(bloque)
+    try:
+        actual = a_jsonable(dr.construir_densidad_reticulo())
+    except (KeyError, TypeError, ValueError, IndexError,
+            ZeroDivisionError, ArithmeticError):
+        actual = None
+    if actual is None:
+        return comprobaciones + [_comprobacion("dr_recomputo", False, None)]
+
+    comprobaciones.append(_comprobacion(
+        "dr_tabla", bloque.get("tabla") == actual["tabla"]))
+    comprobaciones.append(_comprobacion(
+        "dr_limites",
+        bloque.get("limites") == actual["limites"]
+        and actual["limites"] == {
+            "casos": 10,
+            "dimensiones_exactas": [1, 2, 3, 4, 8, 24],
+            "leyes": 1}))
+    ley = actual["leyes"]["H_UNI_179"]
+    comprobaciones.append(_comprobacion(
+        "H_UNI_179",
+        bloque.get("leyes", {}).get("H_UNI_179") == ley
+        and ley["se_cumple"] is True))
+    tabla = actual["tabla"]
+    comprobaciones.append(_comprobacion(
+        "dr_tabla_casos",
+        len(tabla) == 10
+        and sum(1 for f in tabla if f["rc"] == 0) == 9
+        and sum(1 for f in tabla if f["rc"] == 2) == 1
+        and all(f["cumple"] is True for f in tabla if f["rc"] == 0)
+        and any(f["nombre"] == "imposible_24_8_2_11"
+                and Fraction(f["delta2"]) == 4
+                and Fraction(f["cota"]) == 1
+                and f["rc"] == 2 for f in tabla)))
+    comprobaciones.append(_comprobacion(
+        "dr_sin_float", bloque.get("sin_float") is True
+        and bloque.get("sin_rutas_absolutas") is True))
+    comprobaciones.append(_comprobacion(
+        "dr_todas", actual["todas"] is True and bloque.get("todas") is True))
+    return comprobaciones
+
+
+def _estructura_pl(bloque):
+    """Comprueba ``particion_l2`` (v0.45.0, ``H_UNI_180``)."""
+    if not isinstance(bloque, dict):
+        return [_comprobacion("pl_presente", False, None)]
+    comprobaciones = [_comprobacion("pl_presente", True)]
+    comprobaciones.append(_comprobacion(
+        "pl_claves",
+        set(bloque) == {"resumen", "distribucion", "leyes", "todas",
+                        "limites", "sin_float", "sin_rutas_absolutas"},
+        sorted(bloque)))
+
+    from . import particion_l2 as pl
+    from .exacto import a_jsonable
+
+    bloque = a_jsonable(bloque)
+    try:
+        actual = a_jsonable(pl.construir_particion_l2())
+    except (KeyError, TypeError, ValueError, IndexError,
+            ZeroDivisionError, ArithmeticError):
+        actual = None
+    if actual is None:
+        return comprobaciones + [_comprobacion("pl_recomputo", False, None)]
+
+    for clave in ("resumen", "distribucion", "limites"):
+        comprobaciones.append(_comprobacion(
+            "pl_%s" % clave, bloque.get(clave) == actual[clave]))
+
+    r = actual["resumen"]
+    d = actual["distribucion"]
+    comprobaciones.append(_comprobacion(
+        "pl_136_120",
+        r["cosets"] == 256 and r["q0"] == 136 and r["q4"] == 120
+        and r["raices_cosets"] == 120 and r["norma8_cosets"] == 135
+        and r["q0_cero_mas_norma8"] is True
+        and r["q4_raices"] is True
+        and r["solapamiento_raices_norma8"] == 0))
+    comprobaciones.append(_comprobacion(
+        "pl_pesos",
+        sum(d.values()) == 2 ** 24
+        and d["4"] + d["8"] + d["12"] == 1869165
+        and d["0"] + d["16"] + d["20"] + d["24"] == 2 ** 24 - 1869165))
+    ley = actual["leyes"]["H_UNI_180"]
+    comprobaciones.append(_comprobacion(
+        "H_UNI_180",
+        bloque.get("leyes", {}).get("H_UNI_180") == ley
+        and ley["se_cumple"] is True))
+    comprobaciones.append(_comprobacion(
+        "pl_sin_float", bloque.get("sin_float") is True
+        and bloque.get("sin_rutas_absolutas") is True))
+    comprobaciones.append(_comprobacion(
+        "pl_todas", actual["todas"] is True and bloque.get("todas") is True))
+    return comprobaciones
+
+
+def _estructura_leech(bloque):
+    """Comprueba ``leech`` (v0.45.0, ``H_UNI_181``)."""
+    if not isinstance(bloque, dict):
+        return [_comprobacion("leech_presente", False, None)]
+    comprobaciones = [_comprobacion("leech_presente", True)]
+    comprobaciones.append(_comprobacion(
+        "leech_claves",
+        set(bloque) == {"codigo", "gram", "capa_minima", "densidad",
+                        "golay", "leyes", "todas", "limites",
+                        "sin_float", "sin_rutas_absolutas"},
+        sorted(bloque)))
+
+    from . import leech as lc
+    from .exacto import a_jsonable
+
+    bloque = a_jsonable(bloque)
+    try:
+        actual = a_jsonable(lc.construir_leech())
+    except (KeyError, TypeError, ValueError, IndexError,
+            ZeroDivisionError, ArithmeticError):
+        actual = None
+    if actual is None:
+        return comprobaciones + [_comprobacion("leech_recomputo", False, None)]
+
+    for clave in ("codigo", "gram", "capa_minima", "densidad", "golay",
+                  "limites"):
+        comprobaciones.append(_comprobacion(
+            "leech_%s" % clave, bloque.get(clave) == actual[clave]))
+
+    c = actual["codigo"]
+    g = actual["gram"]
+    cap = actual["capa_minima"]
+    den = actual["densidad"]
+    gol = actual["golay"]
+    comprobaciones.append(_comprobacion(
+        "leech_c",
+        c["dim_d"] == 8 and c["dim_e"] == 4 and c["dim_c"] == 12
+        and c["clases"] == 4096 and c["q_cero"] is True
+        and c["min_peso"] == 16
+        and c["pesos"] == {"16": 2925, "24": 1170}))
+    comprobaciones.append(_comprobacion(
+        "leech_gram",
+        g["det_gamma"] == 1 and g["det_2gamma"] == 2 ** 24
+        and g["covol"] == 1 and g["diagonal_par"] is True
+        and g["min_diagonal"] == 4 and len(g["diagonal"]) == 24))
+    comprobaciones.append(_comprobacion(
+        "leech_capa",
+        cap["pegamento"] == 195840 and cap["raices_l3"] == 720
+        and cap["total"] == 196560
+        and cap["desglose_estandar"] == {
+            "forma_4_4": 1104, "forma_octad": 97152,
+            "forma_3_1": 98304, "total": 196560, "coincide": True}))
+    comprobaciones.append(_comprobacion(
+        "leech_densidad",
+        den["rc"] == 0 and Fraction(den["delta2"]) == 1
+        and den["cumple"] is True and den["tipo"] == "exacta"))
+    comprobaciones.append(_comprobacion(
+        "leech_golay", gol["se_cumple"] is True
+        and gol["agrupamiento_natural"]["clases_peso8"] == 9
+        and gol["agrupamiento_natural"]["clases_peso12"] == 464
+        and gol["trio"]["peso_unos"] in (4, 8)
+        and gol["trio"]["trios"] == 3795))
+    ley = actual["leyes"]["H_UNI_181"]
+    comprobaciones.append(_comprobacion(
+        "H_UNI_181",
+        bloque.get("leyes", {}).get("H_UNI_181") == ley
+        and ley["se_cumple"] is True))
+    comprobaciones.append(_comprobacion(
+        "leech_sin_float", bloque.get("sin_float") is True
+        and bloque.get("sin_rutas_absolutas") is True))
+    comprobaciones.append(_comprobacion(
+        "leech_todas", actual["todas"] is True
+        and bloque.get("todas") is True))
+    return comprobaciones
+
+
 def _estructura_gv(bloque):
     """Comprueba ``gale_veronese`` (v0.26.0).
 
@@ -5812,6 +5998,12 @@ def verificar_estructura(recibo):
         recibo.get("trialidad_cosets")))
     comprobaciones.extend(_estructura_tl(
         recibo.get("turyn_leech")))
+    comprobaciones.extend(_estructura_dr(
+        recibo.get("densidad_reticulo")))
+    comprobaciones.extend(_estructura_pl(
+        recibo.get("particion_l2")))
+    comprobaciones.extend(_estructura_leech(
+        recibo.get("leech")))
 
     return {
         "ok": all(c["se_cumple"] for c in comprobaciones),
@@ -8444,7 +8636,107 @@ def self_test():
               "dimension": 8, "cota": 20, "cosets": 4, "leyes": 2})
     check("tl_todas", bloque_tl["todas"])
 
-    # --- Indice progresivo (v0.44.0, H_UNI_177-178) --------------------
+    # --- Densidad exacta (v0.45.0, H_UNI_179) --------------------------
+    from . import densidad_reticulo as dr
+
+    bloque_dr = dr.construir_densidad_reticulo()
+    check("dr_claves",
+          set(bloque_dr) == {"tabla", "leyes", "todas", "limites",
+                             "sin_float", "sin_rutas_absolutas"})
+    check("dr_tabla",
+          len(bloque_dr["tabla"]) == 10
+          and sum(1 for f in bloque_dr["tabla"] if f["rc"] == 0) == 9
+          and sum(1 for f in bloque_dr["tabla"] if f["rc"] == 2) == 1
+          and all(f["cumple"] is True for f in bloque_dr["tabla"]
+                  if f["rc"] == 0)
+          and any(f["nombre"] == "imposible_24_8_2_11"
+                  and f["delta2"] == 4 and f["cota"] == 1
+                  and f["rc"] == 2 for f in bloque_dr["tabla"]))
+    ley_dr = bloque_dr["leyes"]["H_UNI_179"]
+    check("H_UNI_179", ley_dr["se_cumple"] is True)
+    check("dr_limites",
+          bloque_dr["limites"] == {
+              "casos": 10,
+              "dimensiones_exactas": [1, 2, 3, 4, 8, 24],
+              "leyes": 1})
+    check("dr_todas", bloque_dr["todas"] is True)
+
+    # --- Particion L/2L (v0.45.0, H_UNI_180) --------------------------
+    from . import particion_l2 as pl
+
+    bloque_pl = pl.construir_particion_l2()
+    check("pl_claves",
+          set(bloque_pl) == {"resumen", "distribucion", "leyes", "todas",
+                             "limites", "sin_float", "sin_rutas_absolutas"})
+    re_pl = bloque_pl["resumen"]
+    di_pl = bloque_pl["distribucion"]
+    check("pl_136_120",
+          re_pl["cosets"] == 256 and re_pl["q0"] == 136
+          and re_pl["q4"] == 120
+          and re_pl["raices_cosets"] == 120
+          and re_pl["norma8_cosets"] == 135
+          and re_pl["q0_cero_mas_norma8"] is True
+          and re_pl["q4_raices"] is True
+          and re_pl["solapamiento_raices_norma8"] == 0)
+    check("pl_pesos",
+          sum(di_pl.values()) == 2 ** 24
+          and di_pl["4"] + di_pl["8"] + di_pl["12"] == 1869165
+          and di_pl["0"] + di_pl["16"] + di_pl["20"] + di_pl["24"]
+          == 2 ** 24 - 1869165)
+    ley_pl = bloque_pl["leyes"]["H_UNI_180"]
+    check("H_UNI_180", ley_pl["se_cumple"] is True)
+    check("pl_limites",
+          bloque_pl["limites"] == {
+              "dimension": 8, "cosets": 256, "q0": 136, "q4": 120,
+              "marcos": 135, "raices_cosets": 120, "leyes": 1})
+    check("pl_todas", bloque_pl["todas"] is True)
+
+    # --- Leech positivo (v0.45.0, H_UNI_181) --------------------------
+    from . import leech as lc
+
+    bloque_lc = lc.construir_leech()
+    check("leech_claves",
+          set(bloque_lc) == {"codigo", "gram", "capa_minima", "densidad",
+                             "golay", "leyes", "todas", "limites",
+                             "sin_float", "sin_rutas_absolutas"})
+    co_lc = bloque_lc["codigo"]
+    gr_lc = bloque_lc["gram"]
+    cap_lc = bloque_lc["capa_minima"]
+    den_lc = bloque_lc["densidad"]
+    gol_lc = bloque_lc["golay"]
+    check("leech_c",
+          co_lc["dim_d"] == 8 and co_lc["dim_e"] == 4
+          and co_lc["dim_c"] == 12 and co_lc["clases"] == 4096
+          and co_lc["q_cero"] is True and co_lc["min_peso"] == 16
+          and co_lc["pesos"] == {"16": 2925, "24": 1170})
+    check("leech_gram",
+          gr_lc["det_gamma"] == 1 and gr_lc["det_2gamma"] == 2 ** 24
+          and gr_lc["covol"] == 1 and gr_lc["diagonal_par"] is True
+          and gr_lc["min_diagonal"] == 4 and len(gr_lc["diagonal"]) == 24)
+    check("leech_capa",
+          cap_lc["pegamento"] == 195840 and cap_lc["raices_l3"] == 720
+          and cap_lc["total"] == 196560
+          and cap_lc["desglose_estandar"] == {
+              "forma_4_4": 1104, "forma_octad": 97152,
+              "forma_3_1": 98304, "total": 196560, "coincide": True})
+    check("leech_densidad",
+          den_lc["rc"] == 0 and den_lc["delta2"] == 1
+          and den_lc["cumple"] is True and den_lc["tipo"] == "exacta")
+    check("leech_golay",
+          gol_lc["se_cumple"] is True
+          and gol_lc["agrupamiento_natural"]["clases_peso8"] == 9
+          and gol_lc["agrupamiento_natural"]["clases_peso12"] == 464
+          and gol_lc["trio"]["peso_unos"] in (4, 8)
+          and gol_lc["trio"]["trios"] == 3795)
+    ley_lc = bloque_lc["leyes"]["H_UNI_181"]
+    check("H_UNI_181", ley_lc["se_cumple"] is True)
+    check("leech_limites",
+          bloque_lc["limites"] == {
+              "dimension": 24, "minimo": 4, "covol": 1,
+              "clases": 4096, "vectores_minimos": 196560, "leyes": 1})
+    check("leech_todas", bloque_lc["todas"] is True)
+
+    # --- Indice progresivo (v0.45.0, H_UNI_179-181) --------------------
     import json
     import os
 
@@ -8452,12 +8744,12 @@ def self_test():
 
     base = epg.estructura()
     check("indice_estructura",
-          base["versiones"] == ["v0.%d.0" % i for i in range(1, 45)]
-          and base["leyes"] == ["H_UNI_%d" % i for i in range(1, 179)]
-          and base["conteos"]["versiones"] == 44
-          and base["conteos"]["leyes"] == 178
+          base["versiones"] == ["v0.%d.0" % i for i in range(1, 46)]
+          and base["leyes"] == ["H_UNI_%d" % i for i in range(1, 182)]
+          and base["conteos"]["versiones"] == 45
+          and base["conteos"]["leyes"] == 181
           and base["conteos"]["fundacionales"] == 4
-          and base["conteos"]["teoremas"] == 174)
+          and base["conteos"]["teoremas"] == 177)
     raiz = os.path.dirname(os.path.dirname(os.path.dirname(
         os.path.abspath(__file__))))
     ruta_indice = os.path.join(raiz, "ESTADO_PROGRESIVO_PUENTE.json")
@@ -8484,7 +8776,7 @@ def self_test():
                             "fundacionales"))
           and all(conteos_disco.get(clave) == valor
                   for clave, valor in base["conteos"].items())
-          and conteos_disco.get("leyes_verificadas") == 178
+          and conteos_disco.get("leyes_verificadas") == 181
           and disco.get("conteos", {}).get("sin_duplicados") is True
           and disco.get("conteos", {}).get("sin_huecos") is True)
     check("indice_sin_float", not contiene_float(disco))

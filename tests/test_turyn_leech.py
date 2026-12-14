@@ -203,13 +203,17 @@ class TurynLeechTest(unittest.TestCase):
     def test_indice_aditivo(self):
         base = epg.estructura()
         self.assertIn("v0.44.0", base["versiones"])
-        self.assertEqual(base["conteos"]["versiones"], 44)
-        self.assertEqual(base["conteos"]["leyes"], 178)
-        self.assertEqual(base["conteos"]["teoremas"], 174)
+        self.assertIn("v0.45.0", base["versiones"])
+        self.assertEqual(base["conteos"]["versiones"], 45)
+        self.assertEqual(base["conteos"]["leyes"], 181)
+        self.assertEqual(base["conteos"]["teoremas"], 177)
         self.assertEqual(epg.BLOQUES["v0.44.0"], ("turyn_leech",))
-        self.assertEqual(epg.INVARIANTES["bloque_ultimo"], "turyn_leech")
+        self.assertEqual(epg.BLOQUES["v0.45.0"],
+                         ("densidad_reticulo", "particion_l2", "leech"))
+        self.assertEqual(epg.INVARIANTES["bloque_ultimo"], "leech")
         self.assertEqual(epg.INVARIANTES["tl_det_interseccion"], 64)
         self.assertEqual(epg.INVARIANTES["tl_turyn_minimo"], 8)
+        self.assertEqual(epg.INVARIANTES["leech_vectores_minimos"], 196560)
 
     def test_version_coherente(self):
         from puente_unificado import __version__
@@ -217,7 +221,7 @@ class TurynLeechTest(unittest.TestCase):
 
         self.assertEqual(autonomo.VERSION, __version__)
         self.assertEqual(epg.VERSIONES[-1], "v" + __version__)
-        self.assertEqual(epg.LEYES[-1], "H_UNI_178")
+        self.assertEqual(epg.LEYES[-1], "H_UNI_181")
 
 
 if __name__ == "__main__":

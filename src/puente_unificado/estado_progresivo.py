@@ -1,8 +1,8 @@
-"""Indice progresivo del corpus (``v0.44.0``, ``H_UNI_177``-``H_UNI_178``).
+"""Indice progresivo del corpus (``v0.45.0``, ``H_UNI_179``-``H_UNI_181``).
 
 El indice ``ESTADO_PROGRESIVO_PUENTE.json`` publica, de forma determinista,
-la lista de versiones ``v0.1.0``-``v0.44.0``, la lista completa de leyes
-``H_UNI_1``-``H_UNI_178``, el reparto de leyes por version y los conteos e
+la lista de versiones ``v0.1.0``-``v0.45.0``, la lista completa de leyes
+``H_UNI_1``-``H_UNI_181``, el reparto de leyes por version y los conteos e
 invariantes clave del corpus.  Se construye desde el recibo (solo nombres y
 estructura, nunca valores de sello) y no contiene ``float``, red, reloj ni
 rutas absolutas.
@@ -11,8 +11,8 @@ rutas absolutas.
 from . import __version__
 
 ESQUEMA = "ESTADO_PROGRESIVO_PUENTE"
-VERSIONES = tuple("v0.%d.0" % i for i in range(1, 45))
-LEYES = tuple("H_UNI_%d" % i for i in range(1, 179))
+VERSIONES = tuple("v0.%d.0" % i for i in range(1, 46))
+LEYES = tuple("H_UNI_%d" % i for i in range(1, 182))
 FUNDACIONALES = tuple("H_UNI_%d" % i for i in range(1, 5))
 
 #: Reparto aditivo: version -> claves de primer nivel del recibo.
@@ -62,6 +62,7 @@ BLOQUES = {
     "v0.42.0": ("accion_galois_celdas",),
     "v0.43.0": ("trialidad_cosets",),
     "v0.44.0": ("turyn_leech",),
+    "v0.45.0": ("densidad_reticulo", "particion_l2", "leech"),
 }
 
 #: Invariantes exactos del bloque ``v0.28.0`` (constantes del corpus).
@@ -325,7 +326,37 @@ INVARIANTES = {
     "tl_turyn_minimo": 8,
     "tl_turyn_det": 4194304,
     "tl_turyn_dim_h": 6,
-    "bloque_ultimo": "turyn_leech",
+    "dens_casos": 10,
+    "dens_aceptados": 9,
+    "dens_rechazados": 1,
+    "dens_leech_delta2": "1",
+    "dens_turyn_delta2": "1/1048576",
+    "particion_cosets": 256,
+    "particion_q0": 136,
+    "particion_q4": 120,
+    "particion_marcos": 135,
+    "particion_raices_cosets": 120,
+    "particion_inadmisibles": 1869165,
+    "particion_admisibles": 14908050,
+    "leech_dim_c": 12,
+    "leech_clases": 4096,
+    "leech_peso16": 2925,
+    "leech_peso24": 1170,
+    "leech_min_peso": 16,
+    "leech_minimo": 4,
+    "leech_covol": 1,
+    "leech_vectores_minimos": 196560,
+    "leech_pegamento": 195840,
+    "leech_raices_l3": 720,
+    "leech_forma_4_4": 1104,
+    "leech_forma_octad": 97152,
+    "leech_forma_3_1": 98304,
+    "leech_det_gamma": 1,
+    "leech_det_2gamma": 16777216,
+    "leech_trios": 3795,
+    "leech_golay_peso8": 9,
+    "leech_golay_peso12": 464,
+    "bloque_ultimo": "leech",
 }
 
 

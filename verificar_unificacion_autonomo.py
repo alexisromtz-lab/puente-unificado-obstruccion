@@ -181,7 +181,7 @@ import sys
 from fractions import Fraction
 
 ESQUEMA = "RECIBO_UNIFICADO_CORPUS"
-VERSION = "0.44.0"
+VERSION = "0.45.0"
 INSTANCIAS = ["arbol_abierto", "ciclo_3_frustrado", "ciclo_4_consistente"]
 LENTES = [
     "algebra_fp",
@@ -6702,7 +6702,7 @@ def _gac_circuitos():
 # ---------------------------------------------------------------------------
 
 def _gac_invariancia():
-    """``Omega' = D Omega D`` y ``Psi' = M^-1 Psi M^-T``."""
+    """Congruencia diagonal ``Omega' = D Omega D`` y ``Psi' = M^-1 Psi M^-T``."""
     puntos = _gac__octaedro(3)
     n = len(puntos)
     _, g, k, _ = _gac__gale(puntos)
@@ -6757,9 +6757,11 @@ def _gac_invariancia():
         "casos": casos,
         "se_cumple": bool(ok),
         "enunciado": (
-            "Bajo una proyectividad Omega' = D Omega D siempre; con base "
-            "canonica G' = D G M y Psi' = M^-1 Psi M^-T. Solo en el caso "
-            "afin (c = 0) es M = I y Psi' = Psi exactamente."),
+            "La congruencia Omega' = D Omega D es la accion del subgrupo de "
+            "escalados diagonales de los vertices, D = diag(alpha_i); no es "
+            "una invariancia de Omega bajo todo el grupo proyectivo. Una "
+            "proyectividad general anade G' = D G M y Psi' = M^-1 Psi M^-T; "
+            "solo en el caso afin (c = 0) es M = I y Psi' = Psi exactamente."),
     }
 
 
@@ -14872,8 +14874,8 @@ def _indice_comprobaciones(recibo, indice):
     def check(nombre, ok, detalle=None):
         comprobaciones.append((nombre, bool(ok), detalle))
 
-    versiones = ["v0.%d.0" % i for i in range(1, 45)]
-    leyes = ["H_UNI_%d" % i for i in range(1, 179)]
+    versiones = ["v0.%d.0" % i for i in range(1, 46)]
+    leyes = ["H_UNI_%d" % i for i in range(1, 182)]
     check("indice_esquema",
           indice.get("esquema") == "ESTADO_PROGRESIVO_PUENTE")
     check("indice_version", indice.get("version") == VERSION)
@@ -14881,11 +14883,11 @@ def _indice_comprobaciones(recibo, indice):
     check("indice_leyes", indice.get("leyes") == leyes)
     conteos = indice.get("conteos", {})
     check("indice_conteos",
-          conteos.get("versiones") == 44
-          and conteos.get("leyes") == 178
+          conteos.get("versiones") == 45
+          and conteos.get("leyes") == 181
           and conteos.get("fundacionales") == 4
-          and conteos.get("teoremas") == 174
-          and conteos.get("leyes_verificadas") == 178
+          and conteos.get("teoremas") == 177
+          and conteos.get("leyes_verificadas") == 181
           and conteos.get("sin_duplicados") is True
           and conteos.get("sin_huecos") is True)
     bloques = indice.get("bloques", {})
@@ -14895,7 +14897,7 @@ def _indice_comprobaciones(recibo, indice):
     planas = [ley for version in versiones
               for ley in por_version.get(version, [])]
     check("indice_reparto_completo",
-          len(planas) == 178 and len(set(planas)) == 178
+          len(planas) == 181 and len(set(planas)) == 181
           and set(planas) == set(leyes))
     coincide = True
     for version, claves in bloques.items():
@@ -15171,7 +15173,37 @@ def _indice_comprobaciones(recibo, indice):
         "tl_turyn_minimo": 8,
         "tl_turyn_det": 4194304,
         "tl_turyn_dim_h": 6,
-        "bloque_ultimo": "turyn_leech"})
+        "dens_casos": 10,
+        "dens_aceptados": 9,
+        "dens_rechazados": 1,
+        "dens_leech_delta2": "1",
+        "dens_turyn_delta2": "1/1048576",
+        "particion_cosets": 256,
+        "particion_q0": 136,
+        "particion_q4": 120,
+        "particion_marcos": 135,
+        "particion_raices_cosets": 120,
+        "particion_inadmisibles": 1869165,
+        "particion_admisibles": 14908050,
+        "leech_dim_c": 12,
+        "leech_clases": 4096,
+        "leech_peso16": 2925,
+        "leech_peso24": 1170,
+        "leech_min_peso": 16,
+        "leech_minimo": 4,
+        "leech_covol": 1,
+        "leech_vectores_minimos": 196560,
+        "leech_pegamento": 195840,
+        "leech_raices_l3": 720,
+        "leech_forma_4_4": 1104,
+        "leech_forma_octad": 97152,
+        "leech_forma_3_1": 98304,
+        "leech_det_gamma": 1,
+        "leech_det_2gamma": 16777216,
+        "leech_trios": 3795,
+        "leech_golay_peso8": 9,
+        "leech_golay_peso12": 464,
+        "bloque_ultimo": "leech"})
     check("indice_sin_float", not _tiene_float(indice))
     check("indice_sin_rutas", not _tiene_ruta(indice))
     return comprobaciones
@@ -15262,6 +15294,115 @@ def _densidad_comprobaciones():
           _densidad_delta2(12, 4, 1) > cota12)
     check("densidad_blichfeldt_acepta",
           _densidad_delta2(12, 2, 2 ** 6) <= cota12)
+    return comprobaciones
+
+
+def _bloques_v045_comprobaciones(recibo):
+    """Comprueba los bloques aditivos de ``v0.45.0`` sin importar el paquete."""
+    comprobaciones = []
+
+    def check(nombre, ok, detalle=None):
+        comprobaciones.append((nombre, bool(ok), detalle))
+
+    dr = recibo.get("densidad_reticulo", {})
+    check("dr_presente", isinstance(dr, dict) and bool(dr))
+    check("dr_claves",
+          set(dr) == {"tabla", "leyes", "todas", "limites",
+                      "sin_float", "sin_rutas_absolutas"}, sorted(dr))
+    tabla = dr.get("tabla", [])
+    check("dr_tabla",
+          isinstance(tabla, list) and len(tabla) == 10
+          and sum(1 for f in tabla if f.get("rc") == 0) == 9
+          and sum(1 for f in tabla if f.get("rc") == 2) == 1
+          and all(f.get("cumple") is True for f in tabla
+                  if f.get("rc") == 0)
+          and any(f.get("nombre") == "imposible_24_8_2_11"
+                  and Fraction(f.get("delta2")) == 4
+                  and Fraction(f.get("cota")) == 1
+                  and f.get("rc") == 2 for f in tabla))
+    ley_dr = dr.get("leyes", {}).get("H_UNI_179", {})
+    check("dr_ley", ley_dr.get("nombre") == "H_UNI_179"
+          and ley_dr.get("se_cumple") is True)
+    check("dr_limites", dr.get("limites") == {
+        "casos": 10,
+        "dimensiones_exactas": [1, 2, 3, 4, 8, 24],
+        "leyes": 1})
+    check("dr_todas", dr.get("todas") is True)
+
+    pl = recibo.get("particion_l2", {})
+    check("pl_presente", isinstance(pl, dict) and bool(pl))
+    check("pl_claves",
+          set(pl) == {"resumen", "distribucion", "leyes", "todas",
+                      "limites", "sin_float", "sin_rutas_absolutas"},
+          sorted(pl))
+    re_pl = pl.get("resumen", {})
+    di_pl = pl.get("distribucion", {})
+    check("pl_136_120",
+          re_pl.get("cosets") == 256 and re_pl.get("q0") == 136
+          and re_pl.get("q4") == 120
+          and re_pl.get("raices_cosets") == 120
+          and re_pl.get("norma8_cosets") == 135
+          and re_pl.get("q0_cero_mas_norma8") is True
+          and re_pl.get("q4_raices") is True
+          and re_pl.get("solapamiento_raices_norma8") == 0)
+    check("pl_pesos",
+          sum(di_pl.values()) == 2 ** 24
+          and di_pl.get("4", 0) + di_pl.get("8", 0)
+          + di_pl.get("12", 0) == 1869165
+          and di_pl.get("0", 0) + di_pl.get("16", 0)
+          + di_pl.get("20", 0) + di_pl.get("24", 0)
+          == 2 ** 24 - 1869165)
+    ley_pl = pl.get("leyes", {}).get("H_UNI_180", {})
+    check("pl_ley", ley_pl.get("nombre") == "H_UNI_180"
+          and ley_pl.get("se_cumple") is True)
+    check("pl_limites", pl.get("limites") == {
+        "dimension": 8, "cosets": 256, "q0": 136, "q4": 120,
+        "marcos": 135, "raices_cosets": 120, "leyes": 1})
+    check("pl_todas", pl.get("todas") is True)
+
+    lc = recibo.get("leech", {})
+    check("leech_presente", isinstance(lc, dict) and bool(lc))
+    check("leech_claves",
+          set(lc) == {"codigo", "gram", "capa_minima", "densidad",
+                      "golay", "leyes", "todas", "limites",
+                      "sin_float", "sin_rutas_absolutas"}, sorted(lc))
+    co = lc.get("codigo", {})
+    gr = lc.get("gram", {})
+    cap = lc.get("capa_minima", {})
+    den = lc.get("densidad", {})
+    gol = lc.get("golay", {})
+    check("leech_c",
+          co.get("dim_d") == 8 and co.get("dim_e") == 4
+          and co.get("dim_c") == 12 and co.get("clases") == 4096
+          and co.get("q_cero") is True and co.get("min_peso") == 16
+          and co.get("pesos") == {"16": 2925, "24": 1170})
+    check("leech_gram",
+          gr.get("det_gamma") == 1 and gr.get("det_2gamma") == 2 ** 24
+          and gr.get("covol") == 1 and gr.get("diagonal_par") is True
+          and gr.get("min_diagonal") == 4
+          and len(gr.get("diagonal", [])) == 24)
+    check("leech_capa",
+          cap.get("pegamento") == 195840 and cap.get("raices_l3") == 720
+          and cap.get("total") == 196560
+          and cap.get("desglose_estandar") == {
+              "forma_4_4": 1104, "forma_octad": 97152,
+              "forma_3_1": 98304, "total": 196560, "coincide": True})
+    check("leech_densidad",
+          den.get("rc") == 0 and Fraction(den.get("delta2")) == 1
+          and den.get("cumple") is True and den.get("tipo") == "exacta")
+    check("leech_golay",
+          gol.get("se_cumple") is True
+          and gol.get("agrupamiento_natural", {}).get("clases_peso8") == 9
+          and gol.get("agrupamiento_natural", {}).get("clases_peso12") == 464
+          and gol.get("trio", {}).get("peso_unos") in (4, 8)
+          and gol.get("trio", {}).get("trios") == 3795)
+    ley_lc = lc.get("leyes", {}).get("H_UNI_181", {})
+    check("leech_ley", ley_lc.get("nombre") == "H_UNI_181"
+          and ley_lc.get("se_cumple") is True)
+    check("leech_limites", lc.get("limites") == {
+        "dimension": 24, "minimo": 4, "covol": 1,
+        "clases": 4096, "vectores_minimos": 196560, "leyes": 1})
+    check("leech_todas", lc.get("todas") is True)
     return comprobaciones
 
 
@@ -18906,6 +19047,8 @@ def verificar(recibo, indice=None):
         "dimension": 8, "cota": 20, "cosets": 4, "leyes": 2})
     check("tl_todas", tl.get("todas") is True
           and tl_auto.get("todas") is True)
+
+    comprobaciones.extend(_bloques_v045_comprobaciones(recibo))
 
     try:
         comprobaciones.extend(_densidad_comprobaciones())

@@ -267,6 +267,7 @@ from . import (
     descenso_galois,
     clases_por_norma,
     complejo_consistencia,
+    densidad_reticulo,
     estratos_gauge_afin,
     gale_afin_circuitos,
     gale_veronese,
@@ -289,7 +290,9 @@ from . import (
     persistencia,
     polarizacion_galois,
     laplaciano_rigidez_cauchy_dualidad,
+    leech,
     maxwell_calladine_prestress,
+    particion_l2,
     rigidez_4d_simetria_no_psd,
     rigidez_grados_libertad_platonica,
     puente_matroidal,
@@ -660,6 +663,12 @@ def _cuerpo_recibo():
             trialidad_cosets.construir_trialidad_cosets(),
         "turyn_leech":
             turyn_leech.construir_turyn_leech(),
+        "densidad_reticulo":
+            densidad_reticulo.construir_densidad_reticulo(),
+        "particion_l2":
+            particion_l2.construir_particion_l2(),
+        "leech":
+            leech.construir_leech(),
     }
     cuerpo["consistencia"] = _consistencia(instancias)
     return sellar(cuerpo)

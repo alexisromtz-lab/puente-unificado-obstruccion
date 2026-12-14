@@ -19,9 +19,11 @@ con la rigidez.  Este bloque baja a la capa **afin** y añade la
   ``|supp| = dim_afin(supp) + 2``, no ``d + 2``.  En el octaedro los
   circuitos son los tres cuadrados coplanares; el censo de soportes es
   ``{"4": 3, "6": 1}`` y no hay soportes de tamaño ``5``.
-* ``H_UNI_128`` (invariancia): ``Omega' = D Omega D`` siempre; con base
-  canonica ``G' = D G M`` y ``Psi' = M^-1 Psi M^-T``.  Solo en el caso
-  afin (``c = 0``) se tiene ``M = I`` y ``Psi' = Psi`` exactamente.
+* ``H_UNI_128`` (invariancia diagonal): ``Omega' = D Omega D`` para el
+  subgrupo de escalados diagonales de los vertices, ``D = diag(alpha_i)``;
+  una proyectividad general anade ``G' = D G M`` y
+  ``Psi' = M^-1 Psi M^-T``.  Solo en el caso afin (``c = 0``) se tiene
+  ``M = I`` y ``Psi' = Psi`` exactamente.
 * ``H_UNI_129`` (limite de Colin de Verdiere): ``Omega - eps 11^T`` no es
   matriz de CdV; la inercia pasa de ``(2,0,4)`` a ``(2,1,3)`` y, si el
   soporte no es completo, aparecen entradas ``-eps`` fuera de las aristas.
@@ -696,7 +698,7 @@ def circuitos():
 # ---------------------------------------------------------------------------
 
 def invariancia():
-    """``Omega' = D Omega D`` y ``Psi' = M^-1 Psi M^-T``."""
+    """Congruencia diagonal ``Omega' = D Omega D`` y ``Psi' = M^-1 Psi M^-T``."""
     puntos = _octaedro(3)
     n = len(puntos)
     _, g, k, _ = _gale(puntos)
@@ -751,9 +753,11 @@ def invariancia():
         "casos": casos,
         "se_cumple": bool(ok),
         "enunciado": (
-            "Bajo una proyectividad Omega' = D Omega D siempre; con base "
-            "canonica G' = D G M y Psi' = M^-1 Psi M^-T. Solo en el caso "
-            "afin (c = 0) es M = I y Psi' = Psi exactamente."),
+            "La congruencia Omega' = D Omega D es la accion del subgrupo de "
+            "escalados diagonales de los vertices, D = diag(alpha_i); no es "
+            "una invariancia de Omega bajo todo el grupo proyectivo. Una "
+            "proyectividad general anade G' = D G M y Psi' = M^-1 Psi M^-T; "
+            "solo en el caso afin (c = 0) es M = I y Psi' = Psi exactamente."),
     }
 
 

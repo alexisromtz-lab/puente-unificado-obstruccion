@@ -191,12 +191,12 @@ class TrialidadCosetsTest(unittest.TestCase):
         base = epg.estructura()
         for version in ("v0.41.0", "v0.42.0", "v0.43.0"):
             self.assertIn(version, base["versiones"])
-        self.assertEqual(base["conteos"]["versiones"], 44)
-        self.assertEqual(base["conteos"]["leyes"], 178)
-        self.assertEqual(base["conteos"]["teoremas"], 174)
+        self.assertEqual(base["conteos"]["versiones"], 45)
+        self.assertEqual(base["conteos"]["leyes"], 181)
+        self.assertEqual(base["conteos"]["teoremas"], 177)
         self.assertEqual(epg.BLOQUES["v0.43.0"], ("trialidad_cosets",))
         self.assertEqual(epg.INVARIANTES["bloque_ultimo"],
-                         "turyn_leech")
+                         "leech")
 
     def test_version_coherente(self):
         from puente_unificado import __version__
@@ -204,7 +204,7 @@ class TrialidadCosetsTest(unittest.TestCase):
 
         self.assertEqual(autonomo.VERSION, __version__)
         self.assertEqual(epg.VERSIONES[-1], "v" + __version__)
-        self.assertEqual(epg.LEYES[-1], "H_UNI_178")
+        self.assertEqual(epg.LEYES[-1], "H_UNI_181")
 
 
 if __name__ == "__main__":

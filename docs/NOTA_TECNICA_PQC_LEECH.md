@@ -4,12 +4,13 @@
 > externa está congelada hasta después del lanzamiento en HN. No se ha hecho
 > `git push` ni se ha enviado nada a Zenodo.
 
-Estado: `v0.44.0` (`1a674c4`) + auditor PQC `1.2.1`
-(`H_PQC_1`/`H_PQC_2`/`H_PQC_3`) + preparación local `H_UNI_179`
-(densidad, no sellada). Herramienta:
-`auditar_reticulo_pqc.py`. Verificación: `--verificar` y
-`--verificar-paquete` en RC 0; `pytest tests/test_auditor_reticulo_pqc.py`
-(41 pruebas).
+Estado: `v0.45.0` local (`H_UNI_179`–`H_UNI_181`, sin `git push`) +
+auditor PQC `1.2.1` (`H_PQC_1`/`H_PQC_2`/`H_PQC_3`). Último sello:
+`H_UNI_181`. Herramienta: `auditar_reticulo_pqc.py`. Verificación:
+`--verificar` y `--verificar-paquete` en RC 0; suite focalizada
+`tests/test_densidad_reticulo.py tests/test_particion_l2.py
+tests/test_turyn_leech.py tests/test_golay_leech.py
+tests/test_auditor_reticulo_pqc.py` (117 pruebas).
 
 ---
 
@@ -183,10 +184,10 @@ Lectura exacta:
 El diagnóstico queda dentro del sello `sha256` del recibo y del paquete B2B
 (`entrada.margenes[*].anillo`), junto a `H_PQC_1`/`H_PQC_2`.
 
-## 8. Densidad y dirección del pegado (preparación de `H_UNI_179`)
+## 8. Densidad y dirección del pegado (`H_UNI_179`, sellado en `v0.45.0`)
 
-> Esta sección es preparación local. No entra en el recibo sellado de
-> `v0.44.0`; el corte `v0.45.0` exigirá la construcción positiva de Leech.
+> Esta sección entra en el recibo `v0.45.0`. La construcción positiva de
+> Leech se certifica en la sección 9 (`H_UNI_181`).
 
 La densidad no se mide con el `det` del corpus: ese `det` es el **covolumen**
 `V` (determinante de una base), y `det(Gram) = V²`. Con norma mínima al
@@ -269,6 +270,88 @@ PY
 
 El módulo `src/puente_unificado/densidad_reticulo.py` contiene el falsificador
 puro; `turyn_leech.py` lo expone y conecta `diagnostico_hnf` y
-`diagnostico_norma12`. Ninguno de estos diagnósticos entra todavía en el
-recibo: eso exigirá un corte `v0.45.0` con la construcción positiva de Leech,
-no un parche sobre un bloque sellado.
+`diagnostico_norma12`. `construir_densidad_reticulo()` publica la tabla y la
+ley `H_UNI_179` dentro del recibo `v0.45.0`.
+
+## 9. `H_UNI_180` y `H_UNI_181` — obstrucción del trío y Leech positivo
+
+### 9.1 `H_UNI_180`: la partición `136/120` y el criterio de pegado
+
+`L/2L` tiene `256` cosets y se parte exactamente en
+
+| clase | cosets | peso | vectores |
+| --- | --- | --- | --- |
+| cero | `1` | `0` | `1` |
+| marcos (norma `8`) | `135` | `8` | `2 160` |
+| raíces (norma `4`) | `120` | `4` | `240` |
+
+La forma `q` toma solo `0` y `4`, la bilineal `b` tiene rango `8` y
+`q(x+y) = q(x) + q(y) + 4 b(x,y) (mod 8)`. Si `Γ = L³ + (1/2)C` es un
+superretículo par de índice `2¹²`, entonces `C ⊂ (L/2L)³` es totalmente
+singular (`q|C = 0`) y **todo** `c ≠ 0` debe tener peso `≥ 16`; los pesos
+`4, 8, 12` son inadmisibles. Hay `1 869 165` tuplas inadmisibles y
+`14 908 050` admisibles.
+
+### 9.2 `H_UNI_181-B`: `G_24` no puede ser el cociente `C` alineado
+
+El código de Golay binario extendido `G_24` se construye desde el código QR de
+longitud `23`: es `[24, 12, 8]`, autodual, con distribución
+`1 + 759 q⁸ + 2576 q¹² + 759 q¹⁶ + q²⁴`. Con el agrupamiento canónico `3 × 8`
+produce **`9` palabras de peso `8`** (patrón raíz–cero–raíz) y **`464` de
+peso `12`**; el levantamiento tendría norma `2`. Más aún, si los tres bloques
+son un trio de octads (`3 795` trios), cada octad es una palabra soportada en
+un solo bloque y su peso es `4` u `8`, nunca `≥ 16`. Por tanto `G_24` no
+sirve como `C` alineado con un trio. La construcción positiva usa otro
+código, descrito en 9.3.
+
+### 9.3 `H_UNI_181-A`: construcción positiva de Leech
+
+El giro `φ` de orden `3` sobre `L/2L` no es una isometría: manda `120` raíces
+a norma `4` y `120` a norma `8`. El código diagonal
+
+```
+D = {(x, φ(x), φ²(x)) : x ∈ L/2L}
+```
+
+tiene dimensión `8`, `q|D = 0`, y pesos `16` (`180` clases) y `24` (`75`).
+Una extensión explícita de dimensión `4` en `D^⊥/D`,
+
+```
+E = span{0xB7D, 0x14A8, 0x62A3, 0xA3C1},
+```
+
+tiene sus `15` clases no nulas de peso `16`. Entonces
+
+```
+C = D + E,   dim C = 12,   q|C = 0,   min w(c) = 16,
+```
+
+con reparto `2 925` clases de peso `16` y `1 170` de peso `24` (total
+`4 095`). El retículo `Γ = L³ + (1/2)C` es entero, par, de covolumen `1` y
+mínimo `4`; su capa mínima es
+
+```
+195 840 vectores de pegamento de norma 4
++    720 raíces de L³
+= 196 560 vectores de norma 4.
+```
+
+El desglose estándar de las tres formas de Leech es
+`1 104 + 97 152 + 98 304 = 196 560`. Sobre `2Γ`, `det(2Γ) = 2²⁴`; la Gram de
+`Γ` es entera, de diagonal par, determinante `1` y diagonal mínima `4`. La
+densidad es `δ_c² = 4²⁴/(4²⁴ · 1²) = 1` (`RC 0`, cota exacta de Leech). Por
+unicidad del retículo de Leech, `Γ = Λ24`.
+
+### 9.4 Reproducción del cierre
+
+```
+python3 -B -m pytest tests/test_densidad_reticulo.py tests/test_particion_l2.py \
+  tests/test_turyn_leech.py tests/test_golay_leech.py \
+  tests/test_auditor_reticulo_pqc.py -q
+python3 -B puente.py --self-test
+python3 -B puente.py --verificar RECIBO_UNIFICADO_CORPUS.json
+python3 -B verificar_unificacion_autonomo.py RECIBO_UNIFICADO_CORPUS.json
+```
+
+El cierre es local: no se ejecuta `git push` y la difusión externa sigue
+congelada hasta después del lanzamiento en HN.

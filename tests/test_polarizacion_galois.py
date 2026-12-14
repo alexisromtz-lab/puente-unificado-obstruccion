@@ -144,9 +144,9 @@ class PruebasPolarizacionGalois(unittest.TestCase):
                         "v0.35.0", "v0.36.0", "v0.37.0", "v0.38.0",
                         "v0.39.0", "v0.40.0"):
             self.assertIn(version, base["versiones"])
-        self.assertEqual(base["conteos"]["versiones"], 44)
-        self.assertEqual(base["conteos"]["leyes"], 178)
-        self.assertEqual(base["conteos"]["teoremas"], 174)
+        self.assertEqual(base["conteos"]["versiones"], 45)
+        self.assertEqual(base["conteos"]["leyes"], 181)
+        self.assertEqual(base["conteos"]["teoremas"], 177)
         self.assertEqual(epg.BLOQUES["v0.33.0"], ("galois_icosiano",))
         self.assertEqual(epg.BLOQUES["v0.34.0"], ("polarizacion_galois",))
         self.assertEqual(epg.BLOQUES["v0.35.0"], ("modulo_2t_cosets",))

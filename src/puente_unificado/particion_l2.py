@@ -40,7 +40,11 @@ from collections import Counter
 from itertools import product
 from math import factorial
 
-from .exacto import determinante_entero
+from .exacto import (
+    contiene_float,
+    contiene_ruta_absoluta,
+    determinante_entero,
+)
 from .polarizacion_galois import _red
 from .turyn_leech import _coords, _hnf
 
@@ -230,7 +234,76 @@ def distribucion_pesos():
     return dict(sorted(pesos.items()))
 
 
+def construir_particion_l2():
+    """Bloque aditivo ``v0.45.0`` con la ley ``H_UNI_180``.
+
+    Certifica la partición exacta ``1 + 135 + 120 = 256`` de ``L/2L``, la
+    forma bilineal de rango ``8``, el refinamiento cuadrático y el criterio
+    de pegado ``min w(c) >= 16`` para el superretículo par de índice
+    ``2**12``.
+    """
+    r = resumen()
+    dist = distribucion_pesos()
+    m = matriz_bilineal()
+    ley = {
+        "nombre": "H_UNI_180",
+        "identificacion": (
+            "L/2L se parte en 1 cero + 135 marcos (peso 8) + 120 raíces "
+            "(peso 4); b tiene rango 8 y q(x+y)=q(x)+q(y)+4b(x,y); un "
+            "superretículo par de índice 2**12 exige min w(c) >= 16"),
+        "detalle": {
+            "resumen": r,
+            "distribucion": dist,
+            "matriz_bilineal": m,
+            "rango_bilineal": rango_f2(m),
+            "refinamiento": refinamiento_cuadratico(),
+            "inadmisibles": dist[4] + dist[8] + dist[12],
+            "admisibles": (dist[0] + dist[16] + dist[20] + dist[24]),
+            "total": sum(dist.values()),
+        },
+        "se_cumple": bool(
+            r["cosets"] == 256
+            and r["q0"] == 136
+            and r["q4"] == 120
+            and r["raices_vectores"] == 240
+            and r["raices_cosets"] == 120
+            and r["norma8_vectores"] == 2160
+            and r["norma8_cosets"] == 135
+            and r["q0_cero_mas_norma8"] is True
+            and r["q4_raices"] is True
+            and r["solapamiento_raices_norma8"] == 0
+            and r["det_l"] == 16
+            and rango_f2(m) == 8
+            and refinamiento_cuadratico() is True
+            and sum(dist.values()) == 2 ** 24
+            and dist[4] + dist[8] + dist[12] == 1869165
+            and dist[0] + dist[16] + dist[20] + dist[24]
+            == 2 ** 24 - 1869165
+        ),
+    }
+    leyes = {"H_UNI_180": ley}
+    bloque = {
+        "resumen": r,
+        "distribucion": dist,
+        "leyes": leyes,
+        "todas": all(x["se_cumple"] for x in leyes.values()),
+        "limites": {
+            "dimension": _DIM,
+            "cosets": 256,
+            "q0": 136,
+            "q4": 120,
+            "marcos": 135,
+            "raices_cosets": 120,
+            "leyes": 1,
+        },
+    }
+    bloque["sin_float"] = not contiene_float(bloque)
+    bloque["sin_rutas_absolutas"] = not contiene_ruta_absoluta(bloque)
+    return bloque
+
+
 __all__ = [
+    "construir_particion_l2",
     "datos",
     "resumen",
     "matriz_bilineal",
