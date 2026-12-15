@@ -135,8 +135,10 @@ La cota es `|supp| = dim_afín(supp) + 2`, no `d + 2`; censo del octaedro
 
 ### `H_UNI_128` — Invariancia de base
 
-`Ω' = D Ω D` y `X' = M⁻¹ X M⁻ᵀ` con `G' = D G M`; `X` es invariante sólo en el
-caso afín (`c = 0`, `M = I`).
+La congruencia `Ω' = D Ω D` es la acción del subgrupo de escalados diagonales
+de los vértices, no de todo el grupo proyectivo; una proyectividad general
+añade `G' = D G M` y `X' = M⁻¹ X M⁻ᵀ`. `X` es invariante sólo en el caso afín
+(`c = 0`, `M = I`).
 
 ### `H_UNI_129` — Límite de Colin de Verdière
 

@@ -2022,15 +2022,28 @@ todas clique y nulas fuera. El **recíproco es falso**: seis puntos genéricos d
 `R³` con `X = [[2,1],[1,1]] ≻ 0` dan `Ω` PSD de rango `2` con los `15` pares no
 nulos. La positividad semidefinida no basta para el rango uno.
 
+No todas las `Ω` son de rango `1`: `H_UNI_99` da `rangos [3]` en la cónica,
+`[1,2,1]` en `K₆` y `[1]` en `K₅`; `H_UNI_101` certifica `Ω² = 12Ω` de rango
+`2` en `K₆`; `H_UNI_111` da rango `3` en la saturación de la cónica y en sus
+`10` biparticiones; y el censo `G X Gᵀ` de `H_UNI_125` reparte `27` formas del
+octaedro como `{0:1, 1:8, 2:18}` y `729` de la rejilla como
+`{0:1, 1:26, 2:186, 3:516}`. El rango `1` es una familia certificada, no una
+propiedad universal. La signatura de Sylvester `(1,0,n−1)` sólo es automática en
+esa familia; los testigos de rango `2` tienen inercia `(2,0,n−2)` (por ejemplo
+`K₆`: `(2,0,4)`) y los de rango `3` pueden ser indefinidos, `(2,1,n−3)` (la
+cónica).
+
 **Circuitos (`H_UNI_127`).** La cota del soporte mínimo es
 `|supp| = dim_afín(supp) + 2`, **no** `d + 2`. En el octaedro los circuitos son
 los tres cuadrados coplanares más el hexágono: censo `{4: 3, 6: 1}`, sin soportes
 de tamaño `5`.
 
-**Invariancia de base (`H_UNI_128`).** Bajo una proyectividad `Ω' = D Ω D`
-siempre; con base canónica `G' = D G M` y `X' = M⁻¹ X M⁻ᵀ`. Sólo en el caso afín
-(`c = 0`) es `M = I` y `X' = X`. El testigo proyectivo (determinante `2`) cambia
-`X`; el afín (determinante `8`) no.
+**Invariancia de base (`H_UNI_128`).** La congruencia `Ω' = D Ω D` describe la
+acción del subgrupo de escalados diagonales de los vértices, `D = diag(α_i)`;
+no es una invariancia de `Ω` bajo todo el grupo proyectivo. Una proyectividad
+general transporta además la base de Gale, `G' = D G M`, y la forma
+`X' = M⁻¹ X M⁻ᵀ`; sólo en el caso afín (`c = 0`) es `M = I` y `X' = X`. El
+testigo proyectivo (determinante `2`) cambia `X`; el afín (determinante `8`) no.
 
 **Límite de Colin de Verdière (`H_UNI_129`).** `Ω − ε 11ᵀ` deja de ser PSD
 (inercia `(2,0,4) → (2,1,3)`) y, si el soporte no es completo, aparecen entradas
@@ -2048,6 +2061,13 @@ positivamente, luego no cabe un cuarto (`vectores_maximos_r2 = 3`). La bisagra
 del banco de defecto: `s = M − rango Φ_Ē`, `dof_Φ = |Ē| − rango Φ_Ē` y
 `s = E − rango R`. El `dof` de `Φ` es el del marco en **su propio** espacio afín;
 el ambiente difiere exactamente en `C(n−r,2) − C(n−d,2)`, nulo sii `r = d`.
+
+**Convención de atribución.** La representación de un politopo de `n` vértices
+como proyección lineal de `Δ^{n−1}` se cita como la proyección estándar de
+símplex (Grünbaum, *Convex Polytopes*; Weyl–Minkowski), no como el Upper Bound
+Theorem de McMullen (1970), que acota el número de caras de politopos
+simpliciales y no la representación por proyección. El `g`-vector de McMullen
+de `H_UNI_45` es otra noción y no se usa aquí.
 
 **El diamante (`H_UNI_132`).** `22` casos (`14` de dualidad más `8` pegados) y
 `0` fallos. Se cumplen, a la vez,

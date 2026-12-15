@@ -4065,6 +4065,17 @@ y `X = [[2,1],[1,1]] ≻ 0`, `Ω` es PSD de **rango 2** con los `15` pares no nu
 La lección es aritmética: `Ω ⪰ 0` y `soporte completo` no fuerzan `rango 1`; hace
 falta la descomposición explícita `X = c u uᵀ`.
 
+No todas las `Ω` son de rango `1`: `H_UNI_99` da `rangos [3]` en la cónica,
+`[1,2,1]` en `K₆` y `[1]` en `K₅`; `H_UNI_101` certifica `Ω² = 12Ω` de rango
+`2` en `K₆`; `H_UNI_111` da rango `3` en la saturación de la cónica y en sus
+`10` biparticiones; y el censo `G X Gᵀ` de `H_UNI_125` reparte `27` formas del
+octaedro como `{0:1, 1:8, 2:18}` y `729` de la rejilla como
+`{0:1, 1:26, 2:186, 3:516}`. El rango `1` es una familia certificada, no una
+propiedad universal. La signatura de Sylvester `(1,0,n−1)` sólo es automática en
+esa familia; los testigos de rango `2` tienen inercia `(2,0,n−2)` (por ejemplo
+`K₆`: `(2,0,4)`) y los de rango `3` pueden ser indefinidos, `(2,1,n−3)` (la
+cónica).
+
 ### 32.3 Circuitos y la cota del soporte (`H_UNI_127`)
 
 La cota correcta es `|supp| = dim_afín(supp) + 2`, no `d + 2`: el soporte se mide
@@ -4075,11 +4086,12 @@ dependencia afín de `dim_afín + 2` puntos es la unidad mínima.
 
 ### 32.4 Invariancia de base y caso afín (`H_UNI_128`)
 
-Una proyectividad `D` actúa como `Ω' = D Ω D`. Eligiendo la base canónica
-transportada `G' = D G M` se recupera `X' = M⁻¹ X M⁻ᵀ`. Sólo cuando `D` es afín
-(`c = 0`) se tiene `M = I` y `X' = X`: la forma `X` es invariante afín pero no
-proyectiva. Los testigos fijan la distinción (`det = 8` afín, `det = 2`
-proyectivo).
+El subgrupo de escalados diagonales de los vértices, `D = diag(α_i)`, actúa
+como `Ω' = D Ω D`; no es una invariancia de `Ω` bajo todo el grupo proyectivo.
+Una proyectividad general transporta además la base de Gale, `G' = D G M`, y la
+forma `X' = M⁻¹ X M⁻ᵀ`. Sólo cuando la proyectividad es afín (`c = 0`) se tiene
+`M = I` y `X' = X`: la forma `X` es invariante afín pero no proyectiva. Los
+testigos fijan la distinción (`det = 8` afín, `det = 2` proyectivo).
 
 ### 32.5 El límite de Colin de Verdière (`H_UNI_129`)
 
@@ -4121,6 +4133,12 @@ El **defecto** `δ = C(n−r,2) − C(n−d,2) = dof_R − dof_Φ` cierra el sis
 «policoro dual» queda refutado (`s(16-celdas) = 2` frente a
 `dof(8-celdas) = 22`; `s(24-celdas) = 10` frente a `dof(24-celdas) = 0`): la
 dualidad correcta es la de **pares** `Φ`/`R`.
+
+**Convención de atribución.** La representación de un politopo de `n` vértices
+como proyección lineal de `Δ^{n−1}` se cita como la proyección estándar de
+símplex (Grünbaum, *Convex Polytopes*; Weyl–Minkowski), no como el Upper Bound
+Theorem de McMullen (1970), que acota el número de caras de politopos
+simpliciales. El `g`-vector de McMullen de §17.2 es otra noción.
 
 ### 32.8 Invariancia proyectiva, su trampa y el pegado (`H_UNI_133`, `H_UNI_134`)
 
